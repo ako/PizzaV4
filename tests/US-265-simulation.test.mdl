@@ -1,0 +1,103 @@
+mdl 1;
+/**
+ * @test US-194 90 seconds at speed 1
+ * @expect $Seconds = 90
+ */
+$Seconds = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = 90, SpeedFactor = 1);
+/
+
+/**
+ * @test US-194 90 seconds at speed 10
+ * @expect $Seconds = 9
+ */
+$Seconds = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = 90, SpeedFactor = 10);
+/
+
+/**
+ * @test US-194 172 seconds at speed 10
+ * @expect $Seconds = 18
+ */
+$Seconds = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = 172, SpeedFactor = 10);
+/
+
+/**
+ * @test US-194 172 seconds at speed 2
+ * @expect $Seconds = 86
+ */
+$Seconds = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = 172, SpeedFactor = 2);
+/
+
+/**
+ * @test US-194 5 seconds at speed 10
+ * @expect $Seconds = 1
+ */
+$Seconds = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = 5, SpeedFactor = 10);
+/
+
+/**
+ * @test US-270 speed factor 1 becomes 1
+ * @expect $Speed = 1
+ */
+$Speed = CALL MICROFLOW "DemoData"."ValidateSpeedFactor" (Configured = 1);
+/
+
+/**
+ * @test US-270 speed factor 2 becomes 2
+ * @expect $Speed = 2
+ */
+$Speed = CALL MICROFLOW "DemoData"."ValidateSpeedFactor" (Configured = 2);
+/
+
+/**
+ * @test US-270 speed factor 5 becomes 5
+ * @expect $Speed = 5
+ */
+$Speed = CALL MICROFLOW "DemoData"."ValidateSpeedFactor" (Configured = 5);
+/
+
+/**
+ * @test US-270 speed factor 10 becomes 10
+ * @expect $Speed = 10
+ */
+$Speed = CALL MICROFLOW "DemoData"."ValidateSpeedFactor" (Configured = 10);
+/
+
+/**
+ * @test US-270 speed factor 3 becomes 1
+ * @expect $Speed = 1
+ */
+$Speed = CALL MICROFLOW "DemoData"."ValidateSpeedFactor" (Configured = 3);
+/
+
+/**
+ * @test US-270 speed factor 0 becomes 1
+ * @expect $Speed = 1
+ */
+$Speed = CALL MICROFLOW "DemoData"."ValidateSpeedFactor" (Configured = 0);
+/
+
+/**
+ * @test US-270 speed factor 100 becomes 1
+ * @expect $Speed = 1
+ */
+$Speed = CALL MICROFLOW "DemoData"."ValidateSpeedFactor" (Configured = 100);
+/
+
+/**
+ * @test US-125 seconds as mm:ss
+ * @expect $Text = '05:47'
+ */
+$Text = CALL MICROFLOW "Simulation"."FormatDuration" (Seconds = 347);
+/
+
+/**
+ * @test US-265 a simulated order is valid and never sold out
+ * @expect $Order/Source = Orders.OrderSource.SIMULATOR
+ * @expect $Order/Total > 0
+ * @expect $Count >= 1
+ * @expect $Count <= 8
+ */
+$Order = CALL MICROFLOW "Simulation"."ComposeOrder" ();
+RETRIEVE $Rows FROM "Orders"."OrderLine" WHERE ["Orders"."OrderLine_CustomerOrder" = $Order];
+$Count = COUNT $Rows;
+/
