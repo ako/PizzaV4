@@ -30,12 +30,21 @@ async function leave(page) {
   if (answer.csrftoken) await request.post(url, { headers: { 'X-Csrf-Token': answer.csrftoken }, data: { action: 'logout', params: {} } }).catch(() => {});
 }
 
+/** For `mxcli report tests --journeys-cmd`: which test ran when, so that the report knows which microflows it reached. */
+function recordJourney(start) {
+  if (!process.env.MXCLI_JOURNEY_LOG) return;
+  const { titlePath, status } = base.test.info();
+  fs.appendFileSync(process.env.MXCLI_JOURNEY_LOG, JSON.stringify({ journey: titlePath[1], step: titlePath.slice(2).join(', '), start, end: new Date(), status, checks: [titlePath.at(-1)] }) + '\n');
+}
+
 const test = base.test.extend({
   page: async ({ page }, use) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.addInitScript(rememberToasts);
+    const start = new Date();
     await use(page);
+    recordJourney(start);
     await leave(page);
     base.expect(errors, 'JavaScript errors on the page').toEqual([]);
   },

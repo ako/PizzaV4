@@ -31,11 +31,45 @@ These are also staged for the project brain (`./mxcli brain capture`); promoting
 - **Contrast.** Five colour pairs of the prototype are below 4.5 : 1 (`tests/browser/quality/accessibility.spec.js` lists them). One of them, comments and log times, is accepted by the design system. The others are kept because the pages must look exactly like the prototype.
 - **Names.** Some buttons have a plain accessible name that does not contain their themed text ("Open the menu" for `git checkout menu`), as the design asks. Voice control users have to say the plain name.
 - **Rapid use of the lookup** is limited per session, not per network address.
-- **Unlicensed runtime.** Six visitors at a time.
+- **Unlicensed runtime.** Six visitors at a time. A seventh sees the error page. For the browser tests: use two workers (`--workers=2`).
 
 ## Quality score
 
 `./mxcli report` gives 95.4 of 100 with `.claude/lint-config.yaml`. That file turns off the rules that do not fit this project, each with its reason; without it the score is 38.9, because of naming prefixes, closed tables without access rules and wide entities. The first run, before any fix, gave 16.
+
+## Tests
+
+| What | Result |
+|---|---|
+| Unit tests (`mxcli test`) | 70 of 70 |
+| Browser tests at speed 10, one run, two workers | 284 passed, 17 skipped, 1 failed (see below) |
+| Browser tests that need normal speed | passed, in two runs |
+| Reset while a visitor is in the shop (`ALONE=true`) | passed |
+| Microflows reached by the browser tests | 93 % (194 of 208); 5 more run at start or on a schedule |
+
+The skipped tests need normal speed or the app to themselves; they are in the third and fourth row.
+The failed test (US-247) expected a trip of 172 / 10 seconds to be rounded to 17; the specification rounds up, to 18, and so does the app. With the right number it passed six times in a row. The whole run was not repeated after that.
+The nine microflows not reached build the demo data. They run from Java when the app starts, which the report cannot see.
+
+## Performance
+
+Measured with `tests/browser/quality/measure.js` and `./mxcli report performance`, with 20,000 extra orders in the database, three warm runs (median). The machine has 4 cores.
+
+| Step | Browser | Server | Database |
+|---|---|---|---|
+| Home page | 925 ms | 459 ms | 34 ms |
+| Menu | 570 ms | 161 ms | 39 ms |
+| Search | 373 ms | 126 ms | 31 ms |
+| Configurator | 590 ms | 443 ms | 76 ms |
+| Choose a size | 386 ms | 244 ms | 32 ms |
+| Add to the cart | 264 ms | 147 ms | 44 ms |
+| Checkout | 432 ms | 125 ms | 28 ms |
+| Place the order | 289 ms | 249 ms | 41 ms |
+| Tracking | 305 ms | 196 ms | 52 ms |
+| Receipt | 269 ms | 106 ms | 28 ms |
+| Find an order | 954 ms | 92 ms | 15 ms |
+
+The configurator runs the most queries (249 to open, 189 for a choice). They are small, but it is the first place to look if the menu grows.
 
 ## The error page
 

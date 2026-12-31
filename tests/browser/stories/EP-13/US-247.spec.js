@@ -9,18 +9,19 @@ test.describe('US-247 Automatic dispatch and courier trips', () => {
     const { number } = await shop.trackNewOrder();
     const line = (pattern) => simulationLog(from).find((one) => pattern.test(one.text));
     const wait = async (pattern) => { await expect.poll(() => line(pattern), { timeout: 600_000 }).toBeTruthy(); return line(pattern); };
+    // Durations are rounded up to whole seconds (lifecycle 7.2).
     const seconds = (a, b) => (b.time - a.time) / 1000;
     const assigned = await wait(new RegExp(`^COURIER CU-0[1-4] AVAILABLE -> TO_STORE order=${number}$`));
     const code = assigned.text.split(' ')[1];
     const atStore = await wait(new RegExp(`^COURIER ${code} TO_STORE -> AT_STORE order=${number}$`));
     const leaving = await wait(new RegExp(`^COURIER ${code} AT_STORE -> DELIVERING order=${number}$`));
     const done = await wait(new RegExp(`^COURIER ${code} DELIVERING -> RETURNING order=${number}$`));
-    expect(Math.abs(seconds(assigned, atStore) - 30 / speed)).toBeLessThanOrEqual(2);
-    expect(Math.abs(seconds(atStore, leaving) - 5 / speed)).toBeLessThanOrEqual(2);
-    expect(Math.abs(seconds(leaving, done) - Math.round(172 / speed))).toBeLessThanOrEqual(2);
+    expect(Math.abs(seconds(assigned, atStore) - Math.ceil(30 / speed))).toBeLessThanOrEqual(2);
+    expect(Math.abs(seconds(atStore, leaving) - Math.ceil(5 / speed))).toBeLessThanOrEqual(2);
+    expect(Math.abs(seconds(leaving, done) - Math.ceil(172 / speed))).toBeLessThanOrEqual(2);
     await expect.poll(() => simulationLog(from).filter((one) => one.time > done.time && one.text.startsWith(`COURIER ${code} RETURNING -> AVAILABLE`)).length, { timeout: 240_000 }).toBeGreaterThan(0);
     const back = simulationLog(from).find((one) => one.time > done.time && one.text.startsWith(`COURIER ${code} RETURNING -> AVAILABLE`));
-    expect(Math.abs(seconds(done, back) - Math.round(172 / speed))).toBeLessThanOrEqual(2);
+    expect(Math.abs(seconds(done, back) - Math.ceil(172 / speed))).toBeLessThanOrEqual(2);
   });
 
   test('orders get their courier in the order in which they were ready', () => {

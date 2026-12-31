@@ -28,3 +28,13 @@ Surprises, tool behaviour and decisions worth knowing, newest last. Each entry s
 ## Found by the tests
 
 - A lookup without digits crashed (unit test of US-133). The retry sheet charged the first card again (US-106). Every error number could be listed by a visitor (report, SEC007). The menu tabs had a list between tab list and tabs (axe).
+- The browser suite sometimes failed on two tests of US-288 when run with three workers: the runtime log showed "Maximum number of sessions exceeded". They pass on their own and with two workers. The unlicensed runtime is the limit, not the app.
+- An order waits up to six minutes for a courier at normal speed when all four are on the road; the picture test of US-122 waits for that.
+- Waiting for the app with a fixed number of seconds let 102 tests run against a closed port. Wait until port 8080 answers.
+
+## Tools, final checks
+
+- `mxcli exec` with an `mdl 1;` header refuses to change where a flow ends when the stored flow was not drawn by mxcli. `mxcli layout flows <name>` first, then exec.
+- `mxcli report` reads view and Java entry points poorly: flows called from Java count as unused (QUAL004); `.claude/lint-config.yaml` names them.
+- The runtime warns about "request state of 101 objects" (threshold 100) on some pages; the measured times are in `docs/delivery-notes.md`.
+- A test that passes four times out of five is a finding: US-247 used `Math.round` for a duration that the specification rounds up. The tolerance hid it most of the time.
