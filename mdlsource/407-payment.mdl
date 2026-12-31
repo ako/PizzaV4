@@ -1,0 +1,567 @@
+mdl 1;
+-- Generated from ui/07-payment.ui by tools/uigen/uigen.py. Edit that file, not this one.
+CREATE OR MODIFY SNIPPET "Web"."PaymentLog" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView")) {
+  htmlelement divTerm (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>bash — payment.log</span></div><div class="term-body" aria-live="polite">{1}</div>', tagContentHTMLParams: ({1} = $View/LogHtml), Class: 'term mt-16') {
+  }
+};
+CREATE OR MODIFY SNIPPET "Web"."PaymentProcessing" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView")) {
+  htmlelement divModalHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-head') {
+    tagcontentcontainer c {
+      htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'sync', Class: 'ms c-primary') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+      }
+      htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+        attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'flex:1')
+        tagcontentcontainer c {
+          htmlelement divTMicro (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-muted') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text (Content: 'PAYMENT_PROTOCOL · {1} · #{2}', ContentParams: ({1} = $View/Number, {2} = $View/CommitHash))
+            }
+          }
+          htmlelement payT (tagName: 'h2', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Processing payment…', Class: 't-h3') {
+            attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'pay-t')
+          }
+        }
+      }
+      htmlelement spanChip (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'SIMULATED', Class: 'chip tag-badge') {
+      }
+    }
+  }
+  htmlelement divModalBody (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-body') {
+    tagcontentcontainer c {
+      htmlelement divBetween (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'between') {
+        tagcontentcontainer c {
+          htmlelement div_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+            tagcontentcontainer c {
+              htmlelement divTSmall (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-secondary') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_2 (Content: 'Charging ')
+                  htmlelement strongCPrimary (tagName: '__customTag__', tagNameCustom: 'strong', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-primary') {
+                    tagcontentcontainer c {
+                      DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $View/TotalText))
+                    }
+                  }
+                  DYNAMICTEXT text_4 (Content: ' to {1}', ContentParams: ({1} = $View/MethodText))
+                }
+              }
+              htmlelement divTMicro_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-muted mt-8') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_5 (Content: 'Attempt {1} of 3 · do not close this window', ContentParams: ({1} = toString($View/AttemptNumber)))
+                }
+              }
+            }
+          }
+          htmlelement divAttempts (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}', tagContentHTMLParams: ({1} = $View/AttemptsHtml), Class: 'attempts') {
+            attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'img')
+            attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Payment attempt {1} of 3', attributeValueTemplateParams: ({1} = toString($View/AttemptNumber)))
+          }
+        }
+      }
+      htmlelement divProgress (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'progress orange mt-16 pay-progress') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+        tagcontentcontainer c {
+          htmlelement i (tagName: '__customTag__', tagNameCustom: 'i', tagUseRepeat: false, tagContentMode: 'container') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'expression', attributeValueExpression: $View/ProgressStyle)
+          }
+        }
+      }
+      SNIPPETCALL snPaymentLog (Snippet: Web.PaymentLog, Params: (View = $View))
+    }
+  }
+  htmlelement divModalFoot (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<button class="btn btn-ghost" disabled="" type="button">Cancel order</button><button class="btn btn-primary" disabled="" type="button"><span class="ms md" aria-hidden="true">hourglass_top</span>Processing…</button>', Class: 'modal-foot') {
+  }
+};
+CREATE OR MODIFY SNIPPET "Web"."PaymentChoices" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView")) {
+  htmlelement divPayOpts (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'pay-opts mt-8') {
+    attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radiogroup')
+    attribute a2 (attributeName: 'aria-labelledby', attributeValueType: 'template', attributeValueTemplate: 'm-l')
+    tagcontentcontainer c {
+      htmlelement buttonOpt (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms c-primary" aria-hidden="true">phone_iphone</span><span class="o-title" style="flex:1">Apple Pay</span><span class="badge st-deployed">Approves</span>', Class: 'opt') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
+        attribute a2 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpression: if $View/Method = Sales.PaymentMethod.APPLE_PAY then 'true' else 'false')
+        attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.APPLE_PAY, TestCard=empty), eventStopPropagation: true, eventPreventDefault: true)
+      }
+      htmlelement buttonOpt_2 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms c-primary" aria-hidden="true">account_balance_wallet</span><span class="o-title" style="flex:1">Google Pay</span><span class="badge st-deployed">Approves</span>', Class: 'opt') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
+        attribute a2 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpression: if $View/Method = Sales.PaymentMethod.GOOGLE_PAY then 'true' else 'false')
+        attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.GOOGLE_PAY, TestCard=empty), eventStopPropagation: true, eventPreventDefault: true)
+      }
+      htmlelement buttonOpt_3 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms c-primary" aria-hidden="true">credit_card</span><span class="o-title" style="flex:1">Visa •••• 4242</span><span class="badge st-deployed">Approves</span>', Class: 'opt') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
+        attribute a2 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpression: if $View/Method = Sales.PaymentMethod.CARD and $View/TestCard = Sales.TestCard.VISA_4242 then 'true' else 'false')
+        attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.CARD, TestCard=Sales.TestCard.VISA_4242), eventStopPropagation: true, eventPreventDefault: true)
+      }
+      htmlelement buttonOpt_4 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms c-primary" aria-hidden="true">credit_card</span><span class="o-title" style="flex:1">Mastercard •••• 4444</span><span class="badge st-deployed">Approves</span>', Class: 'opt') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
+        attribute a2 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpression: if $View/Method = Sales.PaymentMethod.CARD and $View/TestCard = Sales.TestCard.MASTERCARD_4444 then 'true' else 'false')
+        attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.CARD, TestCard=Sales.TestCard.MASTERCARD_4444), eventStopPropagation: true, eventPreventDefault: true)
+      }
+      htmlelement buttonOpt_5 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms c-primary" aria-hidden="true">credit_card</span><span class="o-title" style="flex:1">Visa •••• 0002</span><span class="badge st-failed">Declined</span>', Class: 'opt') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
+        attribute a2 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpression: if $View/Method = Sales.PaymentMethod.CARD and $View/TestCard = Sales.TestCard.VISA_0002 then 'true' else 'false')
+        attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.CARD, TestCard=Sales.TestCard.VISA_0002), eventStopPropagation: true, eventPreventDefault: true)
+      }
+      htmlelement buttonOpt_6 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms c-primary" aria-hidden="true">credit_card</span><span class="o-title" style="flex:1">Visa •••• 9995</span><span class="badge st-failed">Insufficient funds</span>', Class: 'opt') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
+        attribute a2 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpression: if $View/Method = Sales.PaymentMethod.CARD and $View/TestCard = Sales.TestCard.VISA_9995 then 'true' else 'false')
+        attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.CARD, TestCard=Sales.TestCard.VISA_9995), eventStopPropagation: true, eventPreventDefault: true)
+      }
+      htmlelement buttonOpt_7 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms c-primary" aria-hidden="true">credit_card</span><span class="o-title" style="flex:1">Amex •••• 0005</span><span class="badge st-failed">Gateway timeout</span>', Class: 'opt') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
+        attribute a2 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpression: if $View/Method = Sales.PaymentMethod.CARD and $View/TestCard = Sales.TestCard.AMEX_0005 then 'true' else 'false')
+        attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.CARD, TestCard=Sales.TestCard.AMEX_0005), eventStopPropagation: true, eventPreventDefault: true)
+      }
+    }
+  }
+};
+CREATE OR MODIFY SNIPPET "Web"."PaymentFailed" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView")) {
+  htmlelement divModalHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-head') {
+    tagcontentcontainer c {
+      htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms c-error') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+      }
+      htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+        attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'flex:1')
+        tagcontentcontainer c {
+          htmlelement divTMicro (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-muted') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text (Content: 'PAYMENT_PROTOCOL · {1} · #{2}', ContentParams: ({1} = $View/Number, {2} = $View/CommitHash))
+            }
+          }
+          htmlelement payT (tagName: 'h2', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'ERROR 402 // PAYMENT_FAILED', Class: 't-h3') {
+            attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'pay-t')
+          }
+        }
+      }
+      htmlelement spanChip (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'SIMULATED', Class: 'chip tag-badge') {
+      }
+    }
+  }
+  htmlelement divModalBody (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-body') {
+    tagcontentcontainer c {
+      htmlelement divNotice (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'notice error') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+        tagcontentcontainer c {
+          htmlelement spanMs_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'credit_card_off', Class: 'ms') {
+            attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+          }
+          htmlelement div_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+            tagcontentcontainer c {
+              htmlelement strong (tagName: '__customTag__', tagNameCustom: 'strong', tagUseRepeat: false, tagContentMode: 'container') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $View/FailureText))
+                }
+              }
+              DYNAMICTEXT text_3 (Content: ' ({1}). {2}', ContentParams: ({1} = $View/MethodText, {2} = $View/FailureHint))
+            }
+          }
+        }
+      }
+      htmlelement divBetween (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'between mt-16') {
+        tagcontentcontainer c {
+          htmlelement spanTSmall (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-secondary') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_4 (Content: '{1}', ContentParams: ({1} = $View/AttemptText))
+            }
+          }
+          htmlelement divAttempts (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}', tagContentHTMLParams: ({1} = $View/AttemptsHtml), Class: 'attempts') {
+            attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'img')
+            attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Payment attempt {1} of 3', attributeValueTemplateParams: ({1} = toString($View/AttemptNumber)))
+          }
+        }
+      }
+      htmlelement mL (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Choose a payment method and retry', Class: 'field-label mt-16') {
+        attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'm-l')
+      }
+      SNIPPETCALL snPaymentChoices (Snippet: Web.PaymentChoices, Params: (View = $View))
+      SNIPPETCALL snPaymentLog (Snippet: Web.PaymentLog, Params: (View = $View))
+      htmlelement pTMicro (tagName: 'p', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Unpaid orders are rolled back automatically after 10 minutes. Your manifest is kept until payment succeeds.', Class: 't-micro c-muted mt-8') {
+      }
+    }
+  }
+  htmlelement divModalFoot (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-foot') {
+    tagcontentcontainer c {
+      htmlelement cancel (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Cancel order', Class: 'btn btn-danger') {
+        attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'cancel')
+        attribute a2 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.ToggleCancelPayment(View=$View, IsOpen=true), eventStopPropagation: true, eventPreventDefault: true)
+      }
+      htmlelement retry (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">replay</span>Retry payment', Class: 'btn btn-primary') {
+        attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'retry')
+        attribute a2 (attributeName: 'disabled', attributeValueType: 'expression', attributeValueExpression: if $View/IsBusy then 'disabled' else '')
+        attribute a3 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Retry payment {1}', attributeValueTemplateParams: ({1} = $View/TotalText))
+        attribute a4 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnRetryPayment(View=$View), eventStopPropagation: true, eventPreventDefault: true)
+      }
+    }
+  }
+};
+CREATE OR MODIFY SNIPPET "Web"."PaymentRolledBack" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView")) {
+  htmlelement divModalHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-head') {
+    tagcontentcontainer c {
+      htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'undo', Class: 'ms c-error') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+      }
+      htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+        attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'flex:1')
+        tagcontentcontainer c {
+          htmlelement divTMicro (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-muted') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text (Content: 'PAYMENT_PROTOCOL · {1} · #{2}', ContentParams: ({1} = $View/Number, {2} = $View/CommitHash))
+            }
+          }
+          htmlelement payT (tagName: 'h2', tagUseRepeat: false, tagContentMode: 'container', Class: 't-h3') {
+            attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'pay-t')
+            tagcontentcontainer c {
+              DYNAMICTEXT text_2 (Content: 'ROLLED_BACK // {1}', ContentParams: ({1} = if $View/CancelReason = 'Payment failed 3 times' then 'payment failed 3 times' else if $View/CancelReason = 'Payment not completed in time' then 'payment window expired' else 'order cancelled'))
+            }
+          }
+        }
+      }
+      htmlelement spanChip (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'SIMULATED', Class: 'chip tag-badge') {
+      }
+    }
+  }
+  htmlelement divModalBody (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-body') {
+    tagcontentcontainer c {
+      htmlelement divNotice (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'notice error') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+        tagcontentcontainer c {
+          htmlelement spanMs_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'block', Class: 'ms') {
+            attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+          }
+          htmlelement div_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+            tagcontentcontainer c {
+              htmlelement strong (tagName: '__customTag__', tagNameCustom: 'strong', tagUseRepeat: false, tagContentMode: 'container') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_3 (Content: 'Order {1} was rolled back.', ContentParams: ({1} = $View/Number))
+                }
+              }
+              DYNAMICTEXT text_4 (Content: ' {1} You were not charged. Your manifest is unchanged — you can review it and check out again.', ContentParams: ({1} = if $View/CancelReason = 'Payment failed 3 times' then 'Payment failed 3 times, so the order was cancelled.' else if $View/CancelReason = 'Payment not completed in time' then 'The payment window expired, so the order was cancelled.' else 'The order was cancelled.'))
+            }
+          }
+        }
+      }
+      SNIPPETCALL snPaymentLog (Snippet: Web.PaymentLog, Params: (View = $View))
+    }
+  }
+  htmlelement divModalFoot (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-foot') {
+    tagcontentcontainer c {
+      htmlelement buttonBtn (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'View order status', Class: 'btn btn-ghost') {
+        attribute a1 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnLeavePayment(View=$View), eventStopPropagation: true, eventPreventDefault: true)
+      }
+      htmlelement buttonBtn_2 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Back to manifest', Class: 'btn btn-primary') {
+        attribute a1 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnBackToManifest, eventStopPropagation: true, eventPreventDefault: true)
+      }
+    }
+  }
+};
+CREATE OR MODIFY SNIPPET "Web"."PaymentMissing" FOLDER 'Payment' {
+  htmlelement divModalHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms c-muted" aria-hidden="true">lock</span><h2 id="pay-t" class="t-h3">PAYMENT_PROTOCOL</h2>', Class: 'modal-head') {
+  }
+  htmlelement divModalBody (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<p>No payment is waiting. Start from the checkout.</p>', Class: 'modal-body') {
+  }
+  htmlelement divModalFoot (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-foot') {
+    tagcontentcontainer c {
+      htmlelement aBtn (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Go to checkout', Class: 'btn btn-primary') {
+        attribute a1 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/checkout')
+        event e1 (eventName: 'onClick', eventAction: SHOW PAGE Web.Checkout, eventStopPropagation: true, eventPreventDefault: true)
+      }
+    }
+  }
+};
+CREATE OR MODIFY SNIPPET "Web"."PaymentSheet" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView")) {
+  modaldialog dialog (open: true, tag: 'div', overlayClass: 'overlay', scrimClass: 'scrim', dialogClass: 'modal sheet', dialogId: '', alert: false, initialFocus: '#pay-t', dismissable: true, onDismiss: CALL NANOFLOW Web.OnLeavePayment(View=$View), label: 'Payment') {
+    template content {
+      htmlelement divGpC (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'gp-c', Visible: $View/State = 'PROCESSING' or $View/State = 'PAID') {
+        tagcontentcontainer c {
+          SNIPPETCALL snPaymentProcessing (Snippet: Web.PaymentProcessing, Params: (View = $View))
+        }
+      }
+      htmlelement divGpC_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'gp-c', Visible: $View/State = 'FAILED') {
+        tagcontentcontainer c {
+          SNIPPETCALL snPaymentFailed (Snippet: Web.PaymentFailed, Params: (View = $View))
+        }
+      }
+      htmlelement divGpC_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'gp-c', Visible: $View/State = 'ROLLED_BACK') {
+        tagcontentcontainer c {
+          SNIPPETCALL snPaymentRolledBack (Snippet: Web.PaymentRolledBack, Params: (View = $View))
+        }
+      }
+      htmlelement divGpC_4 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'gp-c', Visible: $View/State = 'NONE') {
+        tagcontentcontainer c {
+          SNIPPETCALL snPaymentMissing (Snippet: Web.PaymentMissing)
+        }
+      }
+    }
+  }
+  modaldialog dialog_2 (open: $View/IsCancelOpen, tag: 'div', overlayClass: 'overlay', scrimClass: 'scrim', dialogClass: 'modal dialog', dialogId: '', alert: true, initialFocus: '.btn-ghost', dismissable: true, onDismiss: CALL NANOFLOW Web.ToggleCancelPayment(View=$View, IsOpen=false), label: 'Cancel order') {
+    template content {
+      htmlelement divModalHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-head') {
+        tagcontentcontainer c {
+          htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'undo', Class: 'ms c-error') {
+            attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+          }
+          htmlelement h2TH3_1 (tagName: 'h2', tagUseRepeat: false, tagContentMode: 'container', Class: 't-h3') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text (Content: 'Cancel order {1}?', ContentParams: ({1} = $View/Number))
+            }
+          }
+        }
+      }
+      htmlelement divModalBody (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Nothing has been charged. Your manifest stays as it is.', Class: 'modal-body t-small c-secondary') {
+      }
+      htmlelement divModalFoot (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-foot') {
+        tagcontentcontainer c {
+          htmlelement buttonBtn (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Keep order', Class: 'btn btn-ghost') {
+            attribute a1 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.ToggleCancelPayment(View=$View, IsOpen=false), eventStopPropagation: true, eventPreventDefault: true)
+          }
+          htmlelement buttonBtn_2 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Cancel order', Class: 'btn btn-danger-strong') {
+            attribute a1 (attributeName: 'disabled', attributeValueType: 'expression', attributeValueExpression: if $View/IsBusy then 'disabled' else '')
+            attribute a2 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnCancelPayment(View=$View), eventStopPropagation: true, eventPreventDefault: true)
+          }
+        }
+      }
+    }
+  }
+  livepulse pulse (intervalMs: 1000, runOnLoad: false, active: true, onPulse: CALL NANOFLOW Web.OnRefreshPayment(View=$View))
+};
+CREATE OR MODIFY PAGE "Web"."Payment" (Title: 'Payment — Git Pizza MxDev', Layout: "Web"."AreaCheckout", Url: 'pay/{Token}', Params: ($Token: String)) {
+  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content') {
+    attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
+    attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
+    tagcontentcontainer c {
+      htmlelement divPage (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div class="t-display c-primary h1-like">checkout_config.json</div><p class="c-muted">Execute Order --force</p>', Class: 'page backdrop-hint') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+      }
+      DATAVIEW data (DataSource: MICROFLOW Web.GetPayment(Token=$Token), Class: 'gp-c') {
+        SNIPPETCALL snPaymentSheet (Snippet: Web.PaymentSheet, Params: (View = $currentObject))
+      }
+    }
+  }
+};
+CREATE OR MODIFY SNIPPET "Web"."ConfirmationTiles" FOLDER 'Payment' (Params: ($View: "Web"."ConfirmationView", $OrderView: "Web"."OrderView")) {
+  htmlelement divTiles (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'tiles') {
+    tagcontentcontainer c {
+      htmlelement divTile (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'tile') {
+        tagcontentcontainer c {
+          htmlelement divBetween (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'between') {
+            tagcontentcontainer c {
+              htmlelement spanTLabel (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 't-label c-secondary') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text (Content: '{1}', ContentParams: ({1} = if $OrderView/IsDelivery then 'ESTIMATED_DELIVERY' else 'READY_FOR_PICKUP'))
+                }
+              }
+              htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'schedule', Class: 'ms c-primary') {
+                attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+              }
+            }
+          }
+          htmlelement divTPriceLg (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-price-lg c-primary') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_2 (Content: 'ETA {1}', ContentParams: ({1} = $OrderView/CountdownText))
+            }
+          }
+          htmlelement divTSmall (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-muted') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_3 (Content: '{1}{2} · demo time', ContentParams: ({1} = if $OrderView/IsDelivery then 'Delivered at about ' else 'Ready at about ', {2} = $OrderView/ClockText))
+            }
+          }
+        }
+      }
+      htmlelement divTile_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'tile') {
+        tagcontentcontainer c {
+          htmlelement divBetween_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="t-label c-secondary">HARDWARE_CLUSTER</span><span class="ms c-orange" aria-hidden="true">local_fire_department</span>', Class: 'between') {
+          }
+          htmlelement divTH3_1 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Oven assigned when baking starts', Class: 't-h3') {
+          }
+          htmlelement divTSmall_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-green') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_4 (Content: '{1}', ContentParams: ({1} = $View/KitchenText))
+            }
+          }
+        }
+      }
+      htmlelement divTile_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'tile') {
+        tagcontentcontainer c {
+          htmlelement divBetween_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="t-label c-secondary">TX_PROTOCOL</span><span class="ms c-green" aria-hidden="true">verified_user</span>', Class: 'between') {
+          }
+          htmlelement divTH3_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-h3 c-green') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_5 (Content: '{1}', ContentParams: ({1} = $OrderView/PaymentText))
+            }
+          }
+          htmlelement divTSmall_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_6 (Content: 'STATUS: ')
+              htmlelement spanCGreen (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-green') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_7 (Content: 'PAID // {1}', ContentParams: ({1} = $OrderView/TotalText))
+                }
+              }
+            }
+          }
+          htmlelement divTMicro (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-muted') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_8 (Content: 'TxID {1} (simulated)', ContentParams: ({1} = $View/TransactionId))
+            }
+          }
+        }
+      }
+    }
+  }
+};
+CREATE OR MODIFY SNIPPET "Web"."ConfirmationBody" FOLDER 'Payment' (Params: ($View: "Web"."ConfirmationView", $OrderView: "Web"."OrderView")) {
+  modaldialog dialog (open: $View/IsShown, tag: 'div', overlayClass: 'overlay', scrimClass: 'scrim scrim-light', dialogClass: 'modal wide fullscreen-phone', dialogId: '', alert: false, initialFocus: '#ok-t', dismissable: true, onDismiss: CALL NANOFLOW Web.OnTrackOrder(View=$OrderView), label: 'Order placed and paid') {
+    template content {
+      htmlelement divModalHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="t-small c-muted" style="flex:1">tty: deploy-runner · mission-kitchen</span><span class="badge st-deployed">HTTP 200 OK</span>', Class: 'modal-head') {
+      }
+      htmlelement divModalBody (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-body stack-lg') {
+        tagcontentcontainer c {
+          htmlelement divRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'row') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'gap:20px;flex-wrap:nowrap;align-items:flex-start')
+            tagcontentcontainer c {
+              htmlelement divOkIcon (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<img src="/img/brand/logo-mark.svg" alt="">', Class: 'ok-icon') {
+                attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+              }
+              htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+                tagcontentcontainer c {
+                  htmlelement divTLabel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="live-dot" aria-hidden="true"></span> DEPLOYMENT SUCCESSFUL // 200 OK', Class: 't-label c-green') {
+                  }
+                  htmlelement okT (tagName: 'h1', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Order placed and paid', Class: 't-h1 mt-8') {
+                    attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'ok-t')
+                    attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
+                  }
+                  htmlelement pTBodyLong (tagName: 'p', tagUseRepeat: false, tagContentMode: 'container', Class: 't-body-long') {
+                    attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'margin:8px 0 0')
+                    tagcontentcontainer c {
+                      DYNAMICTEXT text (Content: 'The kitchen accepted your order. Position ')
+                      htmlelement strongCPrimary (tagName: '__customTag__', tagNameCustom: 'strong', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-primary') {
+                        tagcontentcontainer c {
+                          DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $View/PositionText))
+                        }
+                      }
+                      DYNAMICTEXT text_3 (Content: ' in the build queue.')
+                    }
+                  }
+                }
+              }
+            }
+          }
+          htmlelement divHashbox (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'hashbox') {
+            tagcontentcontainer c {
+              htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'fingerprint', Class: 'ms c-primary') {
+                attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+              }
+              htmlelement spanTSmall (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'DEPLOYMENT_HASH:', Class: 't-small c-secondary') {
+              }
+              htmlelement hash (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-green') {
+                attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'hash')
+                attribute a2 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'font-weight:700')
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_4 (Content: '#{1}', ContentParams: ({1} = $OrderView/CommitHash))
+                }
+              }
+              htmlelement spanTSmall_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-muted') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_5 (Content: '· order {1}', ContentParams: ({1} = $OrderView/Number))
+                }
+              }
+              htmlelement buttonBtn (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms sm" aria-hidden="true">content_copy</span>COPY HASH', Class: 'btn btn-ghost btn-sm') {
+                attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'margin-left:auto')
+                attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Copy commit hash')
+                attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+                event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnCopy(Content='#' + $OrderView/CommitHash), eventStopPropagation: true, eventPreventDefault: true)
+              }
+            }
+          }
+          SNIPPETCALL snConfirmationTiles (Snippet: Web.ConfirmationTiles, Params: (View = $View, OrderView = $OrderView))
+          htmlelement divTerm (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div class="term-bar"><span class="ms sm c-green" aria-hidden="true">terminal</span><span>PIPELINE_STREAMS // STDOUT</span><span style="margin-left:auto" class="c-green"><span class="live-dot" aria-hidden="true"></span> LIVE</span></div><div class="term-body">{1}</div>', tagContentHTMLParams: ({1} = $OrderView/LogHtml), Class: 'term') {
+          }
+          htmlelement divPanel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad') {
+            tagcontentcontainer c {
+              htmlelement divSectionLabel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">link</span>TRACKING_LINK', Class: 'section-label') {
+              }
+              htmlelement pTSmall (tagName: 'p', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-secondary') {
+                attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'margin-top:0')
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_6 (Content: 'Save this link to follow your order. You can also find it with your order number and email: ')
+                  htmlelement strong (tagName: '__customTag__', tagNameCustom: 'strong', tagUseRepeat: false, tagContentMode: 'container') {
+                    tagcontentcontainer c {
+                      DYNAMICTEXT text_7 (Content: '{1}', ContentParams: ({1} = $OrderView/Number))
+                    }
+                  }
+                  DYNAMICTEXT text_8 (Content: ' and {1}.', ContentParams: ({1} = $View/ContactEmail))
+                }
+              }
+              htmlelement divRow_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'row') {
+                attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'flex-wrap:nowrap')
+                tagcontentcontainer c {
+                  htmlelement inputInput (tagName: '__customTag__', tagNameCustom: 'input', tagUseRepeat: false, tagContentMode: 'container', Class: 'input') {
+                    attribute a1 (attributeName: 'readonly', attributeValueType: 'expression', attributeValueExpression: '')
+                    attribute a2 (attributeName: 'value', attributeValueType: 'expression', attributeValueExpression: $View/TrackingUrl)
+                    attribute a3 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Tracking link')
+                  }
+                  htmlelement buttonBtn_2 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">content_copy</span>', Class: 'btn btn-ghost') {
+                    attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Copy tracking link')
+                    attribute a2 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+                    event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnCopy(Content=$View/TrackingUrl), eventStopPropagation: true, eventPreventDefault: true)
+                  }
+                }
+              }
+              htmlelement pTMicro (tagName: 'p', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'We use your email only to let you look up this order. No emails are sent in this demo.', Class: 't-micro c-muted mt-8') {
+                attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'margin-bottom:0')
+              }
+            }
+          }
+        }
+      }
+      htmlelement divModalFoot (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-foot') {
+        tagcontentcontainer c {
+          htmlelement buttonBtn_3 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">receipt_long</span>View receipt', Class: 'btn btn-ghost') {
+            attribute a1 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnShowReceipt(View=$OrderView), eventStopPropagation: true, eventPreventDefault: true)
+          }
+          htmlelement buttonBtn_4 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">monitoring</span>MONITOR PIPELINE →', Class: 'btn btn-primary') {
+            attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Track this order')
+            attribute a2 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnTrackOrder(View=$OrderView), eventStopPropagation: true, eventPreventDefault: true)
+          }
+        }
+      }
+    }
+  }
+  livepulse pulse (intervalMs: 86400000, runOnLoad: true, active: true, onPulse: CALL NANOFLOW Web.StartConfirmation(View=$View, OrderView=$OrderView))
+  livepulse pulse_2 (intervalMs: 1000, runOnLoad: false, active: true, onPulse: CALL NANOFLOW Web.OnTick(View=$OrderView))
+};
+CREATE OR MODIFY SNIPPET "Web"."ConfirmationLoader" FOLDER 'Payment' (Params: ($View: "Web"."ConfirmationView")) {
+  DATAVIEW data (DataSource: $View/Web.ConfirmationView_OrderView, Class: 'gp-c') {
+    SNIPPETCALL snConfirmationBody (Snippet: Web.ConfirmationBody, Params: (View = $View, OrderView = $currentObject))
+  }
+};
+CREATE OR MODIFY PAGE "Web"."Confirmation" (Title: 'Order confirmed — Git Pizza MxDev', Layout: "Web"."AreaTrack", Url: 'confirmed/{Token}', Params: ($Token: String)) {
+  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-grid') {
+    attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
+    attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
+    tagcontentcontainer c {
+      htmlelement divPage (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div class="t-display c-primary h1-like">checkout_config.json</div>', Class: 'page') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+        attribute a2 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'opacity:.3')
+      }
+      DATAVIEW data (DataSource: MICROFLOW Web.GetConfirmation(Token=$Token), Class: 'gp-c') {
+        SNIPPETCALL snConfirmationLoader (Snippet: Web.ConfirmationLoader, Params: (View = $currentObject))
+      }
+    }
+  }
+};

@@ -1,0 +1,389 @@
+mdl 1;
+-- Generated from ui/03-home.ui by tools/uigen/uigen.py. Edit that file, not this one.
+CREATE OR MODIFY SNIPPET "Web"."StatusBadge" FOLDER 'Shared' (Params: ($Order: "Web"."OrderView")) {
+  htmlelement spanBadge (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'badge', DynamicClasses: $Order/StatusClass) {
+    attribute a1 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Order/StatusPlain))
+    tagcontentcontainer c {
+      htmlelement span (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '●') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+      }
+      DYNAMICTEXT text (Content: '{1}', ContentParams: ({1} = $Order/StatusLabel))
+      htmlelement spanSrOnly (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'sr-only') {
+        tagcontentcontainer c {
+          DYNAMICTEXT text_2 (Content: '({1})', ContentParams: ({1} = $Order/StatusPlain))
+        }
+      }
+    }
+  }
+};
+CREATE OR MODIFY SNIPPET "Web"."ProductTags" FOLDER 'Shared' (Params: ($Product: "Catalog"."Product")) {
+  htmlelement spanChip (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '&lt;Classic /&gt;', Class: 'chip', Visible: contains($Product/Badges, 'CLASSIC')) {
+  }
+  htmlelement spanChip_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '&lt;BestSeller /&gt;', Class: 'chip tag-badge', Visible: contains($Product/Badges, 'BEST_SELLER')) {
+  }
+  htmlelement spanChip_3 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '&lt;NewRelease /&gt;', Class: 'chip tag-new', Visible: contains($Product/Badges, 'NEW')) {
+  }
+  htmlelement spanChip_4 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '&lt;ChefPick /&gt;', Class: 'chip tag-chef', Visible: contains($Product/Badges, 'CHEF_PICK')) {
+  }
+  htmlelement spanChip_5 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms sm" aria-hidden="true">local_fire_department</span>HOTFIX_SPICY 1/3', Class: 'chip tag-spice', Visible: $Product/SpiceLevel = Catalog.SpiceLevel.MILD) {
+    attribute a1 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Spice level: Mild')
+  }
+  htmlelement spanChip_6 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms sm" aria-hidden="true">local_fire_department</span>HOTFIX_SPICY 2/3', Class: 'chip tag-spice', Visible: $Product/SpiceLevel = Catalog.SpiceLevel.MEDIUM) {
+    attribute a1 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Spice level: Medium')
+  }
+  htmlelement spanChip_7 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms sm" aria-hidden="true">local_fire_department</span>HOTFIX_SPICY 3/3', Class: 'chip tag-spice', Visible: $Product/SpiceLevel = Catalog.SpiceLevel.HOT) {
+    attribute a1 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Spice level: Hot')
+  }
+};
+CREATE OR MODIFY SNIPPET "Web"."ProductBadges" FOLDER 'Shared' (Params: ($Product: "Catalog"."Product")) {
+  htmlelement spanChip (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '&lt;Vegan /&gt;', Class: 'chip tag-badge', Visible: $Product/IsVegan) {
+    attribute a1 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Vegan: no animal products')
+  }
+  htmlelement spanChip_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '&lt;Vegetarian /&gt;', Class: 'chip tag-badge', Visible: $Product/IsVegetarian and not($Product/IsVegan)) {
+    attribute a1 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Vegetarian')
+  }
+  SNIPPETCALL snProductTags (Snippet: Web.ProductTags, Params: (Product = $Product))
+};
+CREATE OR MODIFY SNIPPET "Web"."FeaturedCard" FOLDER 'Home' (Params: ($Product: "Catalog"."Product")) {
+  htmlelement articlePcard (tagName: '__customTag__', tagNameCustom: 'article', tagUseRepeat: false, tagContentMode: 'container', Class: 'pcard', DynamicClasses: if $Product/IsOrderable then '' else 'sold-out') {
+    tagcontentcontainer c {
+      htmlelement divPcardHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'pcard-head') {
+        tagcontentcontainer c {
+          htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'data_object', Class: 'ms sm c-orange') {
+            attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+          }
+          htmlelement spanFname (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'fname') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text (Content: '{1}', ContentParams: ({1} = $Product/ModulePath))
+            }
+          }
+          htmlelement spanTMicro (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-green') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $Product/VersionTag))
+            }
+          }
+        }
+      }
+      htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+        attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'position:relative')
+        tagcontentcontainer c {
+          htmlelement spanChip (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'SOLD_OUT', Class: 'chip tag-sold sold-ribbon', Visible: not($Product/IsOrderable)) {
+          }
+          htmlelement divImgFrame (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'img-frame') {
+            tagcontentcontainer c {
+              htmlelement img (tagName: 'img', tagUseRepeat: false, tagContentMode: 'container') {
+                attribute a1 (attributeName: 'src', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Product/ImageFile))
+                attribute a2 (attributeName: 'alt', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Product/ImageAlt))
+                attribute a3 (attributeName: 'loading', attributeValueType: 'template', attributeValueTemplate: 'lazy')
+              }
+            }
+          }
+        }
+      }
+      htmlelement divPcardBody (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'pcard-body') {
+        tagcontentcontainer c {
+          htmlelement divPcardTitle (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'pcard-title') {
+            tagcontentcontainer c {
+              htmlelement h3TH3_1 (tagName: 'h3', tagUseRepeat: false, tagContentMode: 'container', Class: 't-h3') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $Product/Name))
+                }
+              }
+              htmlelement spanPrice (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'price') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_4 (Content: '{1} · {2}', ContentParams: ({1} = $Product/PriceText, {2} = $Product/CardSize))
+                }
+              }
+            }
+          }
+          htmlelement divReal (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'real') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_5 (Content: '{1}', ContentParams: ({1} = $Product/RealWorldName))
+            }
+          }
+          htmlelement pTBodyLong (tagName: 'p', tagUseRepeat: false, tagContentMode: 'container', Class: 't-body-long') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'font-size:14px;margin:0')
+            tagcontentcontainer c {
+              DYNAMICTEXT text_6 (Content: '{1}', ContentParams: ({1} = $Product/ShortDescription))
+            }
+          }
+          htmlelement divRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'row') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'gap:6px')
+            tagcontentcontainer c {
+              SNIPPETCALL snProductBadges (Snippet: Web.ProductBadges, Params: (Product = $Product))
+            }
+          }
+        }
+      }
+      htmlelement divPcardFoot (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'pcard-foot') {
+        tagcontentcontainer c {
+          htmlelement buttonBtn (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '+ import', Class: 'btn btn-primary', Visible: $Product/IsOrderable) {
+            attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Add {1}, Medium, to cart', attributeValueTemplateParams: ({1} = $Product/Name))
+            attribute a2 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnImport(Product=$Product), eventStopPropagation: true, eventPreventDefault: true)
+          }
+          htmlelement buttonBtn_2 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '404: OUT_OF_STOCK', Class: 'btn btn-primary', Visible: not($Product/IsOrderable)) {
+            attribute a1 (attributeName: 'disabled', attributeValueType: 'template', attributeValueTemplate: 'disabled')
+            attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: '{1} is sold out', attributeValueTemplateParams: ({1} = $Product/Name))
+            attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+          }
+          htmlelement aBtn (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">tune</span>', Class: 'btn btn-ghost') {
+            attribute a1 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/configure/{1}', attributeValueTemplateParams: ({1} = $Product/ModuleKey))
+            attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Configure {1}', attributeValueTemplateParams: ({1} = $Product/Name))
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnConfigure(Product=$Product), eventStopPropagation: true, eventPreventDefault: true)
+          }
+        }
+      }
+    }
+  }
+};
+CREATE OR MODIFY SNIPPET "Web"."ActiveOrder" FOLDER 'Home' (Params: ($Order: "Web"."OrderView")) {
+  htmlelement aGlass (tagName: 'a', tagUseRepeat: false, tagContentMode: 'container', Class: 'glass panel-pad mt-24') {
+    attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'display:block;color:inherit;text-decoration:none')
+    attribute a2 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/track/{1}', attributeValueTemplateParams: ({1} = $Order/Token))
+    attribute a3 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Track this order')
+    event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnTrackOrder(View=$Order), eventStopPropagation: true, eventPreventDefault: true)
+    tagcontentcontainer c {
+      htmlelement divBetween (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'between') {
+        tagcontentcontainer c {
+          htmlelement divRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'row') {
+            tagcontentcontainer c {
+              htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'sync', Class: 'ms c-green') {
+                attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+              }
+              htmlelement h2TH3_1 (tagName: 'h2', tagUseRepeat: false, tagContentMode: 'container', Class: 't-h3') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text (Content: 'Live Build Status: Order {1}', ContentParams: ({1} = $Order/Number))
+                }
+              }
+            }
+          }
+          SNIPPETCALL snStatusBadge (Snippet: Web.StatusBadge, Params: (Order = $Order))
+        }
+      }
+      htmlelement divProgress (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'progress mt-16') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+        tagcontentcontainer c {
+          htmlelement i (tagName: '__customTag__', tagNameCustom: 'i', tagUseRepeat: false, tagContentMode: 'container') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'width:{1}%', attributeValueTemplateParams: ({1} = toString($Order/MiniProgress)))
+          }
+        }
+      }
+      htmlelement divBetween_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}', tagContentHTMLParams: ({1} = $Order/MiniPipelineHtml), Class: 'between mt-8 t-micro') {
+      }
+      htmlelement divCode (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}', tagContentHTMLParams: ({1} = $Order/LogHtml), Class: 'code mt-16') {
+        attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'font-size:12px')
+      }
+      htmlelement divBetween_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'between mt-16') {
+        tagcontentcontainer c {
+          htmlelement spanTSmall (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-secondary', Visible: $Order/IsCountingDown) {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_2 (Content: '{1} · {2}{3}', ContentParams: ({1} = $Order/StatusPlain, {2} = if $Order/IsDelivery then 'Est. completion: ~' else 'Ready at: ~', {3} = $Order/ClockText))
+            }
+          }
+          htmlelement spanTSmall_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-secondary', Visible: not($Order/IsCountingDown) and not($Order/IsPaymentFailed)) {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $Order/StatusPlain))
+            }
+          }
+          htmlelement spanTSmall_3 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-secondary', Visible: $Order/IsPaymentFailed) {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_4 (Content: '{1} · open the pipeline to retry the payment', ContentParams: ({1} = $Order/StatusPlain))
+            }
+          }
+          htmlelement spanBtn (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'MONITOR PIPELINE →', Class: 'btn btn-secondary btn-sm') {
+          }
+        }
+      }
+    }
+  }
+};
+CREATE OR MODIFY SNIPPET "Web"."KitchenBoard" FOLDER 'Home' (Params: ($Home: "Web"."HomeView")) {
+  htmlelement sectionKpis (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container', Class: 'kpis') {
+    attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Demo kitchen in numbers')
+    tagcontentcontainer c {
+      htmlelement divKpi (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'kpi') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'group')
+        attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Home/DeployedHint))
+        tagcontentcontainer c {
+          htmlelement divH (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">rocket_launch</span><span class="lbl">DEPLOYED_TODAY</span><span class="live"><span class="live-dot" aria-hidden="true"></span>LIVE</span>', Class: 'h') {
+          }
+          htmlelement kpiOrders (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'v') {
+            attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'kpi-orders')
+            tagcontentcontainer c {
+              DYNAMICTEXT text (Content: '{1}', ContentParams: ({1} = $Home/DeployedText))
+            }
+          }
+          htmlelement divPx (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}', tagContentHTMLParams: ({1} = $Home/PixelsHtml), Class: 'px') {
+            attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+          }
+          htmlelement divSub (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'sub') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $Home/PixelScale))
+            }
+          }
+        }
+      }
+      htmlelement divKpi_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'kpi') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'group')
+        attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Home/AverageHint))
+        tagcontentcontainer c {
+          htmlelement divH_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">timer</span><span class="lbl">AVG_PIPELINE_TIME</span>', Class: 'h') {
+          }
+          htmlelement divV (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'v') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $Home/AverageText))
+            }
+          }
+          htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+            attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+            tagcontentcontainer c {
+              htmlelement divPipe (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<b></b><b></b><b></b><b></b><b></b>', Class: 'pipe', DynamicClasses: if $Home/HasAverage then '' else 'off') {
+              }
+              htmlelement divPl (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span>QUEUED</span><span>BAKING</span><span>QA</span><span>DISPATCH</span><span>DEPLOYED</span>', Class: 'pl') {
+              }
+            }
+          }
+        }
+      }
+      htmlelement divKpi_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'kpi') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'group')
+        attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Home/LoadHint))
+        tagcontentcontainer c {
+          htmlelement divH_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'h') {
+            tagcontentcontainer c {
+              htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'local_fire_department', Class: 'ms') {
+                attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+              }
+              htmlelement spanLbl (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'KITCHEN_LOAD', Class: 'lbl') {
+              }
+              htmlelement spanChip (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'HEAVY', Class: 'chip tag-spice', Visible: $Home/IsHeavy) {
+                attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'margin-left:auto')
+              }
+            }
+          }
+          htmlelement divV_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}<small style="white-space:nowrap">{2}</small>', tagContentHTMLParams: ({1} = $Home/LoadText, {2} = $Home/LoadPercentText), Class: 'v') {
+          }
+          htmlelement divUnits (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}', tagContentHTMLParams: ({1} = $Home/LoadHtml), Class: 'units') {
+            attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+          }
+        }
+      }
+      htmlelement divKpi_4 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'kpi') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'group')
+        attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Home/CouriersHint))
+        tagcontentcontainer c {
+          htmlelement divH_4 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">electric_moped</span><span class="lbl">COURIERS_ON_DUTY</span>', Class: 'h') {
+          }
+          htmlelement divV_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'v') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_4 (Content: '{1}', ContentParams: ({1} = $Home/CouriersText))
+            }
+          }
+          htmlelement divUnits_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}', tagContentHTMLParams: ({1} = $Home/CouriersHtml), Class: 'units green') {
+            attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+          }
+        }
+      }
+    }
+  }
+};
+CREATE OR MODIFY SNIPPET "Web"."HomeContent" FOLDER 'Home' (Params: ($Home: "Web"."HomeView")) {
+  htmlelement activeOrder (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container') {
+    attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'active-order')
+    attribute a2 (attributeName: 'aria-live', attributeValueType: 'template', attributeValueTemplate: 'polite')
+    tagcontentcontainer c {
+      DATAVIEW data (DataSource: $Home/Web.HomeView_OrderView, Class: 'gp-c', Visible: $Home/Web.HomeView_OrderView != empty) {
+        SNIPPETCALL snActiveOrder (Snippet: Web.ActiveOrder, Params: (Order = $currentObject))
+      }
+    }
+  }
+  htmlelement section (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container') {
+    attribute a1 (attributeName: 'aria-labelledby', attributeValueType: 'template', attributeValueTemplate: 'feat-t')
+    tagcontentcontainer c {
+      htmlelement divFeatHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div><h2 id="feat-t" class="t-h2">Available Modules</h2><p class="t-small c-muted" style="margin:6px 0 0">Hand-picked builds from the Mission Kitchen, ready to import.</p></div><div class="car-nav hide-phone"><div class="car-pos"><span aria-live="polite" data-pos="">01–03 / 06</span><span class="pager" data-pager="" aria-hidden="true"></span></div><button class="car-btn" data-scroll="-1" aria-label="Previous modules" disabled="" type="button"><span class="ms">chevron_left</span></button><button class="car-btn" data-scroll="1" aria-label="Next modules" type="button"><span class="ms">chevron_right</span></button></div>', Class: 'feat-head') {
+      }
+      htmlelement carousel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'carousel') {
+        attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'carousel')
+        attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '0')
+        attribute a3 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'region')
+        attribute a4 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Featured modules carousel')
+        tagcontentcontainer c {
+          LISTVIEW w (DataSource: DATABASE "Catalog"."Product" WHERE ["IsFeatured" = true() and "Status" = 'PUBLISHED'] SORT BY "SortOrder" ASC, PageSize: 20, Class: 'gp-list') {
+            SNIPPETCALL snFeaturedCard (Snippet: Web.FeaturedCard, Params: (Product = $currentObject))
+          }
+        }
+      }
+      htmlelement divCarNavPhone (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="pager" data-pager></span><span data-pos>01 / 06</span>', Class: 'car-nav-phone') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+      }
+    }
+  }
+  SNIPPETCALL snKitchenBoard (Snippet: Web.KitchenBoard, Params: (Home = $Home))
+  htmlelement pTMicro (tagName: 'p', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Demo KPIs are read from the live demo data (simulated orders included).', Class: 't-micro c-muted mt-8') {
+  }
+  livepulse pulse (intervalMs: 86400000, runOnLoad: true, active: true, onPulse: CALL NANOFLOW Web.StartHome(View=$Home))
+  livepulse pulse_2 (intervalMs: 5000, runOnLoad: false, active: true, onPulse: CALL NANOFLOW Web.OnRefreshHome(View=$Home))
+};
+CREATE OR MODIFY PAGE "Web"."Home" (Title: 'Git Pizza MxDev — Architect Your Perfect Crust', Layout: "Web"."AreaHome") {
+  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-grid') {
+    attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
+    attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
+    tagcontentcontainer c {
+      htmlelement divPage (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'page') {
+        tagcontentcontainer c {
+          htmlelement sectionHero (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container', Class: 'hero') {
+            attribute a1 (attributeName: 'aria-labelledby', attributeValueType: 'template', attributeValueTemplate: 'hero-t')
+            tagcontentcontainer c {
+              htmlelement divGlow1_1 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'glow1') {
+              }
+              htmlelement divGlow2_1 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'glow2') {
+              }
+              htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+                tagcontentcontainer c {
+                  htmlelement divEnvChip (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="live-dot" aria-hidden="true"></span><span class="c-green">PIPELINE_OPEN //</span> Kitchen online', Class: 'env-chip') {
+                  }
+                  htmlelement heroT (tagName: 'h1', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Architect Your <span>Perfect Crust</span>', Class: 't-display') {
+                    attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'hero-t')
+                  }
+                  htmlelement pTBodyLong (tagName: 'p', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Git Pizza MxDev is a Neapolitan pizza kitchen built for engineers. Pick a module, inject your toppings and deploy dinner to your door — or pull it fresh from our Mission counter.', Class: 't-body-long') {
+                    attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'max-width:620px;margin-top:20px')
+                  }
+                  htmlelement divTerm (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>zsh — 80x24</span></div><div class="term-body" aria-hidden="true"><div><span class="c-green">➜</span> <span class="c-primary">~</span> <span id="typing"></span><span class="cursor" id="cursor1"></span></div><div class="c-muted" id="term-lines" style="margin-top:6px"></div></div>', Class: 'term mt-24') {
+                    attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'max-width:560px')
+                  }
+                  htmlelement divCtaRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'cta-row') {
+                    tagcontentcontainer c {
+                      htmlelement aBtn (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">terminal</span>git checkout menu', Class: 'btn btn-primary btn-lg') {
+                        attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Open the menu')
+                        attribute a2 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/menu')
+                        event e1 (eventName: 'onClick', eventAction: SHOW PAGE Web.Menu, eventStopPropagation: true, eventPreventDefault: true)
+                      }
+                      htmlelement aBtn_2 (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">receipt_long</span>./track.log', Class: 'btn btn-secondary btn-lg') {
+                        attribute a1 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/lookup')
+                        attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Track an order')
+                        event e1 (eventName: 'onClick', eventAction: CALL MICROFLOW Web.OpenTrackLog, eventStopPropagation: true, eventPreventDefault: true)
+                      }
+                    }
+                  }
+                }
+              }
+              htmlelement imgHeroLogo (tagName: 'img', tagUseRepeat: false, tagContentMode: 'container', Class: 'hero-logo') {
+                attribute a1 (attributeName: 'src', attributeValueType: 'template', attributeValueTemplate: '/img/brand/logo-mark.svg')
+                attribute a2 (attributeName: 'width', attributeValueType: 'template', attributeValueTemplate: '240')
+                attribute a3 (attributeName: 'height', attributeValueType: 'template', attributeValueTemplate: '240')
+                attribute a4 (attributeName: 'alt', attributeValueType: 'template', attributeValueTemplate: 'Git Pizza MxDev logo')
+              }
+            }
+          }
+          htmlelement sectionPipeStrip (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div><img src="/img/icons/icon-pizza-module.svg" alt=""><div><div class="t-label c-primary">1 · import</div><div class="t-small c-secondary">Pick a module and inject your toppings.</div></div></div><div><img src="/img/icons/icon-terminal-cli.svg" alt=""><div><div class="t-label c-primary">2 · deploy</div><div class="t-small c-secondary">Execute the order. Payment is simulated.</div></div></div><div><img src="/img/icons/icon-ci-cd-pipeline.svg" alt=""><div><div class="t-label c-primary">3 · track</div><div class="t-small c-secondary">Watch the pipeline: oven, QA, courier.</div></div></div>', Class: 'pipe-strip') {
+            attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'How it works')
+          }
+          DATAVIEW data (DataSource: MICROFLOW Web.GetHome, Class: 'gp-c') {
+            SNIPPETCALL snHomeContent (Snippet: Web.HomeContent, Params: (Home = $currentObject))
+          }
+        }
+      }
+    }
+  }
+};

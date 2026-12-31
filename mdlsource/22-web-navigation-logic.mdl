@@ -1,0 +1,44 @@
+mdl 1;
+-- Flows that open pages. The pages exist before this script runs (30-page-frames.mdl creates their addresses).
+
+/** ./track.log opens the latest order of this session, or the lookup when there is none (US-135). */
+CREATE OR MODIFY MICROFLOW "Web"."OpenTrackLog" () FOLDER 'Shell'
+BEGIN
+  $Order = CALL MICROFLOW "Web"."GetLatestOrder" ();
+  IF $Order = empty THEN
+    SHOW PAGE "Web"."Lookup" ();
+  ELSE
+    SHOW PAGE "Web"."Track" (Token = $Order/"TrackingToken");
+  END IF;
+END;
+
+/** Enter in the search box opens the menu with the results. An empty box shows the menu. */
+CREATE OR MODIFY NANOFLOW "Web"."OnSearch" ($Shell: "Web"."ShellView") FOLDER 'Menu'
+BEGIN
+  DECLARE $Text String = if $Shell/"SearchText" = empty then '' else trim($Shell/"SearchText");
+  IF $Text = '' THEN
+    SHOW PAGE "Web"."Menu" ();
+  ELSE
+    SHOW PAGE "Web"."MenuSearch" (Text = $Text);
+  END IF;
+END;
+GRANT EXECUTE ON MICROFLOW "Web"."OpenTrackLog" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnSearch" TO "Web"."Guest";
+
+CREATE OR MODIFY NANOFLOW "Web"."OnOpenCategory" ($Category: "Catalog"."Category") FOLDER 'Menu'
+BEGIN
+  SHOW PAGE "Web"."MenuCategory" (FileName = $Category/"FileName");
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnConfigure" ($Product: "Catalog"."Product") FOLDER 'Menu'
+BEGIN
+  SHOW PAGE "Web"."Configure" (ModuleKey = $Product/"ModuleKey");
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnEditLine" ($Line: "Sales"."CartLine") FOLDER 'Cart'
+BEGIN
+  SHOW PAGE "Web"."EditLine" (LineNumber = $Line/"SortOrder");
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."OnOpenCategory" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnConfigure" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnEditLine" TO "Web"."Guest";

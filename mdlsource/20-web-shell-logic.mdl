@@ -1,0 +1,170 @@
+mdl 1;
+-- The web layer: everything a page needs that is not business logic.
+CREATE MODULE IF NOT EXISTS "Web";
+CREATE MODULE ROLE IF NOT EXISTS "Web"."Guest" DESCRIPTION 'Every visitor (user role Anonymous)';
+
+/** What the frame around every page knows: store line, open panels and the time of the last demo reset. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."ShellView" (
+  "Area": String(20),
+  "StoreLine": String(300),
+  "SearchText": String(100),
+  "CouponInput": String(60),
+  "CouponError": String(200),
+  "IsCartOpen": Boolean DEFAULT false,
+  "IsClearCartOpen": Boolean DEFAULT false,
+  "IsAllergensOpen": Boolean DEFAULT false,
+  "HasOrder": Boolean DEFAULT false,
+  "TrackUrl": String(100),
+  "LastResetAt": DateTime
+);
+
+/** Shows a short message at the top right. Kind: success, info, warn or error (BR-ERR-08). */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."ShowToast" FOLDER 'Browser' (Message: String NOT NULL, Kind: String, LinkText: String) RETURNS Boolean PLATFORM Web AS $$
+    window.gitPizza.toast(message, kind, linkText);
+    return true;
+$$;
+
+/** Tells the page whether a refresh of live data arrived; two failures in a row show the connection notice (US-287). */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."ReportRefresh" FOLDER 'Browser' (IsOk: Boolean NOT NULL) RETURNS Boolean PLATFORM Web AS $$
+    window.gitPizza.reportRefresh(isOk);
+    return isOk;
+$$;
+
+/** Moves the keyboard focus to the first element that matches a CSS selector. */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."FocusElement" FOLDER 'Browser' (Selector: String NOT NULL) RETURNS Boolean PLATFORM Web AS $$
+    await new Promise(resolve => setTimeout(resolve, 60));
+    const target = document.querySelector(selector);
+    if (!target) {
+        return false;
+    }
+    if (!target.matches("a,button,input,select,textarea,[tabindex]")) {
+        target.tabIndex = -1;
+    }
+    target.focus();
+    return true;
+$$;
+
+/** Presses a button elsewhere on the page. */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."PressElement" FOLDER 'Browser' (Selector: String NOT NULL) RETURNS Boolean PLATFORM Web AS $$
+    const target = document.querySelector(selector);
+    if (target) {
+        target.click();
+    }
+    return !!target;
+$$;
+
+/** Loads the app again from its home page; used after the demo data was reset. */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."RestartVisit" FOLDER 'Browser' (Message: String NOT NULL) RETURNS Boolean PLATFORM Web AS $$
+    sessionStorage.setItem("gp-notice", message);
+    window.location.assign("/");
+    return true;
+$$;
+
+/** Returns the message that was kept for after a reload, once. */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."TakeCartRequest" FOLDER 'Browser' () RETURNS Boolean PLATFORM Web AS $$
+    const isRequested = sessionStorage.getItem("gp-open-cart") === "1";
+    sessionStorage.removeItem("gp-open-cart");
+    return isRequested;
+$$;
+
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."TakeNotice" FOLDER 'Browser' () RETURNS String PLATFORM Web AS $$
+    const notice = sessionStorage.getItem("gp-notice");
+    sessionStorage.removeItem("gp-notice");
+    return notice || "";
+$$;
+
+/** The search text of the current address, so that the search box shows what is on the page. */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."ReadSearchFromAddress" FOLDER 'Browser' () RETURNS String PLATFORM Web AS $$
+    const match = window.location.pathname.match(/\/p\/search\/([^/]*)/);
+    return match ? decodeURIComponent(match[1]) : "";
+$$;
+
+/** The order this session placed last: the newest that is still running, else the newest (US-135). */
+CREATE OR MODIFY MICROFLOW "Web"."GetLatestOrder" () RETURNS "Orders"."CustomerOrder" AS $Order FOLDER 'Shell'
+BEGIN
+  RETRIEVE $Last FROM "Orders"."CustomerOrder" WHERE ["Orders"."CustomerOrder_Holder" = '[%CurrentUser%]'] SORT BY "OrderNumber" DESC FIRST;
+  RETURN $Last;
+END;
+
+/** Data of the page frame. Area names the part of the shop the page belongs to: home, menu, checkout or track. */
+CREATE OR MODIFY MICROFLOW "Web"."GetShell" ($Area: String) RETURNS "Web"."ShellView" AS $Shell FOLDER 'Shell'
+BEGIN
+  $Store = CALL MICROFLOW "Store"."GetStoreSettings" ();
+  $Simulation = CALL MICROFLOW "Simulation"."GetSettings" ();
+  $Order = CALL MICROFLOW "Web"."GetLatestOrder" ();
+  $Shell = CREATE "Web"."ShellView" (
+    "Area" = $Area,
+    "StoreLine" = '© ' + formatDateTime([%CurrentDateTime%], 'yyyy') + ' ' + $Store/"StoreName" + ' · ' + $Store/"AddressLine" + ' · ' + $Store/"Phone",
+    "HasOrder" = $Order != empty,
+    "TrackUrl" = if $Order = empty then '/p/lookup' else '/p/track/' + $Order/"TrackingToken",
+    "LastResetAt" = $Simulation/"LastResetAt"
+  );
+  RETURN $Shell;
+END;
+
+/** The moment the demo data was last replaced. */
+CREATE OR MODIFY MICROFLOW "Web"."GetLastResetAt" () RETURNS DateTime AS $LastResetAt FOLDER 'Shell'
+BEGIN
+  $Settings = CALL MICROFLOW "Simulation"."GetSettings" ();
+  RETURN $Settings/"LastResetAt";
+END;
+GRANT EXECUTE ON MICROFLOW "Web"."GetShell" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."GetLastResetAt" TO "Web"."Guest";
+GRANT READ *, WRITE ("SearchText", "CouponInput", "CouponError", "IsCartOpen", "IsClearCartOpen", "IsAllergensOpen", "LastResetAt") ON ENTITY "Web"."ShellView" TO "Web"."Guest";
+
+/** Every 10 seconds: has the demo been reset since this page was loaded? Then the visit starts again. */
+CREATE OR MODIFY NANOFLOW "Web"."WatchReset" ($Shell: "Web"."ShellView") FOLDER 'Shell'
+BEGIN
+  $LastResetAt = CALL MICROFLOW "Web"."GetLastResetAt" () ON ERROR WITHOUT ROLLBACK BEGIN
+    RETURN;
+  END ERROR;
+  IF $LastResetAt = empty or $LastResetAt = $Shell/"LastResetAt" THEN
+    RETURN;
+  END IF;
+  CHANGE $Shell ("LastResetAt" = $LastResetAt);
+  CALL JAVASCRIPT ACTION "Web"."RestartVisit" (Message = 'Demo data was reset by the system at ' + formatDateTime($LastResetAt, 'HH:mm') + '. Your cart and session data were cleared.');
+END;
+
+/** After a page is loaded: prepares the message area and shows what was kept for after the reload. */
+CREATE OR MODIFY NANOFLOW "Web"."StartShell" ($Shell: "Web"."ShellView") FOLDER 'Shell'
+BEGIN
+  $Notice = CALL JAVASCRIPT ACTION "Web"."TakeNotice" ();
+  CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = $Notice, Kind = 'info', LinkText = empty);
+  $SearchText = CALL JAVASCRIPT ACTION "Web"."ReadSearchFromAddress" ();
+  $IsCartOpen = CALL JAVASCRIPT ACTION "Web"."TakeCartRequest" ();
+  CHANGE $Shell ("SearchText" = $SearchText, "IsCartOpen" = $IsCartOpen) REFRESH;
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."ToggleCart" ($Shell: "Web"."ShellView", $IsOpen: Boolean) FOLDER 'Cart'
+BEGIN
+  CHANGE $Shell ("IsCartOpen" = $IsOpen, "IsClearCartOpen" = false) REFRESH;
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."ToggleClearCart" ($Shell: "Web"."ShellView", $IsOpen: Boolean) FOLDER 'Cart'
+BEGIN
+  CHANGE $Shell ("IsClearCartOpen" = $IsOpen) REFRESH;
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."ToggleAllergens" ($Shell: "Web"."ShellView", $IsOpen: Boolean) FOLDER 'Shell'
+BEGIN
+  CHANGE $Shell ("IsAllergensOpen" = $IsOpen) REFRESH;
+END;
+
+/** The Deploy tab on a phone presses the cart button of the header. */
+CREATE OR MODIFY NANOFLOW "Web"."OpenCartFromTab" () FOLDER 'Cart'
+BEGIN
+  CALL JAVASCRIPT ACTION "Web"."PressElement" (Selector = '.header-tools .icon-btn');
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."WatchReset" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."StartShell" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."ToggleCart" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."ToggleClearCart" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."ToggleAllergens" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OpenCartFromTab" TO "Web"."Guest";
+
+CREATE OR MODIFY NANOFLOW "Web"."SkipToMain" () FOLDER 'Shell'
+BEGIN
+  CALL JAVASCRIPT ACTION "Web"."FocusElement" (Selector = '#main');
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."SkipToMain" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Sales"."GetSessionCart" TO "Sales"."Guest";

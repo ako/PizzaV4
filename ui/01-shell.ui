@@ -1,0 +1,266 @@
+// The frame around every page (SCR-16) and the cart drawer (SCR-05).
+
+open CREATE OR MODIFY SNIPPET "Web"."CartLine" FOLDER 'Cart' (Params: ($Line: "Sales"."CartLine"))
+  div.cline(:class={if $Line/IsAvailable then '' else 'unavail'})
+    div.cline-top
+      div.img-frame
+        img(src="{$Line/ImageFile}" alt="{$Line/ImageAlt}" loading="lazy")
+      div
+        div.nm {$Line/ProductName}
+        div.t-micro.c-muted {$Line/ModulePath}
+        div.mods {$Line/ModsInline}
+        div.t-micro.c-muted.mt-8 Allergens: {$Line/AllergenText}
+        div.field-error.mt-8(:if={not($Line/IsAvailable)})
+          span.ms.sm(aria-hidden="true") error
+          | 404: OUT_OF_STOCK — no longer available today. {$Line/UnavailableReason}
+      div.amt
+        div.price {$Line/LineTotalText}
+        div.t-micro.c-muted {$Line/UnitPriceText}/unit
+    div.between
+      div.stepper(role="group" aria-label="Quantity of {$Line/ProductName}")
+        span.lbl instances:
+        button(aria-label="Decrease quantity" :disabled={$Line/Quantity <= 1} @click={CALL NANOFLOW Web.OnStepQuantity(Line=$Line, Step=-1)}) −
+        span.val {toString($Line/Quantity)}
+        button(aria-label="Increase quantity" title={if $Line/Quantity >= 10 then 'Maximum 10 per item.' else ''} :disabled={$Line/Quantity >= 10} @click={CALL NANOFLOW Web.OnStepQuantity(Line=$Line, Step=1)}) +
+      div.row(style="gap:6px")
+        a.btn.btn-ghost.btn-sm(:if={$Line/IsPizza} href="/p/edit/{toString($Line/SortOrder)}" aria-label="Edit {$Line/ProductName}" @click={CALL NANOFLOW Web.OnEditLine(Line=$Line)})
+          span.ms.sm(aria-hidden="true") tune
+          | edit
+        button.btn.btn-ghost.btn-sm(aria-label="Remove {$Line/ProductName} from cart" @click={CALL NANOFLOW Web.OnRemoveLine(Line=$Line)})
+          span.ms.sm(aria-hidden="true") delete
+          | rm
+
+open CREATE OR MODIFY SNIPPET "Web"."CartCoupon" FOLDER 'Cart' (Params: ($Shell: "Web"."ShellView", $Cart: "Sales"."Cart"))
+  div.coupon
+    div.field-label(style="margin-bottom:8px") $ coupon --apply
+    div.gp-c(:if={$Cart/CouponState != Sales.CouponState.NONE})
+      div.between
+        span.c-primary(style="font-weight:700") {$Cart/CouponCode}
+        span.badge.st-deployed(:if={$Cart/CouponState = Sales.CouponState.APPLIED and $Cart/DiscountAmount > 0})
+          span.ms.sm(aria-hidden="true") verified
+          | VALIDATED ({$Cart/DiscountText})
+        span.badge.st-deployed(:if={$Cart/CouponState = Sales.CouponState.APPLIED and $Cart/DiscountAmount <= 0})
+          span.ms.sm(aria-hidden="true") verified
+          | VALIDATED (FREE_DISPATCH)
+        span.badge.st-staged(:if={$Cart/CouponState = Sales.CouponState.NOT_APPLIED}) NOT_APPLIED
+      div.t-small.mt-8.c-green(role="status" :if={$Cart/CouponState = Sales.CouponState.APPLIED}) &gt;&gt; {$Cart/CouponMessage}
+      div.t-small.mt-8.c-warn(role="status" :if={$Cart/CouponState = Sales.CouponState.NOT_APPLIED}) {$Cart/CouponMessage}
+      div.t-micro.c-muted.mt-8(:if={$Cart/CouponState = Sales.CouponState.NOT_APPLIED}) The code stays attached and applies automatically once the condition is met. It does not block your order.
+      button.btn.btn-ghost.btn-sm.mt-8(aria-label="Remove coupon {$Cart/CouponCode}" @click={CALL NANOFLOW Web.OnRemoveCoupon(Cart=$Cart)}) rm coupon
+    div.coupon-form
+      data(src={$Shell})
+        % TEXTBOX $NAME (Label: 'Coupon code', Attribute: CouponInput, Placeholder: 'CODE', Class: 'gp-field gp-sr-label', Autocomplete: false, SubmitBehaviour: WhileEditing, OnEnterKeyPress: CALL NANOFLOW Web.OnApplyCoupon(Shell=$Shell))
+      button.btn.btn-secondary(aria-label="Apply coupon" @click={CALL NANOFLOW Web.OnApplyCoupon(Shell=$Shell)}) APPLY
+    div.field-error.mt-8(role="alert" :if={$Shell/CouponError != empty and $Shell/CouponError != ''})
+      span.ms.sm(aria-hidden="true") error
+      | {$Shell/CouponError}
+
+open CREATE OR MODIFY SNIPPET "Web"."CartNotices" FOLDER 'Cart' (Params: ($Cart: "Sales"."Cart"))
+  div.field-error(role="alert" :if={$Cart/IsDrinksOnly})
+    span.ms.sm(aria-hidden="true") error
+    | Add at least one pizza, side or dessert. Drinks-only orders can't be deployed.
+  div.field-error(role="alert" :if={$Cart/HasUnavailableLines})
+    span.ms.sm(aria-hidden="true") error
+    | Remove unavailable items from your manifest first.
+  div.notice.warn(:if={$Cart/MissingForDelivery > 0})
+    span.ms(aria-hidden="true") warning
+    div Delivery minimum is $15.00. Add {$Cart/MissingForDeliveryText} more, or choose pickup at checkout.
+  div.notice.info(:if={$Cart/MissingForDelivery <= 0 and $Cart/MissingForFreeDelivery > 0})
+    span.ms(aria-hidden="true") local_shipping
+    div
+      span.gp-c Add {!$Cart/MissingForFreeDeliveryText} more for <code>FREE_DISPATCH</code> (free delivery from $40.00).
+  div.notice.success(:if={$Cart/MissingForFreeDelivery <= 0})
+    span.ms(aria-hidden="true") local_shipping
+    div
+      span.gp-c <code>FREE_DISPATCH</code> unlocked: delivery is free for this order.
+
+open CREATE OR MODIFY SNIPPET "Web"."CartTotals" FOLDER 'Cart' (Params: ($Cart: "Sales"."Cart"))
+  div.sum-row
+    span.lbl Dependencies Subtotal
+    span {$Cart/SubtotalText}
+  div.sum-row.discount(:if={$Cart/DiscountAmount > 0})
+    span.lbl Coupon Subsidy ({$Cart/CouponCode})
+    span {$Cart/DiscountText}
+  div.sum-row
+    span.lbl Pipeline Transit Fee
+    span.c-muted calculated at checkout
+  div.sum-row
+    span.lbl SALES_TAX
+    span.c-muted calculated at checkout
+  div.sum-total
+    div
+      div.t-label EXEC_TOTAL_OUTPUT
+      div.t-micro.c-muted.mt-8 before delivery fee, tax and tip
+    div.t-price-lg.c-primary {$Cart/DiscountedText}
+  a.btn.btn-primary.btn-block.btn-lg.mt-16(:if={not($Cart/HasUnavailableLines or $Cart/IsDrinksOnly)} go=checkout aria-label="Go to checkout")
+    span.ms(aria-hidden="true") rocket_launch
+    | PROCEED TO ./checkout.yml
+  a.btn.btn-primary.btn-block.btn-lg.mt-16.is-disabled(:if={$Cart/HasUnavailableLines or $Cart/IsDrinksOnly} role="link" aria-disabled="true" aria-label="Go to checkout")
+    span.ms(aria-hidden="true") rocket_launch
+    | PROCEED TO ./checkout.yml
+
+open CREATE OR MODIFY SNIPPET "Web"."CartDrawer" FOLDER 'Cart' (Params: ($Shell: "Web"."ShellView", $Cart: "Sales"."Cart"))
+  dialog.drawer(open={$Shell/IsCartOpen} tag="aside" scrim="scrim scrim-drawer" label="MANIFEST.LOCK — your cart" focus="#close" @dismiss={CALL NANOFLOW Web.ToggleCart(Shell=$Shell, IsOpen=false)})
+    div.drawer-head
+      div.between(style="flex-wrap:nowrap")
+        div.row(style="gap:10px;flex-wrap:nowrap")
+          span.ms.c-green(aria-hidden="true") inventory_2
+          div
+            h2.t-h2.c-primary#cart-t(tabindex="-1") MANIFEST.LOCK <span class="sr-only">— your cart</span>
+            div.t-small.c-muted
+              span(:if={$Cart/ItemCount = 0}) 0 DEPENDENCIES INSTALLED
+              span.c-green(:if={$Cart/ItemCount = 1}) 1 DEPENDENCY INSTALLED
+              span.c-green(:if={$Cart/ItemCount > 1}) {toString($Cart/ItemCount)} DEPENDENCIES INSTALLED
+        button.btn.btn-ghost.btn-sm#close(aria-label="Close cart" @click={CALL NANOFLOW Web.ToggleCart(Shell=$Shell, IsOpen=false)})
+          span.ms.sm(aria-hidden="true") close
+          | [x] SIGINT
+    div.drawer-body(style="text-align:center" :if={$Cart/ItemCount = 0})
+      div(style="aspect-ratio:4/3;position:relative;max-width:300px;margin:24px auto 0;width:100%")
+        img.illus(src="/img/illustrations/empty-cart.png" alt="")
+      h3.t-h3.mt-16 MANIFEST.LOCK is empty
+      p.t-small.c-muted
+        span.cm // No dependencies installed. Import a module from the menu to start a build.
+    div.drawer-foot(:if={$Cart/ItemCount = 0})
+      a.btn.btn-primary.btn-block.btn-lg(go=menu)
+        span.ms(aria-hidden="true") terminal
+        | git checkout menu
+    div.drawer-body(:if={$Cart/ItemCount > 0})
+      % LISTVIEW $NAME (DataSource: DATABASE FROM $Cart/"Sales"."CartLine_Cart"/"Sales"."CartLine" SORT BY "SortOrder" ASC, PageSize: 50, Class: 'gp-list')
+        +Web.CartLine(Line={$currentObject})
+      +Web.CartCoupon(Shell={$Shell} Cart={$Cart})
+      +Web.CartNotices(Cart={$Cart})
+      button.btn.btn-danger.btn-sm(style="justify-self:start" aria-label="Empty the cart" @click={CALL NANOFLOW Web.ToggleClearCart(Shell=$Shell, IsOpen=true)})
+        span.ms.sm(aria-hidden="true") delete_sweep
+        | CLEAR (rm -rf)
+    div.drawer-foot(:if={$Cart/ItemCount > 0})
+      +Web.CartTotals(Cart={$Cart})
+  dialog.modal.dialog(open={$Shell/IsClearCartOpen} alert=true scrim="scrim" label="rm -rf MANIFEST.LOCK?" focus=".btn-danger-strong" @dismiss={CALL NANOFLOW Web.ToggleClearCart(Shell=$Shell, IsOpen=false)})
+    div.modal-head
+      span.ms.c-error(aria-hidden="true") delete_sweep
+      h2.t-h3 rm -rf MANIFEST.LOCK?
+    div.modal-body.t-small.c-secondary This removes all {toString($Cart/ItemCount)} items and the coupon from your cart.
+    div.modal-foot
+      button.btn.btn-ghost(@click={CALL NANOFLOW Web.ToggleClearCart(Shell=$Shell, IsOpen=false)}) Cancel
+      button.btn.btn-danger-strong(aria-label="Empty the cart" @click={CALL NANOFLOW Web.OnClearCart(Shell=$Shell)}) rm -rf
+
+open CREATE OR MODIFY SNIPPET "Web"."DemoBanner" FOLDER 'Shell'
+  div.demo-banner(role="note")
+    span.txt <strong>DEMO MODE //</strong> <span class="hide-phone">Payments, kitchen and delivery are simulated. No real orders, no real charges.</span><span class="only-phone">Simulated orders &amp; payments</span>
+
+open CREATE OR MODIFY SNIPPET "Web"."HeaderContent" FOLDER 'Shell' (Params: ($Shell: "Web"."ShellView", $Cart: "Sales"."Cart"))
+  header.app-header
+    a.brand(go=home aria-label="Git Pizza MxDev home")
+      img.logo-h(src="/img/brand/logo-horizontal.svg" alt="" width="181" height="32")
+      img.logo-m(src="/img/brand/logo-mark.svg" alt="" width="36" height="36")
+    nav.main-nav(aria-label="Main")
+      a(go=home title="Home" :class={if $Shell/Area = 'home' then 'active' else ''} aria-current={if $Shell/Area = 'home' then 'page' else 'false'}) ./main.js
+      a(go=menu title="Menu" :class={if $Shell/Area = 'menu' then 'active' else ''} aria-current={if $Shell/Area = 'menu' then 'page' else 'false'}) ./menu.ts
+      a.disabled(:if={$Cart/ItemCount = 0} role="link" tabindex="0" aria-disabled="true" title="Your manifest is empty. Import a module first." :class={if $Shell/Area = 'checkout' then 'active' else ''}) ./checkout.yml
+      a(:if={$Cart/ItemCount > 0} go=checkout title="Checkout" :class={if $Shell/Area = 'checkout' then 'active' else ''} aria-current={if $Shell/Area = 'checkout' then 'page' else 'false'}) ./checkout.yml
+      a(href="{$Shell/TrackUrl}" title="Track order" :class={if $Shell/Area = 'track' then 'active' else ''} aria-current={if $Shell/Area = 'track' then 'page' else 'false'} @click={CALL MICROFLOW Web.OpenTrackLog}) ./track.log
+    div.header-tools
+      div.grep(role="search")
+        span.ms.md.c-muted(aria-hidden="true") search
+        data(src={$Shell})
+          % TEXTBOX $NAME (Label: 'Search the menu', Attribute: SearchText, Placeholder: 'grep --pizza ''...''', Class: 'gp-sr-label', Autocomplete: false, SubmitBehaviour: WhileEditing, OnEnterKeyPress: CALL NANOFLOW Web.OnSearch(Shell=$Shell))
+      button.icon-btn(aria-label={'Cart (manifest), ' + toString($Cart/ItemCount) + ' items'} title="MANIFEST.LOCK — cart" @click={CALL NANOFLOW Web.ToggleCart(Shell=$Shell, IsOpen=true)})
+        span.ms(aria-hidden="true") shopping_cart
+        span.count-bubble(:if={$Cart/ItemCount > 0}) {toString($Cart/ItemCount)}
+  nav.bottom-nav(aria-label="Phone tabs")
+    a(go=menu aria-label="Menu (Source)" :class={if $Shell/Area = 'menu' then 'active' else ''})
+      span.ms(aria-hidden="true") code
+      | Source
+    a(href="#cart" role="button" aria-label={'Cart (Deploy), ' + toString($Cart/ItemCount) + ' items'} :class={if $Shell/Area = 'checkout' then 'active' else ''} @click={CALL NANOFLOW Web.ToggleCart(Shell=$Shell, IsOpen=true)})
+      span.ms(aria-hidden="true") rocket_launch
+      | Deploy
+      span.count-bubble(:if={$Cart/ItemCount > 0}) {toString($Cart/ItemCount)}
+    a(href="{$Shell/TrackUrl}" aria-label="Track order (Trace)" :class={if $Shell/Area = 'track' then 'active' else ''} @click={CALL MICROFLOW Web.OpenTrackLog})
+      span.ms(aria-hidden="true") terminal
+      | Trace
+  +Web.CartDrawer(Shell={$Shell} Cart={$Cart})
+  pulse(ms=10000 @pulse={CALL NANOFLOW Web.WatchReset(Shell=$Shell)})
+  pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.StartShell(Shell=$Shell)})
+
+open CREATE OR MODIFY SNIPPET "Web"."HeaderCart" FOLDER 'Shell' (Params: ($Shell: "Web"."ShellView"))
+  data(src={MICROFLOW Sales.GetSessionCart})
+    +Web.HeaderContent(Shell={$Shell} Cart={$currentObject})
+
+open CREATE OR MODIFY SNIPPET "Web"."SkipLink" FOLDER 'Shell'
+  a.skip-link(href="#main" @click={CALL NANOFLOW Web.SkipToMain}) Skip to main content
+
+open CREATE OR MODIFY SNIPPET "Web"."SidebarContent" FOLDER 'Shell' (Params: ($Shell: "Web"."ShellView"))
+  aside.sidebar(aria-label="Project Explorer")
+    div.sb-head
+      div.t-label.c-primary Project Explorer
+      div.t-small.c-muted.mt-8 src/pizza-mxdev/
+    nav(aria-label="Files")
+      a(go=home :class={if $Shell/Area = 'home' then 'active' else ''})
+        span.ms.md(aria-hidden="true") folder
+        | Root
+      a(go=menu :class={if $Shell/Area = 'menu' then 'active' else ''})
+        span.ms.md(aria-hidden="true") list
+        | Categories
+      div.sub
+        a(:each={DATABASE Catalog.Category SORT BY SortOrder ASC} href="/p/menu/{FileName}" title="{DisplayName}" @click={CALL NANOFLOW Web.OnOpenCategory(Category=$currentObject)}) {FileName}
+      a(:if={$Shell/HasOrder} href="{$Shell/TrackUrl}" title="My last order" :class={if $Shell/Area = 'track' then 'active' else ''} @click={CALL MICROFLOW Web.OpenTrackLog})
+        span.ms.md(aria-hidden="true") rocket_launch
+        | Active_Deployments
+    div.sb-foot
+      a.btn.btn-secondary.btn-block(go=menu title="Start a new order")
+        span.ms.md(aria-hidden="true") add
+        | New Branch
+
+open CREATE OR MODIFY SNIPPET "Web"."FooterContent" FOLDER 'Shell' (Params: ($Shell: "Web"."ShellView"))
+  footer.app-footer
+    div.f-brand
+      img(src="/img/brand/logo-mark.svg" alt="" width="32" height="32")
+      div
+        div {$Shell/StoreLine}
+        div.t-micro.c-muted ./git-pizza-mxdev --version 1.0.0
+    nav(aria-label="Footer")
+      a(go=menu title="Menu") menu.ts
+      a(href="{$Shell/TrackUrl}" title="Track order" @click={CALL MICROFLOW Web.OpenTrackLog}) track.log
+      a(href="#allergens" title="Allergen information" @click={CALL NANOFLOW Web.ToggleAllergens(Shell=$Shell, IsOpen=true)}) allergens.md
+  dialog.modal.dialog(open={$Shell/IsAllergensOpen} alert=true scrim="scrim" label="allergens.md" focus=".btn" @dismiss={CALL NANOFLOW Web.ToggleAllergens(Shell=$Shell, IsOpen=false)})
+    div.modal-head
+      span.ms.c-primary(aria-hidden="true") health_and_safety
+      h2.t-h3 allergens.md
+    div.modal-body.t-small.c-secondary All items are prepared in a kitchen that handles gluten, milk, eggs, tree nuts, mustard, fish and other allergens. Cross-contact is possible. The Gluten-Free Fork crust is made without gluten ingredients but is not certified gluten-free.
+    div.modal-foot
+      button.btn.btn-primary(@click={CALL NANOFLOW Web.ToggleAllergens(Shell=$Shell, IsOpen=false)}) Close
+
+open CREATE OR MODIFY SNIPPET "Web"."HeaderHome" FOLDER 'Shell'
+  data(src={MICROFLOW Web.GetShell(Area='home')})
+    +Web.HeaderCart(Shell={$currentObject})
+
+open CREATE OR MODIFY SNIPPET "Web"."SidebarHome" FOLDER 'Shell'
+  data(src={MICROFLOW Web.GetShell(Area='home')})
+    +Web.SidebarContent(Shell={$currentObject})
+
+open CREATE OR MODIFY SNIPPET "Web"."HeaderMenu" FOLDER 'Shell'
+  data(src={MICROFLOW Web.GetShell(Area='menu')})
+    +Web.HeaderCart(Shell={$currentObject})
+
+open CREATE OR MODIFY SNIPPET "Web"."SidebarMenu" FOLDER 'Shell'
+  data(src={MICROFLOW Web.GetShell(Area='menu')})
+    +Web.SidebarContent(Shell={$currentObject})
+
+open CREATE OR MODIFY SNIPPET "Web"."HeaderCheckout" FOLDER 'Shell'
+  data(src={MICROFLOW Web.GetShell(Area='checkout')})
+    +Web.HeaderCart(Shell={$currentObject})
+
+open CREATE OR MODIFY SNIPPET "Web"."SidebarCheckout" FOLDER 'Shell'
+  data(src={MICROFLOW Web.GetShell(Area='checkout')})
+    +Web.SidebarContent(Shell={$currentObject})
+
+open CREATE OR MODIFY SNIPPET "Web"."HeaderTrack" FOLDER 'Shell'
+  data(src={MICROFLOW Web.GetShell(Area='track')})
+    +Web.HeaderCart(Shell={$currentObject})
+
+open CREATE OR MODIFY SNIPPET "Web"."SidebarTrack" FOLDER 'Shell'
+  data(src={MICROFLOW Web.GetShell(Area='track')})
+    +Web.SidebarContent(Shell={$currentObject})
+
+open CREATE OR MODIFY SNIPPET "Web"."Footer" FOLDER 'Shell'
+  data(src={MICROFLOW Web.GetShell(Area='footer')})
+    +Web.FooterContent(Shell={$currentObject})

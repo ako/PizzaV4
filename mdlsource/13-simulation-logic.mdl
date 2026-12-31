@@ -146,7 +146,7 @@ END;
 CREATE OR MODIFY MICROFLOW "Simulation"."EndPaymentWait" ($Order: "Orders"."CustomerOrder") FOLDER 'Payment gateway'
 BEGIN
   IF $Order/"Source" = "Orders"."OrderSource"."SIMULATOR" THEN
-    $IsStarted = CALL MICROFLOW "Orders"."RetryPayment" (Order = $Order, Method = "Sales"."PaymentMethod"."CARD", TestCard = "Sales"."TestCard"."VISA_4242", IsGuest = false);
+    $IsStarted = CALL MICROFLOW "Orders"."RetryPayment" (StaleOrder = $Order, Method = "Sales"."PaymentMethod"."CARD", TestCard = "Sales"."TestCard"."VISA_4242", IsGuest = false);
   ELSE
     CALL MICROFLOW "Orders"."CancelOrder" (Order = $Order, ActorType = "Orders"."ActorType"."SYSTEM", ActorName = 'sys/payment-timeout', Reason = 'Payment not completed in time', LogMessage = 'Payment window expired. Order rolled back.');
     CALL MICROFLOW "Simulation"."LogEvent" (EventType = "Simulation"."SimulationEventType"."AUTO_CANCELLED", Message = 'MX-' + toString($Order/"OrderNumber") + ' rolled back: Payment not completed in time', Order = $Order);
@@ -179,8 +179,13 @@ END;
 /** T-08: puts the first order of the queue in the oven when it has waited long enough and a slot is free. Returns true when an order started. */
 CREATE OR MODIFY MICROFLOW "Simulation"."StartNextBake" () RETURNS Boolean AS $IsStarted FOLDER 'Kitchen'
 BEGIN
-  RETRIEVE $Order FROM "Orders"."CustomerOrder" WHERE ["Status" = 'QUEUED'] SORT BY "IsPriority" DESC, "QueuedAt" ASC, "OrderNumber" ASC FIRST;
-  IF $Order = empty THEN
+  RETRIEVE $Next FROM "Orders"."CustomerOrder" WHERE ["Status" = 'QUEUED'] SORT BY "IsPriority" DESC, "QueuedAt" ASC, "OrderNumber" ASC FIRST;
+  IF $Next = empty THEN
+    RETURN false;
+  END IF;
+  $Order = CALL JAVA ACTION "Orders"."LockOrder" (Order = $Next);
+  @caption 'Rolled back just now?'
+  IF $Order/"Status" != "Orders"."OrderStatus"."QUEUED" THEN
     RETURN false;
   END IF;
   $Settings = CALL MICROFLOW "Simulation"."GetSettings" ();
@@ -273,8 +278,9 @@ BEGIN
 END;
 
 /** Performs the step of one order that is due, at most one transition per tick (lifecycle 7.4). */
-CREATE OR MODIFY MICROFLOW "Simulation"."AdvanceOrder" ($Order: "Orders"."CustomerOrder") FOLDER 'Clock'
+CREATE OR MODIFY MICROFLOW "Simulation"."AdvanceOrder" ($RunningOrder: "Orders"."CustomerOrder") FOLDER 'Clock'
 BEGIN
+  $Order = CALL JAVA ACTION "Orders"."LockOrder" (Order = $RunningOrder);
   $Settings = CALL MICROFLOW "Simulation"."GetSettings" ();
   $Seconds = CALL MICROFLOW "Simulation"."GetStatusSeconds" (Order = $Order, Settings = $Settings);
   @caption 'Timer running?'
@@ -348,9 +354,10 @@ BEGIN
   $Settings = CALL MICROFLOW "Simulation"."GetSettings" ();
   $Seconds = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = $Settings/"CourierToStore", SpeedFactor = $Settings/"SpeedFactor");
   $Arrival = CALL MICROFLOW "Simulation"."FormatDuration" (Seconds = $Seconds);
-  CHANGE $Order ("Orders"."CustomerOrder_Courier" = $Courier) COMMIT;
+  $Locked = CALL JAVA ACTION "Orders"."LockOrder" (Order = $Order);
+  CHANGE $Locked ("Orders"."CustomerOrder_Courier" = $Courier) COMMIT;
   CALL MICROFLOW "Simulation"."ChangeCourierStatus" (Courier = $Courier, ToStatus = "Orders"."CourierStatus"."TO_STORE", Order = $Order);
-  CALL MICROFLOW "Orders"."AddLog" (Order = $Order, Level = "Orders"."LogLevel"."INFO", Tag = 'ROUTER', Message = 'Courier ' + $Courier/"NodeHandle" + ' assigned. Arriving at the store in ' + $Arrival + '.', IsCustomerVisible = true);
+  CALL MICROFLOW "Orders"."AddLog" (Order = $Order, Level = "Orders"."LogLevel"."INFO", Tag = 'ROUTER', Message = 'Courier ' + $Courier/"NodeHandle" + ' assigned, arriving at the kitchen in ' + $Arrival + '.', IsCustomerVisible = true);
   CALL MICROFLOW "Simulation"."LogEvent" (EventType = "Simulation"."SimulationEventType"."COURIER_ASSIGNED", Message = $Courier/"NodeHandle" + ' assigned to MX-' + toString($Order/"OrderNumber"), Order = $Order);
   RETURN true;
 END;
@@ -396,7 +403,8 @@ END;
 CREATE OR MODIFY MICROFLOW "Simulation"."AdvanceCourier" ($Courier: "Orders"."Courier") FOLDER 'Couriers and pickup'
 BEGIN
   $Settings = CALL MICROFLOW "Simulation"."GetSettings" ();
-  RETRIEVE $Order FROM $Courier/"Orders"."Courier_CurrentOrder";
+  RETRIEVE $Current FROM $Courier/"Orders"."Courier_CurrentOrder";
+  $Order = CALL JAVA ACTION "Orders"."LockOrder" (Order = $Current);
   $Seconds = CALL MICROFLOW "Simulation"."GetCourierSeconds" (Courier = $Courier, Settings = $Settings);
   $Progress = CALL MICROFLOW "Simulation"."GetTimerProgress" (StoredProgress = $Courier/"TimerProgress", AnchorAt = $Courier/"TimerAnchorAt", EffectiveSeconds = $Seconds);
   DECLARE $Percent Integer = floor($Progress * 100);

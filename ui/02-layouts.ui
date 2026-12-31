@@ -1,0 +1,40 @@
+// One layout per area of the shop; the area decides which navigation item is current.
+open CREATE OR MODIFY LAYOUT "Web"."AreaHome" (LayoutType: 'Responsive')
+  +Web.SkipLink
+  +Web.DemoBanner
+  +Web.HeaderHome
+  % CONTAINER $NAME (Class: 'layout')
+    +Web.SidebarHome
+    % PLACEHOLDER Main
+  +Web.Footer
+
+open CREATE OR MODIFY LAYOUT "Web"."AreaMenu" (LayoutType: 'Responsive')
+  +Web.SkipLink
+  +Web.DemoBanner
+  +Web.HeaderMenu
+  % CONTAINER $NAME (Class: 'layout')
+    +Web.SidebarMenu
+    % PLACEHOLDER Main
+  +Web.Footer
+
+open CREATE OR MODIFY LAYOUT "Web"."AreaCheckout" (LayoutType: 'Responsive')
+  +Web.SkipLink
+  +Web.DemoBanner
+  +Web.HeaderCheckout
+  % CONTAINER $NAME (Class: 'layout')
+    +Web.SidebarCheckout
+    % PLACEHOLDER Main
+  +Web.Footer
+
+open CREATE OR MODIFY LAYOUT "Web"."AreaTrack" (LayoutType: 'Responsive')
+  +Web.SkipLink
+  +Web.DemoBanner
+  +Web.HeaderTrack
+  % CONTAINER $NAME (Class: 'layout')
+    +Web.SidebarTrack
+    % PLACEHOLDER Main
+  +Web.Footer
+
+open CREATE OR MODIFY LAYOUT "Web"."Bare" (LayoutType: 'Responsive')
+  +Web.DemoBanner
+  % PLACEHOLDER Main

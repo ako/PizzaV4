@@ -1,0 +1,46 @@
+mdl 1;
+-- Generated from ui/02-layouts.ui by tools/uigen/uigen.py. Edit that file, not this one.
+CREATE OR MODIFY LAYOUT "Web"."AreaHome" (LayoutType: 'Responsive') {
+  SNIPPETCALL snSkipLink (Snippet: Web.SkipLink)
+  SNIPPETCALL snDemoBanner (Snippet: Web.DemoBanner)
+  SNIPPETCALL snHeaderHome (Snippet: Web.HeaderHome)
+  CONTAINER w (Class: 'layout') {
+    SNIPPETCALL snSidebarHome (Snippet: Web.SidebarHome)
+    PLACEHOLDER Main
+  }
+  SNIPPETCALL snFooter (Snippet: Web.Footer)
+};
+CREATE OR MODIFY LAYOUT "Web"."AreaMenu" (LayoutType: 'Responsive') {
+  SNIPPETCALL snSkipLink (Snippet: Web.SkipLink)
+  SNIPPETCALL snDemoBanner (Snippet: Web.DemoBanner)
+  SNIPPETCALL snHeaderMenu (Snippet: Web.HeaderMenu)
+  CONTAINER w (Class: 'layout') {
+    SNIPPETCALL snSidebarMenu (Snippet: Web.SidebarMenu)
+    PLACEHOLDER Main
+  }
+  SNIPPETCALL snFooter (Snippet: Web.Footer)
+};
+CREATE OR MODIFY LAYOUT "Web"."AreaCheckout" (LayoutType: 'Responsive') {
+  SNIPPETCALL snSkipLink (Snippet: Web.SkipLink)
+  SNIPPETCALL snDemoBanner (Snippet: Web.DemoBanner)
+  SNIPPETCALL snHeaderCheckout (Snippet: Web.HeaderCheckout)
+  CONTAINER w (Class: 'layout') {
+    SNIPPETCALL snSidebarCheckout (Snippet: Web.SidebarCheckout)
+    PLACEHOLDER Main
+  }
+  SNIPPETCALL snFooter (Snippet: Web.Footer)
+};
+CREATE OR MODIFY LAYOUT "Web"."AreaTrack" (LayoutType: 'Responsive') {
+  SNIPPETCALL snSkipLink (Snippet: Web.SkipLink)
+  SNIPPETCALL snDemoBanner (Snippet: Web.DemoBanner)
+  SNIPPETCALL snHeaderTrack (Snippet: Web.HeaderTrack)
+  CONTAINER w (Class: 'layout') {
+    SNIPPETCALL snSidebarTrack (Snippet: Web.SidebarTrack)
+    PLACEHOLDER Main
+  }
+  SNIPPETCALL snFooter (Snippet: Web.Footer)
+};
+CREATE OR MODIFY LAYOUT "Web"."Bare" (LayoutType: 'Responsive') {
+  SNIPPETCALL snDemoBanner (Snippet: Web.DemoBanner)
+  PLACEHOLDER Main
+};

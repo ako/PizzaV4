@@ -1,0 +1,364 @@
+mdl 1;
+-- Following an order: the tracking page, rolling back, the lookup by number and email, the receipt and the error pages.
+
+/** Failed searches of a visitor, to slow down guessing (US-136). */
+CREATE OR MODIFY PERSISTENT ENTITY "Web"."LookupFailure" (
+  "FailedAt": DateTime
+)
+INDEX ("FailedAt");
+CREATE OR MODIFY ASSOCIATION "Web"."LookupFailure_Visitor" FROM "Web"."LookupFailure" TO "System"."User";
+
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."LookupView" (
+  "OrderNumber": String(20),
+  "Email": String(254),
+  "NumberError": String(100),
+  "EmailError": String(100),
+  "NotFoundText": String(200),
+  "Notice": String(100),
+  "IsBusy": Boolean DEFAULT false,
+  /** The tracking token of the order that was found. */
+  "Token": String(32)
+);
+
+/** What the receipt shows besides the order. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."ReceiptView" (
+  "IsFound": Boolean DEFAULT false,
+  "ContactLine": String(400),
+  "ContactPhone": String(20),
+  "LinesHtml": String(unlimited),
+  "CancelText": String(500),
+  "PaymentStatus": String(20),
+  "PaymentClass": String(20),
+  "TransactionText": String(60),
+  "AddressHtml": String(600),
+  "DeliveryNotes": String(140),
+  "CourierText": String(60),
+  "HistoryHtml": String(unlimited),
+  "StoreLine": String(300)
+);
+CREATE OR MODIFY ASSOCIATION "Web"."ReceiptView_OrderView" FROM "Web"."ReceiptView" TO "Web"."OrderView";
+
+/** Rolls an order back from its tracking page (US-129). ActionMessage says why not; it is empty on success. */
+CREATE OR MODIFY MICROFLOW "Web"."RollbackOrder" ($View: "Web"."OrderView") FOLDER 'Tracking'
+BEGIN
+  $Order = CALL MICROFLOW "Web"."FindOrderByToken" (Token = $View/"Token");
+  IF $Order = empty THEN
+    CHANGE $View ("IsFound" = false) REFRESH;
+    RETURN;
+  END IF;
+  $Objection = CALL MICROFLOW "Orders"."RollbackByGuest" (StaleOrder = $Order);
+  $Current = CALL JAVA ACTION "Orders"."LockOrder" (Order = $Order);
+  CALL MICROFLOW "Web"."FillOrderView" (View = $View, Order = $Current, LogLimit = 0);
+  CHANGE $View ("ActionMessage" = $Objection) REFRESH;
+END;
+
+/** Whether this visitor failed five times within ten minutes, less than ten minutes ago (BR-TRK-19). */
+CREATE OR MODIFY MICROFLOW "Web"."IsLookupBlocked" () RETURNS Boolean AS $IsBlocked FOLDER 'Lookup'
+BEGIN
+  DECLARE $Since DateTime = addMinutes([%CurrentDateTime%], -20);
+  RETRIEVE $Failures FROM "Web"."LookupFailure" WHERE ["Web"."LookupFailure_Visitor" = '[%CurrentUser%]' and "FailedAt" > $Since] SORT BY "FailedAt" DESC LIMIT 5;
+  $Count = COUNT $Failures;
+  IF $Count < 5 THEN
+    RETURN false;
+  END IF;
+  $Newest = HEAD $Failures;
+  $Sorted = SORT $Failures BY "FailedAt" ASC;
+  $Oldest = HEAD $Sorted;
+  RETURN minutesBetween($Oldest/"FailedAt", $Newest/"FailedAt") < 10 and minutesBetween($Newest/"FailedAt", [%CurrentDateTime%]) < 10;
+END;
+
+/** The order with this number and email. The number may be written as MX-1061, mx-1061 or 1061 (US-133). */
+CREATE OR MODIFY MICROFLOW "Web"."FindOrderByNumber" ($NumberText: String, $Email: String) RETURNS "Orders"."CustomerOrder" AS $Order FOLDER 'Lookup'
+BEGIN
+  DECLARE $Digits String = replaceAll($NumberText, '[^0-9]', '');
+  IF length($Digits) > 9 THEN
+    RETURN empty;
+  END IF;
+  DECLARE $OrderNumber Integer = parseInteger($Digits);
+  DECLARE $Address String = toLowerCase(trim($Email));
+  RETRIEVE $Order FROM "Orders"."CustomerOrder" WHERE ["OrderNumber" = $OrderNumber and "ContactEmail" = $Address and "Source" != 'SIMULATOR'] FIRST;
+  RETURN $Order;
+END;
+
+/** Checks the two fields of the lookup form. */
+CREATE OR MODIFY MICROFLOW "Web"."ValidateLookup" ($View: "Web"."LookupView") RETURNS Boolean AS $IsValid FOLDER 'Lookup'
+BEGIN
+  DECLARE $NumberText String = if $View/"OrderNumber" = empty then '' else trim($View/"OrderNumber");
+  DECLARE $Email String = if $View/"Email" = empty then '' else trim($View/"Email");
+  CHANGE $View (
+    "Token" = '', "NotFoundText" = '', "Notice" = '',
+    "NumberError" = if $NumberText = '' then 'ORDER_NUMBER is required' else if isMatch($NumberText, '(?i)(MX-?)?[0-9]+') then '' else 'ORDER_NUMBER must look like MX-1048.',
+    "EmailError" = if $Email = '' then 'CONTACT_EMAIL is required' else if isMatch($Email, '[^\s@]+@[^\s@]+\.[^\s@]{2,}') then '' else 'CONTACT_EMAIL is not a valid email address'
+  );
+  RETURN $View/"NumberError" = '' and $View/"EmailError" = '';
+END;
+
+/** Finds an order by number and email. A failure never says which of the two was wrong. */
+CREATE OR MODIFY MICROFLOW "Web"."FindMyOrder" ($View: "Web"."LookupView") FOLDER 'Lookup'
+BEGIN
+  $IsValid = CALL MICROFLOW "Web"."ValidateLookup" (View = $View);
+  IF not($IsValid) THEN
+    CHANGE $View () REFRESH;
+    RETURN;
+  END IF;
+  $IsBlocked = CALL MICROFLOW "Web"."IsLookupBlocked" ();
+  IF $IsBlocked THEN
+    CHANGE $View ("Notice" = 'Too many attempts. Try again in 10 minutes.') REFRESH;
+    RETURN;
+  END IF;
+  $Order = CALL MICROFLOW "Web"."FindOrderByNumber" (NumberText = $View/"OrderNumber", Email = $View/"Email");
+  IF $Order = empty THEN
+    $Failure = CREATE "Web"."LookupFailure" ("FailedAt" = [%CurrentDateTime%], "Web"."LookupFailure_Visitor" = $currentUser) COMMIT;
+    CHANGE $View ("NotFoundText" = 'No order matches ' + toUpperCase(trim($View/"OrderNumber")) + ' and this email. Check both values and try again.') REFRESH;
+    RETURN;
+  END IF;
+  CHANGE $View ("Token" = $Order/"TrackingToken");
+END;
+
+CREATE OR MODIFY MICROFLOW "Web"."GetLookup" () RETURNS "Web"."LookupView" AS $View FOLDER 'Lookup'
+BEGIN
+  $View = CREATE "Web"."LookupView" ();
+  RETURN $View;
+END;
+
+/** One line of an order with everything that was chosen, as a row of the receipt. */
+CREATE OR MODIFY MICROFLOW "Web"."WriteReceiptLine" ($Line: "Orders"."OrderLine") RETURNS String AS $Html FOLDER 'Receipt'
+BEGIN
+  RETRIEVE $Modifiers FROM "Orders"."OrderLineModifier" WHERE ["Orders"."OrderLineModifier_OrderLine" = $Line] SORT BY "SortOrder" ASC;
+  DECLARE $IsPizza Boolean = $Line/"ProductKind" = "Catalog"."ProductKind"."PIZZA";
+  $Serving = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Line/"ModsText");
+  DECLARE $Mods String = if $IsPizza then '' else '<div class="mod">' + $Serving + '</div>';
+  LOOP $Modifier IN $Modifiers BEGIN
+    $Name = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Modifier/"Name");
+    $Price = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Modifier/"Price");
+    IF $Modifier/"ModifierType" = "Orders"."ModifierType"."REMOVE" THEN
+      SET $Mods = $Mods + '<div class="mod rem">REMOVE: ' + $Name + '</div>';
+    ELSE
+      IF $Modifier/"ModifierType" = "Orders"."ModifierType"."ADD" THEN
+        SET $Mods = $Mods + '<div class="mod add">ADD: ' + $Name + ' +' + $Price + '</div>';
+      ELSE
+        SET $Mods = $Mods + '<div class="mod">' + getKey($Modifier/"ModifierType") + ': ' + $Name + (if $Modifier/"IsDefault" then ' <span class="c-muted">(default)</span>' else if $Modifier/"Price" > 0 then ' +' + $Price else '') + '</div>';
+      END IF;
+    END IF;
+  END LOOP;
+  $Product = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Line/"ProductName");
+  $RealName = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Line/"RealWorldName" + (if $IsPizza then ' · ' + $Line/"SizeLabel" else ''));
+  $Allergens = CALL MICROFLOW "Catalog"."DescribeAllergens" (Keys = $Line/"Allergens", Separator = ', ');
+  $Unit = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Line/"UnitPrice");
+  $Total = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Line/"LineTotal");
+  RETURN '<tr><td><div class="c-primary" style="font-weight:700">' + $Product + '</div><div class="t-micro c-muted">' + $RealName + '</div>' + $Mods + '<div class="t-micro c-muted mt-8">Allergens: ' + (if $Allergens = '' then 'No major allergens' else $Allergens) + '</div></td><td class="num">' + toString($Line/"Quantity") + '</td><td class="num">' + $Unit + '</td><td class="num">' + $Total + '</td></tr>';
+END;
+
+/** The order lines of the receipt. */
+CREATE OR MODIFY MICROFLOW "Web"."WriteReceiptLines" ($Order: "Orders"."CustomerOrder") RETURNS String AS $Html FOLDER 'Receipt'
+BEGIN
+  RETRIEVE $Lines FROM "Orders"."OrderLine" WHERE ["Orders"."OrderLine_CustomerOrder" = $Order] SORT BY "SortOrder" ASC;
+  DECLARE $Rows String = '';
+  LOOP $Line IN $Lines BEGIN
+    $Row = CALL MICROFLOW "Web"."WriteReceiptLine" (Line = $Line);
+    SET $Rows = $Rows + $Row;
+  END LOOP;
+  RETURN '<table class="lines"><caption class="sr-only">Order lines</caption><thead><tr><th scope="col">Module</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Unit</th><th scope="col" class="num">Total</th></tr></thead><tbody>' + $Rows + '</tbody></table>';
+END;
+
+/** The status history for the guest: time and status, never who or why. */
+CREATE OR MODIFY MICROFLOW "Web"."WriteHistoryHtml" ($Order: "Orders"."CustomerOrder") RETURNS String AS $Html FOLDER 'Receipt'
+BEGIN
+  RETRIEVE $Changes FROM "Orders"."OrderStatusChange" WHERE ["Orders"."OrderStatusChange_CustomerOrder" = $Order] SORT BY "Seq" ASC;
+  DECLARE $Html String = '';
+  LOOP $Change IN $Changes BEGIN
+    $Style = CALL MICROFLOW "Web"."GetStatusStyle" (Status = $Change/"ToStatus");
+    SET $Html = $Html + '<div><span class="ts">' + formatDateTime($Change/"ChangedAt", 'HH:mm') + '</span> <span class="badge ' + $Style/"CssClass" + '" title="' + getCaption($Change/"ToStatus") + '"><span aria-hidden="true">●</span>' + $Style/"Label" + '<span class="sr-only"> (' + getCaption($Change/"ToStatus") + ')</span></span></div>';
+  END LOOP;
+  RETURN $Html;
+END;
+
+/** Payment, address and history of the receipt. */
+CREATE OR MODIFY MICROFLOW "Web"."FillReceipt" ($View: "Web"."ReceiptView", $OrderView: "Web"."OrderView", $Order: "Orders"."CustomerOrder") FOLDER 'Receipt'
+BEGIN
+  $Store = CALL MICROFLOW "Store"."GetStoreSettings" ();
+  RETRIEVE $Paid FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order and "TransactionId" != empty] SORT BY "AttemptNumber" DESC FIRST;
+  $Lines = CALL MICROFLOW "Web"."WriteReceiptLines" (Order = $Order);
+  $History = CALL MICROFLOW "Web"."WriteHistoryHtml" (Order = $Order);
+  $Street = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Order/"AddressLine1" + (if $Order/"AddressLine2" = empty or $Order/"AddressLine2" = '' then '' else ', ' + $Order/"AddressLine2"));
+  $City = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Order/"City" + ', ' + $Order/"State" + ' ' + $Order/"Zip");
+  DECLARE $IsRefunded Boolean = $Order/"PaymentStatus" = "Orders"."PaymentStatus"."REFUNDED";
+  CHANGE $View (
+    "IsFound" = true,
+    "ContactLine" = $Order/"ContactName" + ' <' + $Order/"ContactEmail" + '>',
+    "ContactPhone" = $Order/"ContactPhone",
+    "LinesHtml" = $Lines,
+    "HistoryHtml" = $History,
+    "CancelText" = if $OrderView/"IsCancelled" then (if $IsRefunded and $Paid != empty then replaceAll($OrderView/"CancelText", '\.$', '') + ' · ' + $Paid/"RefundId" + '.' else $OrderView/"CancelText") else '',
+    "PaymentStatus" = getKey($Order/"PaymentStatus"),
+    "PaymentClass" = if $IsRefunded then 'c-warn' else if $Order/"PaidAt" != empty then 'c-green' else 'c-error',
+    "TransactionText" = 'TxID ' + (if $Paid = empty then '—' else $Paid/"TransactionId") + ' (simulated)',
+    "AddressHtml" = if $OrderView/"IsDelivery" then $Street + '<br>' + $City else $Store/"StoreName" + '<br>' + $Store/"AddressLine",
+    "DeliveryNotes" = if $Order/"DeliveryNotes" = empty then '' else $Order/"DeliveryNotes",
+    "CourierText" = if $OrderView/"IsDelivery" and $OrderView/"IsCompleted" and $OrderView/"CourierHandle" != '' then 'Courier: ' + $OrderView/"CourierHandle" else '',
+    "StoreLine" = $Store/"StoreName" + ' · ' + $Store/"AddressLine" + ' · ' + $Store/"Phone"
+  );
+END;
+
+/** The receipt of the order behind a tracking token. */
+CREATE OR MODIFY MICROFLOW "Web"."GetReceipt" ($Token: String) RETURNS "Web"."ReceiptView" AS $View FOLDER 'Receipt'
+BEGIN
+  $OrderView = CALL MICROFLOW "Web"."GetOrderView" (Token = $Token);
+  $View = CREATE "Web"."ReceiptView" ("Web"."ReceiptView_OrderView" = $OrderView);
+  $Order = CALL MICROFLOW "Web"."FindOrderByToken" (Token = $Token);
+  IF $Order != empty THEN
+    CALL MICROFLOW "Web"."FillReceipt" (View = $View, OrderView = $OrderView, Order = $Order);
+  END IF;
+  RETURN $View;
+END;
+
+/** Registers an unexpected error under the id the visitor sees (BR-ERR-02). An id is written to the log once. */
+CREATE OR MODIFY MICROFLOW "Web"."GetIncident" ($IncidentId: String) RETURNS "Store"."Incident" AS $Incident FOLDER 'Errors'
+BEGIN
+  DECLARE $Id String = if isMatch($IncidentId, 'ERR-[0-9]{8}-[0-9]{6}-[0-9A-F]{4}') then $IncidentId else 'ERR-UNKNOWN';
+  RETRIEVE $Known FROM "Store"."Incident" WHERE ["IncidentId" = $Id] FIRST;
+  IF $Known != empty THEN
+    RETURN $Known;
+  END IF;
+  $Incident = CREATE "Store"."Incident" ("IncidentId" = $Id, "OccurredAt" = [%CurrentDateTime%], "Source" = 'browser') COMMIT;
+  LOG ERROR NODE 'Web' 'INCIDENT_ID {1}: a visitor saw the error page. The cause is logged just before this line.' WITH ({1} = $Id);
+  RETURN $Incident;
+END;
+GRANT READ *, WRITE ("OrderNumber", "Email", "IsBusy") ON ENTITY "Web"."LookupView" TO "Web"."Guest";
+GRANT READ * ON ENTITY "Web"."ReceiptView" TO "Web"."Guest";
+GRANT READ ("IncidentId") ON ENTITY "Store"."Incident" TO "Store"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."RollbackOrder" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."GetLookup" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."FindMyOrder" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."GetReceipt" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."GetIncident" TO "Web"."Guest";
+
+/** Opens the print dialog of the browser. */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."PrintPage" FOLDER 'Browser' () RETURNS Boolean PLATFORM Web AS $$
+    window.print();
+    return true;
+$$;
+
+/** Opens the page again that failed. */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."RetryFailedPage" FOLDER 'Browser' () RETURNS Boolean PLATFORM Web AS $$
+    window.location.assign(sessionStorage.getItem("gp-failed-page") || "/");
+    return true;
+$$;
+
+/** Fills in what only the browser knows on an error page: the address that was asked for, the load time and the hours since the kitchen opened. */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."DescribeErrorPage" FOLDER 'Browser' (StatusText: String NOT NULL) RETURNS Boolean PLATFORM Web AS $$
+    const path = (sessionStorage.getItem("gp-missing-page") || window.gitPizza.firstPath).slice(0, 60);
+    sessionStorage.removeItem("gp-missing-page");
+    document.querySelectorAll(".trace .path").forEach(element => {
+        element.textContent = '"' + path + '"';
+    });
+    const now = new Date();
+    const start = new Date(now);
+    start.setHours(4, 0, 0, 0);
+    if (start > now) {
+        start.setDate(start.getDate() - 1);
+    }
+    const seconds = Math.floor((now - start) / 1000);
+    const uptime = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(part => String(part).padStart(2, "0")).join(":");
+    const load = performance.getEntriesByType("navigation")[0];
+    const strip = document.querySelector(".err-page .err-strip");
+    if (strip) {
+        strip.textContent = "LATENCY " + Math.round(load ? load.responseStart : 0) + " ms · STATUS " + statusText + " · UPTIME " + uptime;
+    }
+    return true;
+$$;
+
+/** Remembers the address that was asked for before the not-found page opens. */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."RememberMissingPage" FOLDER 'Browser' () RETURNS Boolean PLATFORM Web AS $$
+    sessionStorage.setItem("gp-missing-page", window.location.pathname);
+    return true;
+$$;
+
+/** Every few seconds while an order is open. */
+CREATE OR MODIFY NANOFLOW "Web"."OnRefreshOrder" ($View: "Web"."OrderView") FOLDER 'Tracking'
+BEGIN
+  CALL MICROFLOW "Web"."RefreshOrderView" (View = $View) ON ERROR WITHOUT ROLLBACK BEGIN
+    CALL JAVASCRIPT ACTION "Web"."ReportRefresh" (IsOk = false);
+    RETURN;
+  END ERROR;
+  CALL JAVASCRIPT ACTION "Web"."ReportRefresh" (IsOk = true);
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."ToggleRollback" ($View: "Web"."OrderView", $IsOpen: Boolean) FOLDER 'Tracking'
+BEGIN
+  CHANGE $View ("IsRollbackOpen" = $IsOpen) REFRESH;
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnRollback" ($View: "Web"."OrderView") FOLDER 'Tracking'
+BEGIN
+  CHANGE $View ("IsBusy" = true) REFRESH;
+  CALL MICROFLOW "Web"."RollbackOrder" (View = $View) ON ERROR WITHOUT ROLLBACK BEGIN
+    CHANGE $View ("IsBusy" = false) REFRESH;
+    CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = 'Could not reach the server. Check your connection and try again.', Kind = 'error', LinkText = empty);
+    RETURN;
+  END ERROR;
+  CHANGE $View ("IsBusy" = false, "IsRollbackOpen" = false) REFRESH;
+  IF $View/"ActionMessage" != '' THEN
+    CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = $View/"ActionMessage", Kind = 'error', LinkText = empty);
+    RETURN;
+  END IF;
+  CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = 'Order ' + $View/"Number" + ' rolled back.' + (if contains($View/"CancelText", 'Refund') then ' Refund issued (simulated).' else ''), Kind = 'info', LinkText = empty);
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnOpenPayment" ($View: "Web"."OrderView") FOLDER 'Tracking'
+BEGIN
+  SHOW PAGE "Web"."Payment" (Token = $View/"Token");
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnFindOrder" ($View: "Web"."LookupView") FOLDER 'Lookup'
+BEGIN
+  CHANGE $View ("IsBusy" = true) REFRESH;
+  CALL MICROFLOW "Web"."FindMyOrder" (View = $View) ON ERROR WITHOUT ROLLBACK BEGIN
+    CHANGE $View ("IsBusy" = false) REFRESH;
+    CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = 'Could not reach the server. Check your connection and try again.', Kind = 'error', LinkText = empty);
+    RETURN;
+  END ERROR;
+  CHANGE $View ("IsBusy" = false) REFRESH;
+  IF $View/"Token" != empty and $View/"Token" != '' THEN
+    SHOW PAGE "Web"."Track" (Token = $View/"Token");
+    RETURN;
+  END IF;
+  CALL JAVASCRIPT ACTION "Web"."FocusElement" (Selector = '.field.invalid input');
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnPrint" () FOLDER 'Receipt'
+BEGIN
+  CALL JAVASCRIPT ACTION "Web"."PrintPage" ();
+END;
+
+/** An order nobody may see looks the same as an address that does not exist (US-166). */
+CREATE OR MODIFY NANOFLOW "Web"."OnReceiptMissing" () FOLDER 'Receipt'
+BEGIN
+  CALL JAVASCRIPT ACTION "Web"."RememberMissingPage" ();
+  SHOW PAGE "Web"."NotFound" ();
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."StartNotFound" () FOLDER 'Errors'
+BEGIN
+  CALL JAVASCRIPT ACTION "Web"."DescribeErrorPage" (StatusText = '404');
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."StartFailure" () FOLDER 'Errors'
+BEGIN
+  CALL JAVASCRIPT ACTION "Web"."DescribeErrorPage" (StatusText = 'SEG_FAULT');
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnRetryPage" () FOLDER 'Errors'
+BEGIN
+  CALL JAVASCRIPT ACTION "Web"."RetryFailedPage" ();
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."OnRefreshOrder" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."ToggleRollback" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnRollback" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnOpenPayment" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnFindOrder" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnPrint" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnReceiptMissing" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."StartNotFound" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."StartFailure" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnRetryPage" TO "Web"."Guest";

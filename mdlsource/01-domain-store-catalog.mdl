@@ -135,6 +135,10 @@ CREATE OR MODIFY PERSISTENT ENTITY "Catalog"."Product" (
   "CardSize": String(10),
   "ServingDescription": String(40),
   "Calories": Integer,
+  "ModulePath": String(80),
+  "PriceText": String(20),
+  "MenuOrder": Integer DEFAULT 0,
+  "CodeHtml": String(3000),
   "SearchText": String(2000)
 )
 INDEX ("Code")

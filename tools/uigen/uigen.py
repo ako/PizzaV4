@@ -11,7 +11,7 @@ Syntax (one node per line, children indented by two spaces):
     mdl <text>                    literal MDL at top level (grants, statements)
     open <text>                   literal MDL header, the indented body becomes `{ ... }`
     tag.cls#id(k="lit" k={expr} @click={action} :if={cond} :class={expr} :each={datasource}) text
-    | text                        text node
+    | text                        text node; a closing ~ keeps a space at the end
     +Module.Snippet(P={$x})       snippet call
     data(src={$Obj})              data view (transparent wrapper)
     dialog(...) / pulse(...)      the two GitPizza widgets
@@ -26,6 +26,15 @@ import sys
 
 NATIVE = {"div", "span", "p", "ul", "ol", "li", "a", "img", "h1", "h2", "h3", "h4", "h5", "h6"}
 VOID = {"img", "br", "hr", "input"}
+
+
+# Links to fixed pages: go=menu gives the address and the in-app navigation.
+GO = {
+    "home": ("/", "Web.Home"),
+    "menu": ("/p/menu", "Web.Menu"),
+    "checkout": ("/p/checkout", "Web.Checkout"),
+    "lookup": ("/p/lookup", "Web.Lookup"),
+}
 
 
 class Node:
@@ -85,7 +94,7 @@ def parse_attrs(s, i):
 def parse_line(s, line):
     if s.startswith("| ") or s == "|":
         n = Node("text", line)
-        n.text = s[2:]
+        n.text = s[2:-1] + " " if s.endswith("~") else s[2:]
         return n
     if s.startswith("% "):
         n = Node("raw", line)
@@ -110,6 +119,14 @@ def parse_line(s, line):
     if i < len(s) and s[i] == "(":
         n.attrs, i = parse_attrs(s, i + 1)
     n.text = s[i:].strip()
+    links = [v for k, _, v in n.attrs if k == "go"]
+    if links:
+        url, page = GO[links[0]]
+        n.attrs = [a for a in n.attrs if a[0] != "go"] + [("href", "lit", url), ("@click", "expr", "SHOW PAGE " + page)]
+    # React takes any text for true, so "not disabled" has to be the empty text.
+    n.attrs = [("disabled", "expr", "if %s then 'disabled' else ''" % v) if k == ":disabled" else (k, t, v) for k, t, v in n.attrs]
+    if n.tag == "button" and not any(k == "type" for k, _, _ in n.attrs):
+        n.attrs.append(("type", "lit", "button"))
     if n.tag in ("data", "dialog", "pulse"):
         n.kind = n.tag
     return n
@@ -151,7 +168,7 @@ class Gen:
             return not re.search(r"\{(?!!)[A-Za-z$]", n.text)
         if n.kind != "el" or n.tag in ("input",):
             return False
-        if any(k[0] in "@:" or t == "expr" for k, t, _ in n.attrs):
+        if any(k[0] in "@:" or t == "expr" or re.search(r"\{(?!!)[A-Za-z$]", v) for k, t, v in n.attrs):
             return False
         return not re.search(r"\{(?!!)[A-Za-z$]", n.text) and all(self.static(k) for k in n.kids)
 
@@ -225,7 +242,7 @@ class Gen:
         ps = [(k, v if t == "expr" else v) for k, t, v in n.attrs if k[0] != ":"]
         s = "Snippet: " + n.tag
         if ps:
-            s += ", Params: {%s}" % ", ".join("%s: %s" % p for p in ps)
+            s += ", Params: (%s)" % ", ".join("%s = %s" % p for p in ps)
         vis = dict((k, v) for k, _, v in n.attrs).get(":if")
         call = "SNIPPETCALL %s (%s)" % (self.name(None, "sn" + n.tag.split(".")[-1]), s)
         if vis:
@@ -265,7 +282,7 @@ class Gen:
                 return "{%d}" % len(params)
             p.append(self.template("label", re.sub(r"\{([^}]+)\}", one, lab[1]), params))
         self.w(ind, "modaldialog %s (%s) {" % (self.name(n, "dialog" + (n.id or "")), ", ".join(p)))
-        self.w(ind + 1, "content {")
+        self.w(ind + 1, "template content {")
         for k in n.kids:
             self.node(k, ind + 2)
         self.w(ind + 1, "}")
@@ -288,7 +305,7 @@ class Gen:
             t.text = n.text
             kids.insert(0, t)
         static = all(self.static(k) for k in kids)
-        if static and n.tag not in VOID:
+        if static and n.tag not in VOID and kids:  # an empty element has no text template either
             params = []
             body = "".join(self.markup(k, params) for k in kids)
             p.append("tagContentMode: 'innerHTML'")
@@ -307,6 +324,8 @@ class Gen:
         def attr(name, kind, val):
             nonlocal i
             i += 1
+            if val == "":  # an empty text template is dropped, which mx reports as CE0463
+                kind, val = "expr", "''"
             if kind == "expr":
                 self.w(ind + 1, "attribute a%d (attributeName: '%s', attributeValueType: 'expression', attributeValueExpression%s: %s)" % (i, name, rep, val))
             else:
@@ -337,7 +356,7 @@ class Gen:
                 ev = {"click": "onClick", "keydown": "onKeyDown", "scroll": "onScroll", "submit": "onSubmit", "change": "onChange"}[k[1:].split("-")[0]]
                 self.w(ind + 1, "event e%d (eventName: '%s', eventAction%s: %s, eventStopPropagation: %s, eventPreventDefault: %s)" % (
                     j, ev, rep, v, "false" if "bubble" in k else "true", "false" if "bubble" in k else "true"))
-        if not static:
+        if not static and n.tag not in VOID:
             self.w(ind + 1, "tagcontent%scontainer c {" % rep.lower())
             for k in kids:
                 self.node(k, ind + 2)

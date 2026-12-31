@@ -7,6 +7,16 @@ export function LivePulse(props: LivePulseContainerProps): ReactElement | null {
     action.current = props.onPulse;
     const active = props.active?.value ?? true;
     const { intervalMs, runOnLoad } = props;
+    const firstRun = useRef(runOnLoad);
+    const canStart = active && (props.onPulse?.canExecute ?? false);
+
+    // The action cannot run before its arguments are loaded, so the first run waits for that.
+    useEffect(() => {
+        if (firstRun.current && canStart) {
+            firstRun.current = false;
+            action.current?.execute();
+        }
+    }, [canStart]);
 
     useEffect(() => {
         if (!active) {
@@ -19,14 +29,12 @@ export function LivePulse(props: LivePulseContainerProps): ReactElement | null {
             }
         };
         const timer = window.setInterval(pulse, Math.max(250, intervalMs));
-        const first = runOnLoad ? window.setTimeout(pulse, 0) : undefined;
         document.addEventListener("visibilitychange", pulse);
         return () => {
             window.clearInterval(timer);
-            window.clearTimeout(first);
             document.removeEventListener("visibilitychange", pulse);
         };
-    }, [active, intervalMs, runOnLoad]);
+    }, [active, intervalMs]);
 
     return null;
 }

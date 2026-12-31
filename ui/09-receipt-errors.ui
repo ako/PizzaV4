@@ -1,0 +1,122 @@
+// SCR-13 Order details and receipt, SCR-40 Not found and SCR-41 Unexpected error
+
+open CREATE OR MODIFY SNIPPET "Web"."ReceiptHead" FOLDER 'Receipt' (Params: ($View: "Web"."ReceiptView", $OrderView: "Web"."OrderView"))
+  div.between.no-print
+    button.linklike.t-small(@click={CALL NANOFLOW Web.OnTrackOrder(View=$OrderView)}) ← back to tracking
+    div.row
+      button.btn.btn-ghost.btn-sm#print(@click={CALL NANOFLOW Web.OnPrint()}) <span class="ms sm" aria-hidden="true">print</span>Print receipt
+  img.print-only(src="/img/brand/logo-mono-black.png" alt="Git Pizza MxDev" style="height:40px;width:auto;margin-bottom:16px")
+  div.mt-16
+    div.t-micro.c-muted $ git show {$OrderView/CommitHash}
+    h1.t-h1.mt-8
+      span.c-green commit {$OrderView/CommitHash}
+      |  
+      span.c-muted.t-h3 ({$OrderView/Number})
+    div.t-small.mt-8
+      | Author: {$View/ContactLine}
+      br
+      | Date: {$OrderView/PlacedText} (America/Los_Angeles) · {if $OrderView/IsDelivery then 'DELIVERY' else 'PICKUP'}
+    div.row.mt-8
+      +Web.StatusBadge(Order={$OrderView})
+      span.t-small.c-secondary {$OrderView/StatusPlain}
+  div.notice.error.mt-16(:if={$OrderView/IsCancelled})
+    span.ms(aria-hidden="true") undo
+    div
+      strong This order was rolled back.
+      |  {$View/CancelText}
+
+open CREATE OR MODIFY SNIPPET "Web"."ReceiptSide" FOLDER 'Receipt' (Params: ($View: "Web"."ReceiptView", $OrderView: "Web"."OrderView"))
+  section.panel.panel-pad
+    h2.section-label <span class="ms" aria-hidden="true">payments</span>Payment
+    div.t-small
+      | {$OrderView/PaymentText} ·~
+      span(:class={$View/PaymentClass}) {$View/PaymentStatus}
+    div.t-micro.c-muted.mt-8 {$View/TransactionText}
+  section.panel.panel-pad
+    h2.section-label(:if={$OrderView/IsDelivery}) <span class="ms" aria-hidden="true">local_shipping</span>Delivered to
+    h2.section-label(:if={not($OrderView/IsDelivery)}) <span class="ms" aria-hidden="true">storefront</span>Pickup
+    div.t-small {!$View/AddressHtml}
+    div.t-micro.c-muted.mt-8(:if={$View/DeliveryNotes != ''}) {$View/DeliveryNotes}
+    div.t-micro.c-muted.mt-8(:if={$View/CourierText != ''}) {$View/CourierText}
+    div.t-micro.c-muted.mt-8 Contact: {$View/ContactPhone}
+  section.panel.panel-pad
+    h2.section-label <span class="ms" aria-hidden="true">timeline</span>Status history
+    div.hist {!$View/HistoryHtml}
+  section.panel.panel-pad.t-micro.c-muted
+    | {$View/StoreLine}
+    br
+    | Demo receipt — no real payment was made.
+
+open CREATE OR MODIFY SNIPPET "Web"."ReceiptBody" FOLDER 'Receipt' (Params: ($View: "Web"."ReceiptView", $OrderView: "Web"."OrderView"))
+  +Web.ReceiptHead(View={$View} OrderView={$OrderView})
+  div.det
+    div.stack-lg
+      section.panel
+        div.tablewrap(tabindex="0" role="region" aria-label="Order lines") {!$View/LinesHtml}
+        div.panel-pad
+          +Web.CostBreakdown(View={$OrderView})
+          div.sum-total
+            span.t-label TOTAL
+            span.t-price-lg.c-primary {$OrderView/TotalText}
+          p.t-micro.c-muted.mt-8(style="margin-bottom:0") Prices are a snapshot from the time of ordering and never change afterwards.
+    div.stack-lg
+      +Web.ReceiptSide(View={$View} OrderView={$OrderView})
+  p.print-only.t-small(style="margin-top:24px") Receipt — demo order. No real payment was taken. Not a tax invoice.
+  pulse(ms=5000 active={not($OrderView/IsFinal)} @pulse={CALL NANOFLOW Web.OnRefreshOrder(View=$OrderView)})
+
+open CREATE OR MODIFY SNIPPET "Web"."ReceiptLoader" FOLDER 'Receipt' (Params: ($View: "Web"."ReceiptView"))
+  data(src={$View/Web.ReceiptView_OrderView} :if={$View/IsFound})
+    +Web.ReceiptBody(View={$View} OrderView={$currentObject})
+  div.gp-c(:if={not($View/IsFound)})
+    pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.OnReceiptMissing()})
+
+open CREATE OR MODIFY PAGE "Web"."Receipt" (Title: 'Order details — Git Pizza MxDev', Layout: "Web"."AreaTrack", Url: 'order/{Token}', Params: ($Token: String))
+  main#main.content(tabindex="-1")
+    div.page.print-area
+      data(src={MICROFLOW Web.GetReceipt(Token=$Token)})
+        +Web.ReceiptLoader(View={$currentObject})
+
+open CREATE OR MODIFY SNIPPET "Web"."ErrorLogo" FOLDER 'Errors'
+  a.err-logo(go=home aria-label="Git Pizza MxDev home") <img src="/img/brand/logo-horizontal.svg" alt="Git Pizza MxDev logo" width="271" height="48">
+
+open CREATE OR MODIFY PAGE "Web"."NotFound" (Title: 'Page not found — Git Pizza MxDev', Layout: "Web"."Bare", Url: 'not-found')
+  div.code-rain(aria-hidden="true")
+  main#main.err-page.scr-grid
+    div.err-wrap
+      +Web.ErrorLogo()
+      div.err-head
+        img.err-illus(src="/img/illustrations/error-crust-not-found.png" alt="" width="240" height="180")
+        div(style="flex:1;min-width:260px") <h1 style="margin:0"><span class="err-code"><span class="ms" aria-hidden="true">report</span>ERROR 404</span><span class="t-h1 err-title" style="display:block">CRUST_NOT_FOUND <span class="cursor amber" aria-hidden="true"></span></span><span class="sr-only"> — Page not found</span></h1><p class="t-body-long" style="margin:0">The page or record you asked for doesn't exist. It may have been archived, or the demo was reset.</p>
+      section.term(aria-label="Stack trace (decorative)")
+        div.term-bar <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>stack_trace.log</span>
+        div.term-body.trace.collapsed <div><span class="ln">1</span><span class="c-error">[FATAL] Uncaught ReferenceError: 'crust' is not defined in scope.</span></div><div><span class="ln">2</span><span class="k">at</span> <span class="f">Kitchen.assemble</span>(<span class="s path">"/"</span>) <span class="cm">// kitchen.ts:102:14</span></div><div><span class="ln">3</span><span class="k">at</span> <span class="f">Oven.bake</span>(&#123; temp: <span class="n">850</span>, unit: <span class="s">'F'</span> &#125;) <span class="cm">// oven.ts:45:22</span></div><div><span class="ln">4</span><span class="k">at</span> <span class="f">Router.resolve</span>(<span class="s path">"/"</span>) <span class="cm">// router.ts:12:3</span></div><div><span class="ln">5</span><span class="k">at</span> <span class="f">GitPizza.boot</span>() <span class="cm">// main.js:1:1</span></div><button class="btn btn-ghost btn-sm more" type="button">Show more</button>
+      div.t-small <span class="cm">// SUGGESTED RESOLUTION:</span> Re-synchronize with the main branch.
+      div.row.err-actions
+        a.btn.btn-primary(go=home aria-label="Go to the home page") <span class="ms md" aria-hidden="true">terminal</span>RETURN_TO_MAIN
+        a.btn.btn-secondary(href="/p/lookup" aria-label="Track order" @click={CALL MICROFLOW Web.OpenTrackLog()}) <span class="ms md" aria-hidden="true">route</span>./track.log
+      div.t-micro.c-muted.err-strip(aria-hidden="true") STATUS 404
+  pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.StartNotFound()})
+
+open CREATE OR MODIFY PAGE "Web"."Failure" (Title: 'Unexpected error — Git Pizza MxDev', Layout: "Web"."Bare", Url: 'error/{IncidentId}', Params: ($IncidentId: String))
+  div.code-rain(aria-hidden="true")
+  main#main.err-page.scr-grid
+    div.err-wrap
+      +Web.ErrorLogo()
+      div.err-head
+        img.err-illus(src="/img/illustrations/error-seg-fault.png" alt="" width="240" height="180")
+        div(style="flex:1;min-width:260px")
+          h1(style="margin:0") <span class="err-code"><span class="ms" aria-hidden="true">bug_report</span>ERROR 500</span><span class="t-h1 err-title" style="display:block">SEG_FAULT <span class="cursor amber" aria-hidden="true"></span></span><span class="sr-only"> — Unexpected error</span>
+          p.t-body-long(style="margin:0") Something went wrong on our side. Your manifest and orders are safe.
+          p.t-small.c-secondary(style="margin:8px 0 0")
+            | INCIDENT_ID:~
+            data(src={MICROFLOW Web.GetIncident(IncidentId=$IncidentId)})
+              code {$currentObject/IncidentId}
+      section.term(aria-label="Stack trace (decorative)")
+        div.term-bar <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>stack_trace.log</span>
+        div.term-body.trace.collapsed <div><span class="ln">1</span><span class="c-error">[FATAL] Segmentation fault in OvenCluster.dispatch()</span></div><div><span class="ln">2</span><span class="k">at</span> <span class="f">Pipeline.run</span>() <span class="cm">// pipeline.ts:88:7</span></div><div><span class="ln">3</span><span class="k">at</span> <span class="f">Kitchen.handle</span>() <span class="cm">// kitchen.ts:211:9</span></div><div><span class="ln">4</span><span class="k">at</span> <span class="f">GitPizza.boot</span>() <span class="cm">// main.js:1:1</span></div><button class="btn btn-ghost btn-sm more" type="button">Show more</button>
+      div.t-small <span class="cm">// SUGGESTED RESOLUTION:</span> Re-synchronize with the main branch.
+      div.row.err-actions
+        button.btn.btn-primary#retry(aria-label="Try again" @click={CALL NANOFLOW Web.OnRetryPage()}) <span class="ms md" aria-hidden="true">refresh</span>RETRY_DEPLOYMENT
+        a.btn.btn-secondary(go=home aria-label="Go to the home page") <span class="ms md" aria-hidden="true">terminal</span>RETURN_TO_MAIN
+      div.t-micro.c-muted.err-strip(aria-hidden="true") STATUS SEG_FAULT
+  pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.StartFailure()})

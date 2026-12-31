@@ -4,6 +4,7 @@ mdl 1;
 /** What happened to a request to change the cart; Message is shown as a toast. */
 CREATE OR MODIFY NON-PERSISTENT ENTITY "Sales"."CartResult" (
   "IsSuccess": Boolean DEFAULT false,
+  "IsAttached": Boolean DEFAULT false,
   "Message": String(200)
 );
 
@@ -76,6 +77,28 @@ BEGIN
   RETURN $Product/"Code" + '|' + getKey($Size/"SizeCode") + '|' + $OptionCodes + '|' + $RemovedCodes;
 END;
 
+/** The texts of a cart line as the guest reads them. */
+CREATE OR MODIFY MICROFLOW "Sales"."DescribeLineForGuest" ($Line: "Sales"."CartLine", $Product: "Catalog"."Product", $UnitPrice: Decimal, $ModsText: String, $Allergens: String) FOLDER 'Cart line'
+BEGIN
+  RETRIEVE $Size FROM $Line/"Sales"."CartLine_ProductSize";
+  $UnitText = CALL MICROFLOW "Store"."FormatMoney" (Amount = $UnitPrice);
+  $TotalText = CALL MICROFLOW "Store"."FormatMoney" (Amount = $UnitPrice * $Line/"Quantity");
+  $AllergenText = CALL MICROFLOW "Catalog"."DescribeAllergens" (Keys = $Allergens, Separator = ', ');
+  CHANGE $Line (
+    "SizeSuffix" = if $Product/"Kind" = "Catalog"."ProductKind"."PIZZA" then ' (' + getCaption($Size/"SizeCode") + ')' else '',
+    "UnitPriceText" = $UnitText,
+    "LineTotalText" = $TotalText,
+    "AllergenText" = $AllergenText,
+    "ModsInline" = replaceAll($ModsText, '
+', ', '),
+    "ProductName" = $Product/"Name",
+    "ModulePath" = $Product/"ModulePath",
+    "ImageFile" = $Product/"ImageFile",
+    "ImageAlt" = $Product/"ImageAlt",
+    "IsPizza" = $Product/"Kind" = "Catalog"."ProductKind"."PIZZA"
+  );
+END;
+
 /** Fills everything that follows from the chosen configuration: price, allergens, diet, availability, texts. Does not commit. */
 CREATE OR MODIFY MICROFLOW "Sales"."EvaluateLine" ($Line: "Sales"."CartLine") FOLDER 'Cart line'
 BEGIN
@@ -99,6 +122,7 @@ BEGIN
   $Key = CALL MICROFLOW "Sales"."BuildConfigurationKey" (Product = $Product, Size = $Size, Options = $Options, Removed = $Removed);
   $MissingOption = FIND $Options BY "IsAvailable" = false;
   DECLARE $IsPizza Boolean = $Product/"Kind" = "Catalog"."ProductKind"."PIZZA";
+  CALL MICROFLOW "Sales"."DescribeLineForGuest" (Line = $Line, Product = $Product, UnitPrice = $UnitPrice, ModsText = $ModsText, Allergens = if $IsPizza then $Composition/"Allergens" else $Product/"Allergens");
   CHANGE $Line (
     "UnitPrice" = $UnitPrice,
     "LineTotal" = $UnitPrice * $Line/"Quantity",
@@ -145,6 +169,24 @@ BEGIN
   RETURN round($TaxableAmount * $Percent div 100, 2);
 END;
 
+/** The amounts of a cart as text. */
+CREATE OR MODIFY MICROFLOW "Sales"."DescribeCartAmounts" ($Cart: "Sales"."Cart") FOLDER 'Cart'
+BEGIN
+  $Subtotal = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Cart/"Subtotal");
+  $Discount = CALL MICROFLOW "Store"."FormatMoney" (Amount = 0 - $Cart/"DiscountAmount");
+  $Discounted = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Cart/"Subtotal" - $Cart/"DiscountAmount");
+  $Fee = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Cart/"DeliveryFee");
+  $Tax = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Cart/"TaxAmount");
+  $Tip = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Cart/"TipAmount");
+  $Total = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Cart/"Total");
+  $MissingForDelivery = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Cart/"MissingForDelivery");
+  $MissingForFree = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Cart/"MissingForFreeDelivery");
+  CHANGE $Cart (
+    "SubtotalText" = $Subtotal, "DiscountText" = $Discount, "DiscountedText" = $Discounted, "FeeText" = $Fee, "TaxText" = $Tax, "TipText" = $Tip, "TotalText" = $Total,
+    "MissingForDeliveryText" = $MissingForDelivery, "MissingForFreeDeliveryText" = $MissingForFree
+  ) COMMIT REFRESH;
+END;
+
 /** Recalculates all lines and totals of a cart (BR-PRICE-04..10) and commits them. */
 CREATE OR MODIFY MICROFLOW "Sales"."RecalculateCart" ($Cart: "Sales"."Cart") FOLDER 'Cart'
 BEGIN
@@ -152,7 +194,7 @@ BEGIN
   LOOP $Line IN $Lines BEGIN
     CALL MICROFLOW "Sales"."EvaluateLine" (Line = $Line);
   END LOOP;
-  COMMIT $Lines;
+  COMMIT $Lines REFRESH;
   $Settings = CALL MICROFLOW "Store"."GetStoreSettings" ();
   RETRIEVE $NonDrink FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart and "Sales"."CartLine_Product"/"Catalog"."Product"/"Kind" != 'DRINK'] FIRST;
   $LineCount = COUNT $Lines;
@@ -180,10 +222,11 @@ BEGIN
   DECLARE $Tip Decimal = if $IsDelivery then $ChosenTip else 0;
   CHANGE $Cart (
     "ItemCount" = $ItemCount,
+    "LineCount" = $LineCount,
     "Subtotal" = $Subtotal,
     "CouponCode" = if $Coupon = empty then '' else $Coupon/"Code",
     "CouponState" = if $Coupon = empty then "Sales"."CouponState"."NONE" else if $CouponMessage = '' then "Sales"."CouponState"."APPLIED" else "Sales"."CouponState"."NOT_APPLIED",
-    "CouponMessage" = $CouponMessage,
+    "CouponMessage" = if $Coupon != empty and $CouponMessage = '' then $Coupon/"Description" else $CouponMessage,
     "DiscountAmount" = $Discount,
     "DeliveryFee" = $Fee,
     "DeliveryFeeWaivedBy" = if $IsFreeByAmount then "Sales"."FeeWaiver"."THRESHOLD" else if $IsFreeByCoupon then "Sales"."FeeWaiver"."COUPON" else empty,
@@ -192,8 +235,11 @@ BEGIN
     "Total" = $Taxable + $Fee + $Tax + $Tip,
     "HasUnavailableLines" = $Unavailable != empty,
     "IsDrinksOnly" = $LineCount > 0 and $NonDrink = empty,
+    "MissingForDelivery" = if $IsDelivery then max(0, $Settings/"MinDeliverySubtotal" - $Subtotal) else 0,
+    "MissingForFreeDelivery" = if $IsDelivery then max(0, $Settings/"FreeDeliveryThreshold" - $Subtotal) else 0,
     "UpdatedAt" = [%CurrentDateTime%]
-  ) COMMIT;
+  );
+  CALL MICROFLOW "Sales"."DescribeCartAmounts" (Cart = $Cart);
 END;
 
 /** Finds a coupon by its exact code (any case) and attaches it. An unknown or expired code never replaces a valid one. */
@@ -217,7 +263,7 @@ BEGIN
   END IF;
   CHANGE $Cart ("Sales"."Cart_Coupon" = $Coupon);
   CALL MICROFLOW "Sales"."RecalculateCart" (Cart = $Cart);
-  $Applied = CREATE "Sales"."CartResult" ("IsSuccess" = $Cart/"CouponState" = "Sales"."CouponState"."APPLIED", "Message" = $Cart/"CouponMessage");
+  $Applied = CREATE "Sales"."CartResult" ("IsAttached" = true, "IsSuccess" = $Cart/"CouponState" = "Sales"."CouponState"."APPLIED", "Message" = $Cart/"CouponMessage");
   RETURN $Applied;
 END;
 
@@ -237,19 +283,52 @@ BEGIN
     RETURN $Full;
   END IF;
   RETRIEVE $Existing FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart and "ConfigurationKey" = $Line/"ConfigurationKey"] FIRST;
+  DECLARE $Message String = '';
   IF $Existing != empty THEN
-    IF $Existing/"Quantity" + $Line/"Quantity" > $Settings/"MaxQuantityPerLine" THEN
-      $TooMany = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = 'Maximum ' + toString($Settings/"MaxQuantityPerLine") + ' per item.');
+    DECLARE $Room Integer = $Settings/"MaxQuantityPerLine" - $Existing/"Quantity";
+    IF $Room <= 0 THEN
+      $TooMany = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = 'Max ' + toString($Settings/"MaxQuantityPerLine") + ' instances per line.');
       RETURN $TooMany;
     END IF;
-    CHANGE $Existing ("Quantity" = $Existing/"Quantity" + $Line/"Quantity") COMMIT;
+    IF $Line/"Quantity" > $Room THEN
+      SET $Message = 'Only ' + toString($Room) + ' more could be added — max ' + toString($Settings/"MaxQuantityPerLine") + ' of the same item per line.';
+    END IF;
+    CHANGE $Existing ("Quantity" = $Existing/"Quantity" + min($Room, $Line/"Quantity")) COMMIT;
   ELSE
     RETRIEVE $Last FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart] SORT BY "SortOrder" DESC FIRST;
     CHANGE $Line ("Sales"."CartLine_Cart" = $Cart, "SortOrder" = if $Last = empty then 1 else $Last/"SortOrder" + 1) COMMIT;
   END IF;
   CALL MICROFLOW "Sales"."RecalculateCart" (Cart = $Cart);
-  $Added = CREATE "Sales"."CartResult" ("IsSuccess" = true, "Message" = '');
+  $Added = CREATE "Sales"."CartResult" ("IsSuccess" = true, "Message" = $Message);
   RETURN $Added;
+END;
+
+/** Puts another configuration in the place of a line. When the cart already holds that configuration, the two become one line. */
+CREATE OR MODIFY MICROFLOW "Sales"."ReplaceLine" ($Cart: "Sales"."Cart", $OldLine: "Sales"."CartLine", $NewLine: "Sales"."CartLine") RETURNS "Sales"."CartResult" AS $Result FOLDER 'Cart'
+BEGIN
+  CALL MICROFLOW "Sales"."EvaluateLine" (Line = $NewLine);
+  IF not($NewLine/"IsAvailable") THEN
+    $SoldOut = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = $NewLine/"UnavailableReason");
+    RETURN $SoldOut;
+  END IF;
+  DECLARE $Place Integer = $OldLine/"SortOrder";
+  DELETE $OldLine REFRESH;
+  $Remaining = CALL MICROFLOW "Sales"."CountItems" (Cart = $Cart);
+  CHANGE $Cart ("ItemCount" = $Remaining);
+  $Result = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $NewLine);
+  RETRIEVE $NewCart FROM $NewLine/"Sales"."CartLine_Cart";
+  IF $NewCart != empty THEN
+    CHANGE $NewLine ("SortOrder" = $Place) COMMIT REFRESH;
+  END IF;
+  RETURN $Result;
+END;
+
+/** The number of items in all lines of a cart. */
+CREATE OR MODIFY MICROFLOW "Sales"."CountItems" ($Cart: "Sales"."Cart") RETURNS Integer AS $ItemCount FOLDER 'Cart'
+BEGIN
+  RETRIEVE $Lines FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart];
+  $Quantities = REDUCE $Lines FROM 0 AS Integer USING $currentResult + $currentObject/"Quantity";
+  RETURN $Quantities;
 END;
 
 /** A new line with the default configuration of a product, not yet in any cart. Sold-out removable ingredients are left out. */
@@ -291,13 +370,54 @@ BEGIN
   RETURN $Changed;
 END;
 
+/** Gives the session a cart. One page load asks for the cart from several places at once, so only one request at a time may create it. */
+CREATE OR MODIFY JAVA ACTION "Sales"."CreateSessionCart" FOLDER 'Cart' () RETURNS Boolean AS $IsCreated
+AS $$
+import com.mendix.core.Core;
+import com.mendix.systemwideinterfaces.core.IContext;
+import com.mendix.systemwideinterfaces.core.IMendixIdentifier;
+import com.mendix.systemwideinterfaces.core.IMendixObject;
+import com.mendix.systemwideinterfaces.core.UserAction;
+IMendixIdentifier owner = getContext().getSession().getUserId();
+synchronized (LOCK) {
+	IContext system = Core.createSystemContext();
+	if (!Core.createXPathQuery("//Sales.Cart[Sales.Cart_Owner = $owner]").setVariable("owner", owner).setAmount(1).execute(system).isEmpty()) {
+		return false;
+	}
+	IMendixObject cart = Core.instantiate(system, "Sales.Cart");
+	cart.setValue(system, "Sales.Cart_Owner", owner);
+	Core.commit(system, cart);
+	return true;
+}
+$$ EXTRA CODE $$
+private static final Object LOCK = new Object();
+$$;
+
 /** The cart of the visitor's session; created on first use. */
 CREATE OR MODIFY MICROFLOW "Sales"."GetSessionCart" () RETURNS "Sales"."Cart" AS $Cart FOLDER 'Cart'
 BEGIN
-  RETRIEVE $Cart FROM "Sales"."Cart" WHERE ["Sales"."Cart_Owner" = '[%CurrentUser%]'] FIRST;
+  RETRIEVE $Cart FROM "Sales"."Cart" WHERE ["Sales"."Cart_Owner" = '[%CurrentUser%]'] SORT BY "UpdatedAt" DESC FIRST;
   IF $Cart != empty THEN
     RETURN $Cart;
   END IF;
-  $NewCart = CREATE "Sales"."Cart" ("Sales"."Cart_Owner" = $currentUser) COMMIT;
+  CALL JAVA ACTION "Sales"."CreateSessionCart" ();
+  RETRIEVE $NewCart FROM "Sales"."Cart" WHERE ["Sales"."Cart_Owner" = '[%CurrentUser%]'] FIRST;
   RETURN $NewCart;
+END;
+
+/** Reserves a cart for this request and returns it as it is now. Leaving a field and clicking a button right after both change the cart; the second waits for the first. */
+CREATE OR MODIFY JAVA ACTION "Sales"."LockCart" FOLDER 'Cart' (Cart: "Sales"."Cart") RETURNS "Sales"."Cart" AS $Locked
+AS $$
+import com.mendix.systemwideinterfaces.core.IMendixObject;
+import com.mendix.systemwideinterfaces.core.UserAction;
+import store.RowLock;
+return RowLock.lock(getContext(), this.Cart == null ? null : this.Cart.getMendixObject());
+$$;
+
+/** The cart of the visitor's session, reserved for a change. */
+CREATE OR MODIFY MICROFLOW "Sales"."OpenSessionCart" () RETURNS "Sales"."Cart" AS $Locked FOLDER 'Cart'
+BEGIN
+  $Cart = CALL MICROFLOW "Sales"."GetSessionCart" ();
+  $Locked = CALL JAVA ACTION "Sales"."LockCart" (Cart = $Cart);
+  RETURN $Locked;
 END;

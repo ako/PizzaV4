@@ -1,0 +1,137 @@
+// SCR-01 Home
+
+open CREATE OR MODIFY SNIPPET "Web"."StatusBadge" FOLDER 'Shared' (Params: ($Order: "Web"."OrderView"))
+  span.badge(:class={$Order/StatusClass} title="{$Order/StatusPlain}")
+    span(aria-hidden="true") ●
+    | {$Order/StatusLabel}
+    span.sr-only ({$Order/StatusPlain})
+
+open CREATE OR MODIFY SNIPPET "Web"."ProductTags" FOLDER 'Shared' (Params: ($Product: "Catalog"."Product"))
+  span.chip(:if={contains($Product/Badges, 'CLASSIC')}) &lt;Classic /&gt;
+  span.chip.tag-badge(:if={contains($Product/Badges, 'BEST_SELLER')}) &lt;BestSeller /&gt;
+  span.chip.tag-new(:if={contains($Product/Badges, 'NEW')}) &lt;NewRelease /&gt;
+  span.chip.tag-chef(:if={contains($Product/Badges, 'CHEF_PICK')}) &lt;ChefPick /&gt;
+  span.chip.tag-spice(:if={$Product/SpiceLevel = Catalog.SpiceLevel.MILD} title="Spice level: Mild") <span class="ms sm" aria-hidden="true">local_fire_department</span>HOTFIX_SPICY 1/3
+  span.chip.tag-spice(:if={$Product/SpiceLevel = Catalog.SpiceLevel.MEDIUM} title="Spice level: Medium") <span class="ms sm" aria-hidden="true">local_fire_department</span>HOTFIX_SPICY 2/3
+  span.chip.tag-spice(:if={$Product/SpiceLevel = Catalog.SpiceLevel.HOT} title="Spice level: Hot") <span class="ms sm" aria-hidden="true">local_fire_department</span>HOTFIX_SPICY 3/3
+
+open CREATE OR MODIFY SNIPPET "Web"."ProductBadges" FOLDER 'Shared' (Params: ($Product: "Catalog"."Product"))
+  span.chip.tag-badge(:if={$Product/IsVegan} title="Vegan: no animal products") &lt;Vegan /&gt;
+  span.chip.tag-badge(:if={$Product/IsVegetarian and not($Product/IsVegan)} title="Vegetarian") &lt;Vegetarian /&gt;
+  +Web.ProductTags(Product={$Product})
+
+open CREATE OR MODIFY SNIPPET "Web"."FeaturedCard" FOLDER 'Home' (Params: ($Product: "Catalog"."Product"))
+  article.pcard(:class={if $Product/IsOrderable then '' else 'sold-out'})
+    div.pcard-head
+      span.ms.sm.c-orange(aria-hidden="true") data_object
+      span.fname {$Product/ModulePath}
+      span.t-micro.c-green {$Product/VersionTag}
+    div(style="position:relative")
+      span.chip.tag-sold.sold-ribbon(:if={not($Product/IsOrderable)}) SOLD_OUT
+      div.img-frame
+        img(src="{$Product/ImageFile}" alt="{$Product/ImageAlt}" loading="lazy")
+    div.pcard-body
+      div.pcard-title
+        h3.t-h3 {$Product/Name}
+        span.price {$Product/PriceText} · {$Product/CardSize}
+      div.real {$Product/RealWorldName}
+      p.t-body-long(style="font-size:14px;margin:0") {$Product/ShortDescription}
+      div.row(style="gap:6px")
+        +Web.ProductBadges(Product={$Product})
+    div.pcard-foot
+      button.btn.btn-primary(:if={$Product/IsOrderable} aria-label="Add {$Product/Name}, Medium, to cart" @click={CALL NANOFLOW Web.OnImport(Product=$Product)}) + import
+      button.btn.btn-primary(:if={not($Product/IsOrderable)} disabled="disabled" aria-label="{$Product/Name} is sold out") 404: OUT_OF_STOCK
+      a.btn.btn-ghost(href="/p/configure/{$Product/ModuleKey}" aria-label="Configure {$Product/Name}" @click={CALL NANOFLOW Web.OnConfigure(Product=$Product)})
+        span.ms.md(aria-hidden="true") tune
+
+open CREATE OR MODIFY SNIPPET "Web"."ActiveOrder" FOLDER 'Home' (Params: ($Order: "Web"."OrderView"))
+  a.glass.panel-pad.mt-24(style="display:block;color:inherit;text-decoration:none" href="/p/track/{$Order/Token}" aria-label="Track this order" @click={CALL NANOFLOW Web.OnTrackOrder(View=$Order)})
+    div.between
+      div.row
+        span.ms.c-green(aria-hidden="true") sync
+        h2.t-h3 Live Build Status: Order {$Order/Number}
+      +Web.StatusBadge(Order={$Order})
+    div.progress.mt-16(aria-hidden="true")
+      i(style="width:{toString($Order/MiniProgress)}%")
+    div.between.mt-8.t-micro {!$Order/MiniPipelineHtml}
+    div.code.mt-16(style="font-size:12px") {!$Order/LogHtml}
+    div.between.mt-16
+      span.t-small.c-secondary(:if={$Order/IsCountingDown}) {$Order/StatusPlain} · {if $Order/IsDelivery then 'Est. completion: ~' else 'Ready at: ~'}{$Order/ClockText}
+      span.t-small.c-secondary(:if={not($Order/IsCountingDown) and not($Order/IsPaymentFailed)}) {$Order/StatusPlain}
+      span.t-small.c-secondary(:if={$Order/IsPaymentFailed}) {$Order/StatusPlain} · open the pipeline to retry the payment
+      span.btn.btn-secondary.btn-sm MONITOR PIPELINE →
+
+open CREATE OR MODIFY SNIPPET "Web"."KitchenBoard" FOLDER 'Home' (Params: ($Home: "Web"."HomeView"))
+  section.kpis(aria-label="Demo kitchen in numbers")
+    div.kpi(role="group" aria-label="{$Home/DeployedHint}")
+      div.h
+        span.ms(aria-hidden="true") rocket_launch
+        span.lbl DEPLOYED_TODAY
+        span.live
+          span.live-dot(aria-hidden="true")
+          | LIVE
+      div.v#kpi-orders {$Home/DeployedText}
+      div.px(aria-hidden="true") {!$Home/PixelsHtml}
+      div.sub {$Home/PixelScale}
+    div.kpi(role="group" aria-label="{$Home/AverageHint}")
+      div.h
+        span.ms(aria-hidden="true") timer
+        span.lbl AVG_PIPELINE_TIME
+      div.v {$Home/AverageText}
+      div(aria-hidden="true")
+        div.pipe(:class={if $Home/HasAverage then '' else 'off'}) <b></b><b></b><b></b><b></b><b></b>
+        div.pl <span>QUEUED</span><span>BAKING</span><span>QA</span><span>DISPATCH</span><span>DEPLOYED</span>
+    div.kpi(role="group" aria-label="{$Home/LoadHint}")
+      div.h
+        span.ms(aria-hidden="true") local_fire_department
+        span.lbl KITCHEN_LOAD
+        span.chip.tag-spice(:if={$Home/IsHeavy} style="margin-left:auto") HEAVY
+      div.v {!$Home/LoadText}<small style="white-space:nowrap">{!$Home/LoadPercentText}</small>
+      div.units(aria-hidden="true") {!$Home/LoadHtml}
+    div.kpi(role="group" aria-label="{$Home/CouriersHint}")
+      div.h
+        span.ms(aria-hidden="true") electric_moped
+        span.lbl COURIERS_ON_DUTY
+      div.v {$Home/CouriersText}
+      div.units.green(aria-hidden="true") {!$Home/CouriersHtml}
+
+open CREATE OR MODIFY SNIPPET "Web"."HomeContent" FOLDER 'Home' (Params: ($Home: "Web"."HomeView"))
+  section#active-order(aria-live="polite")
+    data(src={$Home/Web.HomeView_OrderView} :if={$Home/Web.HomeView_OrderView != empty})
+      +Web.ActiveOrder(Order={$currentObject})
+  section(aria-labelledby="feat-t")
+    div.feat-head
+      div <h2 id="feat-t" class="t-h2">Available Modules</h2><p class="t-small c-muted" style="margin:6px 0 0">Hand-picked builds from the Mission Kitchen, ready to import.</p>
+      div.car-nav.hide-phone
+        div.car-pos
+          span(aria-live="polite" data-pos="") 01–03 / 06
+          span.pager(data-pager="" aria-hidden="true")
+        button.car-btn(data-scroll="-1" aria-label="Previous modules" disabled="") <span class="ms">chevron_left</span>
+        button.car-btn(data-scroll="1" aria-label="Next modules") <span class="ms">chevron_right</span>
+    div.carousel#carousel(tabindex="0" role="region" aria-label="Featured modules carousel")
+      % LISTVIEW $NAME (DataSource: DATABASE "Catalog"."Product" WHERE ["IsFeatured" = true() and "Status" = 'PUBLISHED'] SORT BY "SortOrder" ASC, PageSize: 20, Class: 'gp-list')
+        +Web.FeaturedCard(Product={$currentObject})
+    div.car-nav-phone(aria-hidden="true") <span class="pager" data-pager></span><span data-pos>01 / 06</span>
+  +Web.KitchenBoard(Home={$Home})
+  p.t-micro.c-muted.mt-8 Demo KPIs are read from the live demo data (simulated orders included).
+  pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.StartHome(View=$Home)})
+  pulse(ms=5000 @pulse={CALL NANOFLOW Web.OnRefreshHome(View=$Home)})
+
+open CREATE OR MODIFY PAGE "Web"."Home" (Title: 'Git Pizza MxDev — Architect Your Perfect Crust', Layout: "Web"."AreaHome")
+  main#main.content.scr-grid(tabindex="-1")
+    div.page
+      section.hero(aria-labelledby="hero-t")
+        div.glow1
+        div.glow2
+        div
+          div.env-chip <span class="live-dot" aria-hidden="true"></span><span class="c-green">PIPELINE_OPEN //</span> Kitchen online
+          h1#hero-t.t-display Architect Your <span>Perfect Crust</span>
+          p.t-body-long(style="max-width:620px;margin-top:20px") Git Pizza MxDev is a Neapolitan pizza kitchen built for engineers. Pick a module, inject your toppings and deploy dinner to your door — or pull it fresh from our Mission counter.
+          div.term.mt-24(style="max-width:560px") <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>zsh — 80x24</span></div><div class="term-body" aria-hidden="true"><div><span class="c-green">➜</span> <span class="c-primary">~</span> <span id="typing"></span><span class="cursor" id="cursor1"></span></div><div class="c-muted" id="term-lines" style="margin-top:6px"></div></div>
+          div.cta-row
+            a.btn.btn-primary.btn-lg(go=menu aria-label="Open the menu") <span class="ms" aria-hidden="true">terminal</span>git checkout menu
+            a.btn.btn-secondary.btn-lg(href="/p/lookup" aria-label="Track an order" @click={CALL MICROFLOW Web.OpenTrackLog}) <span class="ms" aria-hidden="true">receipt_long</span>./track.log
+        img.hero-logo(src="/img/brand/logo-mark.svg" width="240" height="240" alt="Git Pizza MxDev logo")
+      section.pipe-strip(aria-label="How it works") <div><img src="/img/icons/icon-pizza-module.svg" alt=""><div><div class="t-label c-primary">1 · import</div><div class="t-small c-secondary">Pick a module and inject your toppings.</div></div></div><div><img src="/img/icons/icon-terminal-cli.svg" alt=""><div><div class="t-label c-primary">2 · deploy</div><div class="t-small c-secondary">Execute the order. Payment is simulated.</div></div></div><div><img src="/img/icons/icon-ci-cd-pipeline.svg" alt=""><div><div class="t-label c-primary">3 · track</div><div class="t-small c-secondary">Watch the pipeline: oven, QA, courier.</div></div></div>
+      data(src={MICROFLOW Web.GetHome})
+        +Web.HomeContent(Home={$currentObject})

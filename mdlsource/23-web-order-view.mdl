@@ -1,0 +1,401 @@
+mdl 1;
+-- An order as a guest may see it. Guests never read the order entities themselves: whoever knows the tracking token gets this copy (LITE-SEC-03).
+
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."OrderView" (
+  "IsFound": Boolean DEFAULT false,
+  "Token": String(100),
+  "RequestedKey": String(100),
+  "Number": String(12),
+  "CommitHash": String(7),
+  "PlacedText": String(20),
+  "IsDelivery": Boolean DEFAULT false,
+  "StatusKey": String(30),
+  "StatusLabel": String(30),
+  "StatusPlain": String(40),
+  "StatusClass": String(20),
+  "IsPaymentPending": Boolean DEFAULT false,
+  "IsPaymentFailed": Boolean DEFAULT false,
+  "IsCancelled": Boolean DEFAULT false,
+  "IsCompleted": Boolean DEFAULT false,
+  "IsFinal": Boolean DEFAULT false,
+  "FinalSeenAt": DateTime,
+  "PipelineHtml": String(3000),
+  "MiniPipelineHtml": String(1000),
+  "MiniProgress": Integer DEFAULT 0,
+  "StageText": String(200),
+  "StageTextClass": String(20),
+  "StagePercent": Integer,
+  "IsBaking": Boolean DEFAULT false,
+  "IsOnTheWay": Boolean DEFAULT false,
+  "SecondsLeft": Integer DEFAULT 0,
+  "IsCountingDown": Boolean DEFAULT false,
+  "CountdownText": String(20),
+  "ClockText": String(20),
+  "DistanceText": String(20),
+  "MapState": String(20),
+  "IsMapLive": Boolean DEFAULT false,
+  "HasMapHint": Boolean DEFAULT false,
+  "HasCourierMarker": Boolean DEFAULT false,
+  "CourierMarkerStyle": String(60),
+  "HasCourier": Boolean DEFAULT false,
+  "CourierHandle": String(30),
+  "CourierDetails": String(120),
+  "CourierIcon": String(20),
+  "DestinationText": String(80),
+  "FailureText": String(200),
+  "CancelText": String(400),
+  "CanRollback": Boolean DEFAULT false,
+  "RollbackHint": String(120),
+  "RollbackObjection": String(120),
+  "RollbackQuestion": String(300),
+  "IsRollbackOpen": Boolean DEFAULT false,
+  "PaymentText": String(40),
+  "TotalText": String(20),
+  "LogHtml": String(unlimited),
+  "IsBusy": Boolean DEFAULT false,
+  "ActionMessage": String(200),
+  "SubtotalText": String(20),
+  "DiscountLabel": String(60),
+  "DiscountText": String(20),
+  "FeeText": String(60),
+  "TaxText": String(20),
+  "TipLabel": String(30),
+  "TipText": String(20),
+  "DestinationAddress": String(300),
+  "PickupName": String(60),
+  "PickupAddress": String(160)
+);
+
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."OrderLineView" (
+  "SortOrder": Integer DEFAULT 0,
+  "Quantity": Integer DEFAULT 0,
+  "ProductName": String(40),
+  "RealWorldName": String(40),
+  "ModsText": String(1000),
+  "AllergenText": String(400),
+  "UnitPriceText": String(20),
+  "LineTotalText": String(20)
+);
+CREATE OR MODIFY ASSOCIATION "Web"."OrderLineView_OrderView" FROM "Web"."OrderLineView" TO "Web"."OrderView";
+
+/** How a status is written and coloured (order-lifecycle section 2). */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."StatusStyle" (
+  "Label": String(30),
+  "CssClass": String(20),
+  "Stage": Integer DEFAULT -1
+);
+
+/** Label, colour and pipeline stage (0-4, -1 before payment) of an order status. */
+CREATE OR MODIFY MICROFLOW "Web"."GetStatusStyle" ($Status: Enumeration("Orders"."OrderStatus")) RETURNS "Web"."StatusStyle" AS $Style FOLDER 'Order view'
+BEGIN
+  $Style = CREATE "Web"."StatusStyle" ("Label" = getKey($Status), "CssClass" = 'st-dispatch', "Stage" = 3);
+  CASE $Status
+    WHEN PAYMENT_PENDING THEN
+      CHANGE $Style ("Label" = 'STAGED', "CssClass" = 'st-staged', "Stage" = -1);
+    WHEN PAYMENT_FAILED THEN
+      CHANGE $Style ("CssClass" = 'st-failed', "Stage" = -1);
+    WHEN QUEUED THEN
+      CHANGE $Style ("CssClass" = 'st-queued', "Stage" = 0);
+    WHEN BAKING THEN
+      CHANGE $Style ("CssClass" = 'st-baking', "Stage" = 1);
+    WHEN QA_CHECK THEN
+      CHANGE $Style ("CssClass" = 'st-qa', "Stage" = 2);
+    WHEN READY_FOR_DISPATCH THEN
+      CHANGE $Style ("Label" = 'DISPATCH_READY');
+    WHEN READY_FOR_PICKUP THEN
+      CHANGE $Style ("Label" = 'READY_TO_PULL');
+    WHEN OUT_FOR_DELIVERY THEN
+      CHANGE $Style ("Label" = 'IN_TRANSIT');
+    WHEN DELIVERED THEN
+      CHANGE $Style ("Label" = 'DEPLOYED', "CssClass" = 'st-deployed', "Stage" = 4);
+    WHEN PICKED_UP THEN
+      CHANGE $Style ("Label" = 'PULLED', "CssClass" = 'st-deployed', "Stage" = 4);
+    WHEN CANCELLED THEN
+      CHANGE $Style ("Label" = 'ROLLED_BACK', "CssClass" = 'st-failed', "Stage" = -1);
+    WHEN (empty) THEN
+      CHANGE $Style ("Label" = '');
+  END CASE;
+  RETURN $Style;
+END;
+
+/** The colour of a log tag. */
+CREATE OR MODIFY MICROFLOW "Web"."GetTagClass" ($Entry: "Orders"."OrderLogEntry") RETURNS String AS $Class FOLDER 'Order view'
+BEGIN
+  DECLARE $Tag String = $Entry/"Tag";
+  IF $Entry/"Level" = "Orders"."LogLevel"."ERROR" or $Tag = 'ROLLBACK' THEN
+    RETURN 'tag-error';
+  END IF;
+  IF ($Entry/"Level" = "Orders"."LogLevel"."SUCCESS" and $Tag = 'PAYMENT') or $Tag = 'INIT' or $Tag = 'DEPLOY' THEN
+    RETURN 'tag-success';
+  END IF;
+  RETURN if $Tag = 'KITCHEN' or $Tag = 'OVEN' then 'tag-orange' else if $Tag = 'QA' then 'tag-qa' else 'tag-info';
+END;
+
+/** Log lines the guest may see, as the terminal shows them. Limit 0 gives all lines, otherwise the newest ones. */
+CREATE OR MODIFY MICROFLOW "Web"."WriteLogHtml" ($Order: "Orders"."CustomerOrder", $Limit: Integer) RETURNS String AS $Html FOLDER 'Order view'
+BEGIN
+  RETRIEVE $Entries FROM "Orders"."OrderLogEntry" WHERE ["Orders"."OrderLogEntry_CustomerOrder" = $Order and "IsCustomerVisible" = true() and "Level" != 'DEBUG'] SORT BY "Seq" ASC;
+  $Count = COUNT $Entries;
+  DECLARE $Position Integer = 0;
+  DECLARE $Html String = '';
+  LOOP $Entry IN $Entries BEGIN
+    SET $Position = $Position + 1;
+    IF $Limit = 0 or $Position > $Count - $Limit THEN
+      $Class = CALL MICROFLOW "Web"."GetTagClass" (Entry = $Entry);
+      $Message = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Entry/"Message");
+      SET $Html = $Html + '<div class="log-line"><span class="ts">[' + formatDateTime($Entry/"LoggedAt", 'HH:mm:ss') + ']</span><span class="tag ' + $Class + '">[' + $Entry/"Tag" + ']</span><span>' + $Message + '</span></div>';
+    END IF;
+  END LOOP;
+  RETURN $Html;
+END;
+
+/** One stage of the pipeline: icon, name, plain name and state. */
+CREATE OR MODIFY MICROFLOW "Web"."WriteStageHtml" ($Index: Integer, $Current: Integer, $IsCompleted: Boolean, $IsCancelled: Boolean, $Icon: String, $Label: String, $Plain: String) RETURNS String AS $Html FOLDER 'Order view'
+BEGIN
+  DECLARE $IsDone Boolean = $IsCompleted or $Index < $Current;
+  DECLARE $IsCurrent Boolean = not($IsCompleted) and $Index = $Current;
+  RETURN '<div class="pipe-step ' + (if $IsDone then 'done' else if $IsCurrent then (if $IsCancelled then 'current failed' else 'current') else '') + '" role="listitem"' + (if $IsCurrent then ' aria-current="step"' else '') + '><span class="node"><span class="ms" aria-hidden="true">' + (if $IsDone then 'check' else $Icon) + '</span></span><div><div class="lbl">' + toString($Index + 1) + '. ' + $Label + '</div><div class="sub">' + $Plain + (if $IsCurrent and $IsCancelled then ' · rolled back' else '') + '</div></div></div>';
+END;
+
+/** The five stages of an order as the stepper of the tracking page. */
+CREATE OR MODIFY MICROFLOW "Web"."WritePipelineHtml" ($IsDelivery: Boolean, $IsOnTheWay: Boolean, $Current: Integer, $IsCompleted: Boolean, $IsCancelled: Boolean) RETURNS String AS $Html FOLDER 'Order view'
+BEGIN
+  $Queued = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 0, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = 'inventory_2', Label = 'QUEUED', Plain = 'Order received');
+  $Baking = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 1, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = 'local_pizza', Label = 'BAKING', Plain = 'In the oven');
+  $Qa = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 2, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = 'fact_check', Label = 'QA_CHECK', Plain = 'Quality check');
+  $Dispatch = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 3, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = if $IsDelivery then 'local_shipping' else 'storefront', Label = if $IsDelivery then 'DISPATCH' else 'READY_TO_PULL', Plain = if not($IsDelivery) then 'Ready for pickup' else if $IsOnTheWay then 'Courier on the way' else 'Waiting for courier');
+  $Done = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 4, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = 'done_all', Label = if $IsDelivery then 'DEPLOYED' else 'PULLED', Plain = if $IsDelivery then 'Delivered' else 'Picked up');
+  RETURN $Queued + $Baking + $Qa + $Dispatch + $Done + '<i class="fill" style="width:' + (if $IsCompleted then '80' else toString(max(0, $Current) * 20)) + '%"></i>';
+END;
+
+/** The five stage names of the small pipeline on the home page. */
+CREATE OR MODIFY MICROFLOW "Web"."WriteMiniPipelineHtml" ($IsDelivery: Boolean, $Current: Integer, $IsCompleted: Boolean, $BakePercent: Integer) RETURNS String AS $Html FOLDER 'Order view'
+BEGIN
+  DECLARE $Names String = if $IsDelivery then 'QUEUED BAKING QA_CHECK DISPATCH DEPLOYED ' else 'QUEUED BAKING QA_CHECK READY_TO_PULL PULLED ';
+  DECLARE $Index Integer = 0;
+  DECLARE $Html String = '';
+  WHILE $Index < 5 BEGIN
+    DECLARE $Name String = substring($Names, 0, find($Names, ' '));
+    SET $Names = substring($Names, find($Names, ' ') + 1);
+    DECLARE $IsDone Boolean = $IsCompleted or $Index < $Current;
+    SET $Html = $Html + '<span class="' + (if $IsDone then 'c-green">✓ ' else if $Index = $Current then 'c-primary">' else 'c-disabled">') + $Name + (if $Index = $Current and $BakePercent != empty then ' (' + toString($BakePercent) + '%)' else '') + '</span>';
+    SET $Index = $Index + 1;
+  END WHILE;
+  RETURN $Html;
+END;
+
+/** What happens in the current stage, in one sentence. */
+CREATE OR MODIFY MICROFLOW "Web"."DescribeStage" ($Order: "Orders"."CustomerOrder", $Percent: Integer, $Courier: "Orders"."Courier") RETURNS String AS $Text FOLDER 'Order view'
+BEGIN
+  CASE $Order/"Status"
+    WHEN QUEUED THEN
+      $Position = CALL MICROFLOW "Orders"."GetQueuePosition" (Order = $Order);
+      RETURN 'Waiting for a free oven slot · position ' + toString($Position) + ' in the queue';
+    WHEN BAKING THEN
+      RETRIEVE $Oven FROM $Order/"Orders"."CustomerOrder_Oven";
+      RETURN if $Percent >= 100 then 'Coming out of the oven' else 'Baking in ' + $Oven/"DisplayName" + ' · ' + toString($Percent) + '%';
+    WHEN QA_CHECK THEN
+      RETURN 'Slicing, adding dips and sealing the box…';
+    WHEN READY_FOR_DISPATCH THEN
+      $Settings = CALL MICROFLOW "Simulation"."GetSettings" ();
+      $Wait = CALL MICROFLOW "Simulation"."GetCourierWait" (Order = $Order, Settings = $Settings);
+      $CourierIn = CALL MICROFLOW "Simulation"."FormatDuration" (Seconds = $Wait);
+      RETURN if $Courier = empty then 'Packed. Assigning a courier…' else if $Courier/"Status" = "Orders"."CourierStatus"."AT_STORE" then 'Packed. ' + $Courier/"NodeHandle" + ' is picking up your order.' else 'Packed on the dispatch shelf. ' + $Courier/"NodeHandle" + ' is arriving at the kitchen (' + $CourierIn + ').';
+    WHEN OUT_FOR_DELIVERY THEN
+      RETURN (if $Courier = empty then 'Your courier' else $Courier/"NodeHandle") + ' is on the way';
+    WHEN READY_FOR_PICKUP THEN
+      $Store = CALL MICROFLOW "Store"."GetStoreSettings" ();
+      RETURN 'Ready at the counter — ' + $Store/"AddressLine" + '. Show your commit hash #' + $Order/"CommitHash" + '.';
+    WHEN DELIVERED THEN
+      RETURN 'Delivered at ' + formatDateTime($Order/"CompletedAt", 'HH:mm') + '. Enjoy your build!';
+    WHEN PICKED_UP THEN
+      RETURN 'Picked up at ' + formatDateTime($Order/"CompletedAt", 'HH:mm') + '. Enjoy your build!';
+    WHEN PAYMENT_PENDING, PAYMENT_FAILED, CANCELLED, (empty) THEN
+      RETURN '';
+  END CASE;
+END;
+
+/** Status, stepper and stage of an order. */
+CREATE OR MODIFY MICROFLOW "Web"."FillStatus" ($View: "Web"."OrderView", $Order: "Orders"."CustomerOrder", $Timing: "Simulation"."OrderTiming") FOLDER 'Order view'
+BEGIN
+  $Style = CALL MICROFLOW "Web"."GetStatusStyle" (Status = $Order/"Status");
+  RETRIEVE $Courier FROM $Order/"Orders"."CustomerOrder_Courier";
+  DECLARE $Status Enumeration("Orders"."OrderStatus") = $Order/"Status";
+  DECLARE $IsBaking Boolean = $Status = "Orders"."OrderStatus"."BAKING";
+  DECLARE $IsOnTheWay Boolean = $Status = "Orders"."OrderStatus"."OUT_FOR_DELIVERY";
+  DECLARE $IsCancelled Boolean = $Status = "Orders"."OrderStatus"."CANCELLED";
+  DECLARE $IsCompleted Boolean = $Style/"Stage" = 4;
+  DECLARE $Stage Integer = if $IsCancelled and $Order/"QueuedAt" != empty then 0 else $Style/"Stage";
+  DECLARE $Percent Integer = if $IsBaking then floor(100 * $Timing/"StageProgress") else if $IsOnTheWay then $Order/"RouteProgressPercent" else empty;
+  $StageText = CALL MICROFLOW "Web"."DescribeStage" (Order = $Order, Percent = $Percent, Courier = $Courier);
+  $Pipeline = CALL MICROFLOW "Web"."WritePipelineHtml" (IsDelivery = $View/"IsDelivery", IsOnTheWay = $IsOnTheWay, Current = $Stage, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled);
+  $MiniPipeline = CALL MICROFLOW "Web"."WriteMiniPipelineHtml" (IsDelivery = $View/"IsDelivery", Current = $Stage, IsCompleted = $IsCompleted, BakePercent = if $IsBaking then $Percent else empty);
+  CHANGE $View (
+    "StatusKey" = getKey($Status), "StatusLabel" = $Style/"Label", "StatusPlain" = getCaption($Status), "StatusClass" = $Style/"CssClass",
+    "IsPaymentPending" = $Status = "Orders"."OrderStatus"."PAYMENT_PENDING",
+    "IsPaymentFailed" = $Status = "Orders"."OrderStatus"."PAYMENT_FAILED",
+    "IsCancelled" = $IsCancelled, "IsCompleted" = $IsCompleted, "IsFinal" = $IsCancelled or $IsCompleted,
+    "FinalSeenAt" = if not($IsCancelled or $IsCompleted) then empty else if $View/"FinalSeenAt" = empty then [%CurrentDateTime%] else $View/"FinalSeenAt",
+    "PipelineHtml" = $Pipeline, "MiniPipelineHtml" = $MiniPipeline,
+    "MiniProgress" = if $IsCompleted or $IsCancelled then 100 else max(4, round(($Stage + (if $IsBaking then $Percent div 100 else 0.5)) * 20)),
+    "StageText" = $StageText,
+    "StageTextClass" = if $IsCompleted then 'c-green' else if $Status = "Orders"."OrderStatus"."READY_FOR_PICKUP" then 'c-info' else '',
+    "StagePercent" = $Percent, "IsBaking" = $IsBaking, "IsOnTheWay" = $IsOnTheWay
+  );
+END;
+
+/** Countdown, clock time and distance of an order (lifecycle 7.3). */
+CREATE OR MODIFY MICROFLOW "Web"."FillTimes" ($View: "Web"."OrderView", $Order: "Orders"."CustomerOrder", $Timing: "Simulation"."OrderTiming") FOLDER 'Order view'
+BEGIN
+  DECLARE $IsRunning Boolean = not($View/"IsFinal" or $View/"IsPaymentPending" or $View/"IsPaymentFailed" or $Order/"Status" = "Orders"."OrderStatus"."READY_FOR_PICKUP");
+  $Countdown = CALL MICROFLOW "Simulation"."FormatDuration" (Seconds = $Timing/"CompletedIn");
+  CHANGE $View (
+    "SecondsLeft" = $Timing/"CompletedIn",
+    "IsCountingDown" = $IsRunning,
+    "CountdownText" = if $View/"IsCompleted" then (if $View/"IsDelivery" then 'DEPLOYED' else 'done') else if $Order/"Status" = "Orders"."OrderStatus"."READY_FOR_PICKUP" then 'at the counter' else if $IsRunning then $Countdown else '--:--',
+    "ClockText" = if $IsRunning then formatDateTime(addSeconds([%CurrentDateTime%], $Timing/"CompletedIn"), 'HH:mm') else '',
+    "DistanceText" = formatDecimal(if $View/"IsCompleted" then 0 else if $View/"IsOnTheWay" then $Timing/"MilesRemaining" else $Order/"DistanceMiles", '0.0') + ' mi'
+  );
+END;
+
+/** Map and courier card. The map is a picture: the store at 28 % / 66 %, the guest at 78 % / 26 % (SCR-09). */
+CREATE OR MODIFY MICROFLOW "Web"."FillCourier" ($View: "Web"."OrderView", $Order: "Orders"."CustomerOrder") FOLDER 'Order view'
+BEGIN
+  RETRIEVE $Courier FROM $Order/"Orders"."CustomerOrder_Courier";
+  DECLARE $Route Integer = if $View/"IsCompleted" then 100 else $Order/"RouteProgressPercent";
+  DECLARE $IsLive Boolean = $View/"IsOnTheWay" or $Order/"Status" = "Orders"."OrderStatus"."READY_FOR_DISPATCH";
+  DECLARE $HasMarker Boolean = $Courier != empty and ($View/"IsOnTheWay" or $View/"IsCompleted");
+  DECLARE $VehicleType Enumeration("Orders"."VehicleType") = if $Courier = empty then empty else $Courier/"VehicleType";
+  CHANGE $View (
+    "IsMapLive" = $IsLive,
+    "MapState" = if $IsLive then 'LIVE' else if $View/"IsCompleted" then 'ARRIVED' else 'STANDBY',
+    "HasMapHint" = not($HasMarker) and not($View/"IsFinal"),
+    "HasCourierMarker" = $HasMarker,
+    "CourierMarkerStyle" = 'left:' + formatDecimal(28 + $Route * 0.5, '0.0') + '%;top:' + formatDecimal(66 - $Route * 0.4, '0.0') + '%',
+    "HasCourier" = $Courier != empty and ($IsLive or $View/"IsCompleted"),
+    "CourierHandle" = if $Courier = empty then '' else $Courier/"NodeHandle",
+    "CourierDetails" = if $Courier = empty then '' else $Courier/"Name" + ' · ' + getCaption($VehicleType) + (if $Courier/"Plate" = empty then '' else ' · ' + $Courier/"Plate"),
+    "CourierIcon" = if $VehicleType = "Orders"."VehicleType"."SCOOTER" then 'moped' else if $VehicleType = "Orders"."VehicleType"."CAR" then 'directions_car' else 'electric_bike'
+  );
+END;
+
+/** Payment failure, cancellation and what the guest can still do. */
+CREATE OR MODIFY MICROFLOW "Web"."FillPayment" ($View: "Web"."OrderView", $Order: "Orders"."CustomerOrder") FOLDER 'Order view'
+BEGIN
+  RETRIEVE $Attempt FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order] SORT BY "AttemptNumber" DESC FIRST;
+  $Total = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Order/"Total");
+  $Objection = CALL MICROFLOW "Orders"."GetRollbackObjection" (Status = $Order/"Status");
+  DECLARE $Method String = if $Attempt = empty then '' else if $Attempt/"TestCard" != empty then getCaption($Attempt/"TestCard") else getCaption($Attempt/"Method");
+  DECLARE $Who String = if $Order/"CancelledBy" = "Orders"."ActorType"."MANAGER" then 'The store cancelled it. Reason: ' + $Order/"CancelReason" else if $Order/"PaidAt" = empty then 'Payment was not completed.' else 'You cancelled it.';
+  DECLARE $IsQueued Boolean = $Order/"Status" = "Orders"."OrderStatus"."QUEUED";
+  CHANGE $View (
+    "PaymentText" = $Method,
+    "TotalText" = $Total,
+    "FailureText" = if $View/"IsPaymentFailed" and $Attempt != empty then getCaption($Attempt/"FailureCode") + ' (attempt ' + toString($Attempt/"AttemptNumber") + ' of 3). Retry with another method or cancel the order. Unpaid orders are rolled back after 10 minutes.' else '',
+    "CancelText" = if $View/"IsCancelled" then $Who + (if $Order/"PaymentStatus" = "Orders"."PaymentStatus"."REFUNDED" then ' Refund of ' + $Total + ' issued to ' + $Method + ' (simulated).' else '') else '',
+    "CanRollback" = $Objection = '',
+    "RollbackHint" = 'You can cancel until baking starts' + (if $IsQueued then '; you get a full refund (simulated).' else '.'),
+    "RollbackObjection" = if $View/"IsFinal" or $View/"IsPaymentPending" then '' else $Objection,
+    "RollbackQuestion" = if $IsQueued then 'Your order hasn''t gone into the oven yet. You''ll get a full refund of ' + $Total + ' to ' + $Method + ' (simulated).' else 'Nothing was charged.'
+  );
+END;
+
+/** Brings an order view up to date with the order it belongs to. */
+CREATE OR MODIFY MICROFLOW "Web"."FillOrderView" ($View: "Web"."OrderView", $Order: "Orders"."CustomerOrder", $LogLimit: Integer) FOLDER 'Order view'
+BEGIN
+  $Timing = CALL MICROFLOW "Simulation"."GetOrderTiming" (Order = $Order);
+  CHANGE $View (
+    "IsFound" = true, "Token" = $Order/"TrackingToken", "Number" = 'MX-' + toString($Order/"OrderNumber"), "CommitHash" = $Order/"CommitHash",
+    "PlacedText" = formatDateTime($Order/"PlacedAt", 'yyyy-MM-dd HH:mm'),
+    "IsDelivery" = $Order/"OrderType" = "Sales"."OrderType"."DELIVERY",
+    "DestinationText" = if $Order/"Zip" = empty then '' else $Order/"Zip"
+  );
+  CALL MICROFLOW "Web"."FillStatus" (View = $View, Order = $Order, Timing = $Timing);
+  CALL MICROFLOW "Web"."FillTimes" (View = $View, Order = $Order, Timing = $Timing);
+  CALL MICROFLOW "Web"."FillCourier" (View = $View, Order = $Order);
+  CALL MICROFLOW "Web"."FillPayment" (View = $View, Order = $Order);
+  $LogHtml = CALL MICROFLOW "Web"."WriteLogHtml" (Order = $Order, Limit = $LogLimit);
+  CHANGE $View ("LogHtml" = $LogHtml);
+END;
+
+/** The order that belongs to a tracking token; empty when there is none. Opening the link makes it an order of this session. */
+CREATE OR MODIFY MICROFLOW "Web"."FindOrderByToken" ($Token: String) RETURNS "Orders"."CustomerOrder" AS $Order FOLDER 'Order view'
+BEGIN
+  IF $Token = empty or trim($Token) = '' THEN
+    RETURN empty;
+  END IF;
+  RETRIEVE $Order FROM "Orders"."CustomerOrder" WHERE ["TrackingToken" = $Token and "Source" != 'SIMULATOR'] FIRST;
+  RETURN $Order;
+END;
+
+/** The amounts and the address of an order. They never change after placing, so they are written once. */
+CREATE OR MODIFY MICROFLOW "Web"."FillAmounts" ($View: "Web"."OrderView", $Order: "Orders"."CustomerOrder") FOLDER 'Order view'
+BEGIN
+  $Store = CALL MICROFLOW "Store"."GetStoreSettings" ();
+  $Subtotal = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Order/"Subtotal");
+  $Discount = CALL MICROFLOW "Store"."FormatMoney" (Amount = 0 - $Order/"DiscountAmount");
+  $Fee = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Order/"DeliveryFee");
+  $FreeFrom = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Store/"FreeDeliveryThreshold");
+  $Tax = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Order/"TaxAmount");
+  $Tip = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Order/"TipAmount");
+  CHANGE $View (
+    "SubtotalText" = $Subtotal,
+    "DiscountLabel" = if $Order/"DiscountAmount" > 0 then 'Coupon ' + $Order/"CouponCode" else '',
+    "DiscountText" = $Discount,
+    "FeeText" = $Fee + (if $Order/"DeliveryFeeWaivedBy" = "Sales"."FeeWaiver"."THRESHOLD" then ' (free from ' + $FreeFrom + ')' else if $Order/"DeliveryFeeWaivedBy" = "Sales"."FeeWaiver"."COUPON" then ' (FREE_DISPATCH)' else ''),
+    "TaxText" = $Tax,
+    "TipLabel" = 'Courier tip ' + getCaption($Order/"TipOption"),
+    "TipText" = $Tip,
+    "DestinationAddress" = if $View/"IsDelivery" then $Order/"AddressLine1" + (if $Order/"AddressLine2" = empty or $Order/"AddressLine2" = '' then '' else ', ' + $Order/"AddressLine2") + ', ' + $Order/"City" + ', ' + $Order/"State" + ' ' + $Order/"Zip" else $Store/"StoreName" + ', ' + $Store/"AddressLine",
+    "PickupName" = $Store/"StoreName",
+    "PickupAddress" = $Store/"AddressLine" + ' · ' + $Store/"Phone"
+  );
+END;
+
+/** The lines of an order for the guest. */
+CREATE OR MODIFY MICROFLOW "Web"."AddLineViews" ($View: "Web"."OrderView", $Order: "Orders"."CustomerOrder") FOLDER 'Order view'
+BEGIN
+  RETRIEVE $Lines FROM "Orders"."OrderLine" WHERE ["Orders"."OrderLine_CustomerOrder" = $Order] SORT BY "SortOrder" ASC;
+  LOOP $Line IN $Lines BEGIN
+    $UnitText = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Line/"UnitPrice");
+    $TotalText = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Line/"LineTotal");
+    $AllergenText = CALL MICROFLOW "Catalog"."DescribeAllergens" (Keys = $Line/"Allergens", Separator = ', ');
+    $LineView = CREATE "Web"."OrderLineView" (
+      "SortOrder" = $Line/"SortOrder", "Quantity" = $Line/"Quantity", "ProductName" = $Line/"ProductName", "RealWorldName" = $Line/"RealWorldName",
+      "ModsText" = replaceAll($Line/"ModsText", '
+', ' · '), "AllergenText" = $AllergenText, "UnitPriceText" = $UnitText, "LineTotalText" = $TotalText,
+      "Web"."OrderLineView_OrderView" = $View);
+  END LOOP;
+END;
+
+/** The order behind a tracking link, or a view that says it was not found (US-134). */
+CREATE OR MODIFY MICROFLOW "Web"."GetOrderView" ($Token: String) RETURNS "Web"."OrderView" AS $View FOLDER 'Order view'
+BEGIN
+  $View = CREATE "Web"."OrderView" ("RequestedKey" = $Token);
+  $Order = CALL MICROFLOW "Web"."FindOrderByToken" (Token = $Token);
+  IF $Order = empty THEN
+    RETURN $View;
+  END IF;
+  RETRIEVE $Holders FROM $Order/"Orders"."CustomerOrder_Holder";
+  $IsHolder = CONTAINS $currentUser IN $Holders;
+  IF not($IsHolder) THEN
+    $Locked = CALL JAVA ACTION "Orders"."LockOrder" (Order = $Order);
+    CHANGE $Locked ("Orders"."CustomerOrder_Holder" += $currentUser) COMMIT;
+  END IF;
+  CALL MICROFLOW "Web"."FillOrderView" (View = $View, Order = $Order, LogLimit = 0);
+  CALL MICROFLOW "Web"."FillAmounts" (View = $View, Order = $Order);
+  CALL MICROFLOW "Web"."AddLineViews" (View = $View, Order = $Order);
+  RETURN $View;
+END;
+
+/** Refreshes an open tracking page. */
+CREATE OR MODIFY MICROFLOW "Web"."RefreshOrderView" ($View: "Web"."OrderView") FOLDER 'Order view'
+BEGIN
+  $Order = CALL MICROFLOW "Web"."FindOrderByToken" (Token = $View/"Token");
+  IF $Order = empty THEN
+    CHANGE $View ("IsFound" = false) REFRESH;
+    RETURN;
+  END IF;
+  CALL MICROFLOW "Web"."FillOrderView" (View = $View, Order = $Order, LogLimit = 0);
+  CHANGE $View () REFRESH;
+END;

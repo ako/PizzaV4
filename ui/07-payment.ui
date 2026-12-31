@@ -1,0 +1,217 @@
+// SCR-07 Payment sheet and SCR-08 Order confirmation
+
+open CREATE OR MODIFY SNIPPET "Web"."PaymentLog" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView"))
+  div.term.mt-16
+    div.term-bar <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>bash — payment.log</span>
+    div.term-body(aria-live="polite") {!$View/LogHtml}
+
+open CREATE OR MODIFY SNIPPET "Web"."PaymentProcessing" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView"))
+  div.modal-head
+    span.ms.c-primary(aria-hidden="true") sync
+    div(style="flex:1")
+      div.t-micro.c-muted PAYMENT_PROTOCOL · {$View/Number} · #{$View/CommitHash}
+      h2.t-h3#pay-t Processing payment…
+    span.chip.tag-badge SIMULATED
+  div.modal-body
+    div.between
+      div
+        div.t-small.c-secondary
+          | Charging~
+          strong.c-primary {$View/TotalText}
+          |  to {$View/MethodText}
+        div.t-micro.c-muted.mt-8 Attempt {toString($View/AttemptNumber)} of 3 · do not close this window
+      div.attempts(role="img" aria-label="Payment attempt {toString($View/AttemptNumber)} of 3") {!$View/AttemptsHtml}
+    div.progress.orange.mt-16.pay-progress(aria-hidden="true")
+      i(style={$View/ProgressStyle})
+    +Web.PaymentLog(View={$View})
+  div.modal-foot
+    button.btn.btn-ghost(disabled="") Cancel order
+    button.btn.btn-primary(disabled="") <span class="ms md" aria-hidden="true">hourglass_top</span>Processing…
+
+open CREATE OR MODIFY SNIPPET "Web"."PaymentChoices" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView"))
+  div.pay-opts.mt-8(role="radiogroup" aria-labelledby="m-l")
+    button.opt(role="radio" aria-checked={if $View/Method = Sales.PaymentMethod.APPLE_PAY then 'true' else 'false'} @click={CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.APPLE_PAY, TestCard=empty)})
+      span.ms.c-primary(aria-hidden="true") phone_iphone
+      span.o-title(style="flex:1") Apple Pay
+      span.badge.st-deployed Approves
+    button.opt(role="radio" aria-checked={if $View/Method = Sales.PaymentMethod.GOOGLE_PAY then 'true' else 'false'} @click={CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.GOOGLE_PAY, TestCard=empty)})
+      span.ms.c-primary(aria-hidden="true") account_balance_wallet
+      span.o-title(style="flex:1") Google Pay
+      span.badge.st-deployed Approves
+    button.opt(role="radio" aria-checked={if $View/Method = Sales.PaymentMethod.CARD and $View/TestCard = Sales.TestCard.VISA_4242 then 'true' else 'false'} @click={CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.CARD, TestCard=Sales.TestCard.VISA_4242)})
+      span.ms.c-primary(aria-hidden="true") credit_card
+      span.o-title(style="flex:1") Visa •••• 4242
+      span.badge.st-deployed Approves
+    button.opt(role="radio" aria-checked={if $View/Method = Sales.PaymentMethod.CARD and $View/TestCard = Sales.TestCard.MASTERCARD_4444 then 'true' else 'false'} @click={CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.CARD, TestCard=Sales.TestCard.MASTERCARD_4444)})
+      span.ms.c-primary(aria-hidden="true") credit_card
+      span.o-title(style="flex:1") Mastercard •••• 4444
+      span.badge.st-deployed Approves
+    button.opt(role="radio" aria-checked={if $View/Method = Sales.PaymentMethod.CARD and $View/TestCard = Sales.TestCard.VISA_0002 then 'true' else 'false'} @click={CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.CARD, TestCard=Sales.TestCard.VISA_0002)})
+      span.ms.c-primary(aria-hidden="true") credit_card
+      span.o-title(style="flex:1") Visa •••• 0002
+      span.badge.st-failed Declined
+    button.opt(role="radio" aria-checked={if $View/Method = Sales.PaymentMethod.CARD and $View/TestCard = Sales.TestCard.VISA_9995 then 'true' else 'false'} @click={CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.CARD, TestCard=Sales.TestCard.VISA_9995)})
+      span.ms.c-primary(aria-hidden="true") credit_card
+      span.o-title(style="flex:1") Visa •••• 9995
+      span.badge.st-failed Insufficient funds
+    button.opt(role="radio" aria-checked={if $View/Method = Sales.PaymentMethod.CARD and $View/TestCard = Sales.TestCard.AMEX_0005 then 'true' else 'false'} @click={CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.CARD, TestCard=Sales.TestCard.AMEX_0005)})
+      span.ms.c-primary(aria-hidden="true") credit_card
+      span.o-title(style="flex:1") Amex •••• 0005
+      span.badge.st-failed Gateway timeout
+
+open CREATE OR MODIFY SNIPPET "Web"."PaymentFailed" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView"))
+  div.modal-head
+    span.ms.c-error(aria-hidden="true") error
+    div(style="flex:1")
+      div.t-micro.c-muted PAYMENT_PROTOCOL · {$View/Number} · #{$View/CommitHash}
+      h2.t-h3#pay-t ERROR 402 // PAYMENT_FAILED
+    span.chip.tag-badge SIMULATED
+  div.modal-body
+    div.notice.error(role="alert")
+      span.ms(aria-hidden="true") credit_card_off
+      div
+        strong {$View/FailureText}
+        |  ({$View/MethodText}). {$View/FailureHint}
+    div.between.mt-16
+      span.t-small.c-secondary {$View/AttemptText}
+      div.attempts(role="img" aria-label="Payment attempt {toString($View/AttemptNumber)} of 3") {!$View/AttemptsHtml}
+    div.field-label.mt-16#m-l Choose a payment method and retry
+    +Web.PaymentChoices(View={$View})
+    +Web.PaymentLog(View={$View})
+    p.t-micro.c-muted.mt-8 Unpaid orders are rolled back automatically after 10 minutes. Your manifest is kept until payment succeeds.
+  div.modal-foot
+    button.btn.btn-danger#cancel(@click={CALL NANOFLOW Web.ToggleCancelPayment(View=$View, IsOpen=true)}) Cancel order
+    button.btn.btn-primary#retry(:disabled={$View/IsBusy} aria-label="Retry payment {$View/TotalText}" @click={CALL NANOFLOW Web.OnRetryPayment(View=$View)})
+      span.ms.md(aria-hidden="true") replay
+      | Retry payment
+
+open CREATE OR MODIFY SNIPPET "Web"."PaymentRolledBack" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView"))
+  div.modal-head
+    span.ms.c-error(aria-hidden="true") undo
+    div(style="flex:1")
+      div.t-micro.c-muted PAYMENT_PROTOCOL · {$View/Number} · #{$View/CommitHash}
+      h2.t-h3#pay-t ROLLED_BACK // {if $View/CancelReason = 'Payment failed 3 times' then 'payment failed 3 times' else if $View/CancelReason = 'Payment not completed in time' then 'payment window expired' else 'order cancelled'}
+    span.chip.tag-badge SIMULATED
+  div.modal-body
+    div.notice.error(role="alert")
+      span.ms(aria-hidden="true") block
+      div
+        strong Order {$View/Number} was rolled back.
+        |  {if $View/CancelReason = 'Payment failed 3 times' then 'Payment failed 3 times, so the order was cancelled.' else if $View/CancelReason = 'Payment not completed in time' then 'The payment window expired, so the order was cancelled.' else 'The order was cancelled.'} You were not charged. Your manifest is unchanged — you can review it and check out again.
+    +Web.PaymentLog(View={$View})
+  div.modal-foot
+    button.btn.btn-ghost(@click={CALL NANOFLOW Web.OnLeavePayment(View=$View)}) View order status
+    button.btn.btn-primary(@click={CALL NANOFLOW Web.OnBackToManifest}) Back to manifest
+
+open CREATE OR MODIFY SNIPPET "Web"."PaymentMissing" FOLDER 'Payment'
+  div.modal-head
+    span.ms.c-muted(aria-hidden="true") lock
+    h2.t-h3#pay-t PAYMENT_PROTOCOL
+  div.modal-body
+    p No payment is waiting. Start from the checkout.
+  div.modal-foot
+    a.btn.btn-primary(go=checkout) Go to checkout
+
+open CREATE OR MODIFY SNIPPET "Web"."PaymentSheet" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView"))
+  dialog.modal.sheet(open={true} scrim="scrim" label="Payment" focus="#pay-t" @dismiss={CALL NANOFLOW Web.OnLeavePayment(View=$View)})
+    div.gp-c(:if={$View/State = 'PROCESSING' or $View/State = 'PAID'})
+      +Web.PaymentProcessing(View={$View})
+    div.gp-c(:if={$View/State = 'FAILED'})
+      +Web.PaymentFailed(View={$View})
+    div.gp-c(:if={$View/State = 'ROLLED_BACK'})
+      +Web.PaymentRolledBack(View={$View})
+    div.gp-c(:if={$View/State = 'NONE'})
+      +Web.PaymentMissing()
+  dialog.modal.dialog(open={$View/IsCancelOpen} alert=true scrim="scrim" label="Cancel order" focus=".btn-ghost" @dismiss={CALL NANOFLOW Web.ToggleCancelPayment(View=$View, IsOpen=false)})
+    div.modal-head
+      span.ms.c-error(aria-hidden="true") undo
+      h2.t-h3 Cancel order {$View/Number}?
+    div.modal-body.t-small.c-secondary Nothing has been charged. Your manifest stays as it is.
+    div.modal-foot
+      button.btn.btn-ghost(@click={CALL NANOFLOW Web.ToggleCancelPayment(View=$View, IsOpen=false)}) Keep order
+      button.btn.btn-danger-strong(:disabled={$View/IsBusy} @click={CALL NANOFLOW Web.OnCancelPayment(View=$View)}) Cancel order
+  pulse(ms=1000 @pulse={CALL NANOFLOW Web.OnRefreshPayment(View=$View)})
+
+open CREATE OR MODIFY PAGE "Web"."Payment" (Title: 'Payment — Git Pizza MxDev', Layout: "Web"."AreaCheckout", Url: 'pay/{Token}', Params: ($Token: String))
+  main#main.content(tabindex="-1")
+    div.page.backdrop-hint(aria-hidden="true")
+      div.t-display.c-primary.h1-like checkout_config.json
+      p.c-muted Execute Order --force
+    data(src={MICROFLOW Web.GetPayment(Token=$Token)})
+      +Web.PaymentSheet(View={$currentObject})
+
+open CREATE OR MODIFY SNIPPET "Web"."ConfirmationTiles" FOLDER 'Payment' (Params: ($View: "Web"."ConfirmationView", $OrderView: "Web"."OrderView"))
+  div.tiles
+    div.tile
+      div.between
+        span.t-label.c-secondary {if $OrderView/IsDelivery then 'ESTIMATED_DELIVERY' else 'READY_FOR_PICKUP'}
+        span.ms.c-primary(aria-hidden="true") schedule
+      div.t-price-lg.c-primary ETA {$OrderView/CountdownText}
+      div.t-small.c-muted {if $OrderView/IsDelivery then 'Delivered at about ' else 'Ready at about '}{$OrderView/ClockText} · demo time
+    div.tile
+      div.between <span class="t-label c-secondary">HARDWARE_CLUSTER</span><span class="ms c-orange" aria-hidden="true">local_fire_department</span>
+      div.t-h3 Oven assigned when baking starts
+      div.t-small.c-green {$View/KitchenText}
+    div.tile
+      div.between <span class="t-label c-secondary">TX_PROTOCOL</span><span class="ms c-green" aria-hidden="true">verified_user</span>
+      div.t-h3.c-green {$OrderView/PaymentText}
+      div.t-small
+        | STATUS:~
+        span.c-green PAID // {$OrderView/TotalText}
+      div.t-micro.c-muted TxID {$View/TransactionId} (simulated)
+
+open CREATE OR MODIFY SNIPPET "Web"."ConfirmationBody" FOLDER 'Payment' (Params: ($View: "Web"."ConfirmationView", $OrderView: "Web"."OrderView"))
+  dialog.modal.wide.fullscreen-phone(open={$View/IsShown} scrim="scrim scrim-light" label="Order placed and paid" focus="#ok-t" @dismiss={CALL NANOFLOW Web.OnTrackOrder(View=$OrderView)})
+    div.modal-head <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="t-small c-muted" style="flex:1">tty: deploy-runner · mission-kitchen</span><span class="badge st-deployed">HTTP 200 OK</span>
+    div.modal-body.stack-lg
+      div.row(style="gap:20px;flex-wrap:nowrap;align-items:flex-start")
+        div.ok-icon(aria-hidden="true") <img src="/img/brand/logo-mark.svg" alt="">
+        div
+          div.t-label.c-green <span class="live-dot" aria-hidden="true"></span> DEPLOYMENT SUCCESSFUL // 200 OK
+          h1.t-h1.mt-8#ok-t(tabindex="-1") Order placed and paid
+          p.t-body-long(style="margin:8px 0 0")
+            | The kitchen accepted your order. Position~
+            strong.c-primary {$View/PositionText}
+            |  in the build queue.
+      div.hashbox
+        span.ms.c-primary(aria-hidden="true") fingerprint
+        span.t-small.c-secondary DEPLOYMENT_HASH:
+        span.c-green#hash(style="font-weight:700") #{$OrderView/CommitHash}
+        span.t-small.c-muted · order {$OrderView/Number}
+        button.btn.btn-ghost.btn-sm(style="margin-left:auto" aria-label="Copy commit hash" @click={CALL NANOFLOW Web.OnCopy(Content='#' + $OrderView/CommitHash)})
+          span.ms.sm(aria-hidden="true") content_copy
+          | COPY HASH
+      +Web.ConfirmationTiles(View={$View} OrderView={$OrderView})
+      div.term
+        div.term-bar <span class="ms sm c-green" aria-hidden="true">terminal</span><span>PIPELINE_STREAMS // STDOUT</span><span style="margin-left:auto" class="c-green"><span class="live-dot" aria-hidden="true"></span> LIVE</span>
+        div.term-body {!$OrderView/LogHtml}
+      div.panel.panel-pad
+        div.section-label <span class="ms" aria-hidden="true">link</span>TRACKING_LINK
+        p.t-small.c-secondary(style="margin-top:0")
+          | Save this link to follow your order. You can also find it with your order number and email:~
+          strong {$OrderView/Number}
+          |  and {$View/ContactEmail}.
+        div.row(style="flex-wrap:nowrap")
+          input.input(readonly="" value={$View/TrackingUrl} aria-label="Tracking link")
+          button.btn.btn-ghost(aria-label="Copy tracking link" @click={CALL NANOFLOW Web.OnCopy(Content=$View/TrackingUrl)}) <span class="ms md" aria-hidden="true">content_copy</span>
+        p.t-micro.c-muted.mt-8(style="margin-bottom:0") We use your email only to let you look up this order. No emails are sent in this demo.
+    div.modal-foot
+      button.btn.btn-ghost(@click={CALL NANOFLOW Web.OnShowReceipt(View=$OrderView)})
+        span.ms.md(aria-hidden="true") receipt_long
+        | View receipt
+      button.btn.btn-primary(aria-label="Track this order" @click={CALL NANOFLOW Web.OnTrackOrder(View=$OrderView)})
+        span.ms.md(aria-hidden="true") monitoring
+        | MONITOR PIPELINE →
+  pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.StartConfirmation(View=$View, OrderView=$OrderView)})
+  pulse(ms=1000 @pulse={CALL NANOFLOW Web.OnTick(View=$OrderView)})
+
+open CREATE OR MODIFY SNIPPET "Web"."ConfirmationLoader" FOLDER 'Payment' (Params: ($View: "Web"."ConfirmationView"))
+  data(src={$View/Web.ConfirmationView_OrderView})
+    +Web.ConfirmationBody(View={$View} OrderView={$currentObject})
+
+open CREATE OR MODIFY PAGE "Web"."Confirmation" (Title: 'Order confirmed — Git Pizza MxDev', Layout: "Web"."AreaTrack", Url: 'confirmed/{Token}', Params: ($Token: String))
+  main#main.content.scr-grid(tabindex="-1")
+    div.page(aria-hidden="true" style="opacity:.3")
+      div.t-display.c-primary.h1-like checkout_config.json
+    data(src={MICROFLOW Web.GetConfirmation(Token=$Token)})
+      +Web.ConfirmationLoader(View={$currentObject})

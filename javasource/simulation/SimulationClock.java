@@ -78,7 +78,7 @@ public final class SimulationClock {
       return;
     }
     try {
-      forEach("Simulation.GetRunningOrders", "Simulation.AdvanceOrder", "Order");
+      forEach("Simulation.GetRunningOrders", "Simulation.AdvanceOrder", "RunningOrder");
       forEach("Simulation.GetMovingCouriers", "Simulation.AdvanceCourier", "Courier");
       whileTrue("Simulation.StartNextBake");
       whileTrue("Simulation.AssignNextCourier");

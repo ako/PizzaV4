@@ -1,7 +1,8 @@
 mdl 1;
 -- Production security: every visitor is the anonymous user role; nobody else signs in (LITE-SEC-01).
 CREATE MODULE ROLE IF NOT EXISTS "DemoData"."Operator" DESCRIPTION 'The technical administrator; has no screens';
-ALTER USER ROLE "Administrator" ADD MODULE ROLES ("DemoData"."Operator");
+-- The technical administrator sees the same screens as a guest; Mendix needs the roles because navigation is shared.
+ALTER USER ROLE "Administrator" ADD MODULE ROLES ("DemoData"."Operator", "Store"."Guest", "Catalog"."Guest", "Sales"."Guest", "Orders"."Guest", "Web"."Guest");
 CREATE USER ROLE "Anonymous" ( ModuleRoles: (System."User", "Store"."Guest", "Catalog"."Guest", "Sales"."Guest", "Orders"."Guest", "Web"."Guest"), Description: 'Every visitor. The app has no accounts.' );
 ALTER APP SECURITY ( SecurityLevel: PRODUCTION, EnableDemoUsers: FALSE, EnableGuestAccess: TRUE, GuestUserRole: "Anonymous", StrictMode: TRUE );
 DROP DEMO USER IF EXISTS 'demo_administrator';
