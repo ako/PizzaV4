@@ -3,7 +3,7 @@ const { test, expect, phone, desktop } = require('../support/test');
 const axe = require.resolve('axe-core/axe.min.js');
 
 // Colours of the prototype that are below 4.5 : 1. The pages must look exactly like the prototype, so they stay; anything new is a failure.
-// #6e6e6e is accepted by the design system (accessibility.md 3.5, comments and log times). The others are reported in RUN/delivery-notes.md.
+// #6e6e6e is accepted by the design system (accessibility.md 3.5, comments and log times). The others are reported in docs/delivery-notes.md.
 const PROTOTYPE_COLOURS = [['#6e6e6e'], ['#a28d79', '#353535'], ['#a28d79', '#362b19'], ['#ff5555', '#4e3020'], ['#ff5555', '#3b2626'], ['#ff5555', '#442f2f']];
 
 async function check(page, name) {

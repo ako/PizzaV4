@@ -1,5 +1,6 @@
 mdl 1;
 -- The addresses of the app. Pages point at each other, so they exist empty first; the scripts from ui/ fill them.
+/** Stands in for the real layouts while the pages are created; see 30-page-frames.mdl. */
 CREATE OR MODIFY LAYOUT "Web"."EmptyLayout" (LayoutType: 'Responsive') {
   PLACEHOLDER Main
 };

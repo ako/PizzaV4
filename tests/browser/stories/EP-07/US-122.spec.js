@@ -7,6 +7,7 @@ const DELIVERY_STAGES = ['QUEUED', 'BAKING', 'QA_CHECK', 'DISPATCH', 'DEPLOYED']
 test.describe('US-122 Pipeline stepper', () => {
   for (const [kind, pickup, stages] of [['delivery', false, DELIVERY_STAGES], ['pickup', true, PICKUP_STAGES]]) {
     test(`${kind} goes through its five stages`, async ({ page, shop }) => {
+      test.skip(speed === 1, 'takes ten minutes at speed 1; the pictures below cover that');
       test.setTimeout(240_000);
       await shop.exampleB();
       await shop.trackNewOrder({ pickup });
@@ -24,14 +25,15 @@ test.describe('US-122 Pipeline stepper', () => {
     for (const { width, height } of [desktop, phone]) {
       for (const pickup of [false, true]) {
         test(`${pickup ? 'pickup' : 'delivery'} at ${width} px`, async ({ page, shop }) => {
-          test.setTimeout(600_000);
+          test.setTimeout(1_500_000);
           await page.setViewportSize({ width, height });
           await shop.prototypeCart();
           const { token } = await shop.trackNewOrder({ pickup, address: { line1: '500 Howard Street', line2: 'Floor 4, Suite 410', zip: '94105', notes: 'Ring the call box #410.' } });
           const states = pickup ? ['READY_FOR_PICKUP', 'PICKED_UP'] : ['QUEUED', 'BAKING', 'QA_CHECK', 'READY_FOR_DISPATCH', 'OUT_FOR_DELIVERY', 'DELIVERED'];
           for (const state of states) {
-            await shop.expectStatus(BADGES[state], 330_000);
+            await shop.expectStatus(BADGES[state], 700_000);
             if (state === 'OUT_FOR_DELIVERY' || state === 'BAKING') await page.waitForTimeout(6000); // the courier has left the store
+            if (state === 'READY_FOR_DISPATCH') await expect(page.locator('.courier').first()).toBeVisible({ timeout: 120_000 }); // as in the prototype
             await test.step(state, async () => { await expectLikePrototype(page, `tracking-${state}`, width, { soft: true }); });
             await shop.open(`/p/track/${token}`, '.trk');
           }

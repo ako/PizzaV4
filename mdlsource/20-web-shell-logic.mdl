@@ -1,6 +1,7 @@
 mdl 1;
 -- The web layer: everything a page needs that is not business logic.
 CREATE MODULE IF NOT EXISTS "Web";
+ALTER MODULE "Web" SET DOCUMENTATION 'Everything a visitor sees, and the logic that only serves the pages.';
 CREATE MODULE ROLE IF NOT EXISTS "Web"."Guest" DESCRIPTION 'Every visitor (user role Anonymous)';
 
 /** What the frame around every page knows: store line, open panels and the time of the last demo reset. */
@@ -175,17 +176,11 @@ BEGIN
   CHANGE $Shell ("IsAllergensOpen" = $IsOpen) REFRESH;
 END;
 
-/** The Deploy tab on a phone presses the cart button of the header. */
-CREATE OR MODIFY NANOFLOW "Web"."OpenCartFromTab" () FOLDER 'Cart'
-BEGIN
-  CALL JAVASCRIPT ACTION "Web"."PressElement" (Selector = '.header-tools .icon-btn');
-END;
 GRANT EXECUTE ON NANOFLOW "Web"."WatchReset" TO "Web"."Guest";
 GRANT EXECUTE ON NANOFLOW "Web"."StartShell" TO "Web"."Guest";
 GRANT EXECUTE ON NANOFLOW "Web"."ToggleCart" TO "Web"."Guest";
 GRANT EXECUTE ON NANOFLOW "Web"."ToggleClearCart" TO "Web"."Guest";
 GRANT EXECUTE ON NANOFLOW "Web"."ToggleAllergens" TO "Web"."Guest";
-GRANT EXECUTE ON NANOFLOW "Web"."OpenCartFromTab" TO "Web"."Guest";
 
 CREATE OR MODIFY NANOFLOW "Web"."SkipToMain" () FOLDER 'Shell'
 BEGIN

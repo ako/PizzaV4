@@ -1,5 +1,6 @@
 mdl 1;
 -- Generated from ui/04-menu.ui by tools/uigen/uigen.py. Edit that file, not this one.
+/** A product on the menu. */
 CREATE OR MODIFY SNIPPET "Web"."MenuCard" FOLDER 'Menu' (Params: ($Product: "Catalog"."Product", $View: "Web"."MenuView")) {
   htmlelement articlePcard (tagName: '__customTag__', tagNameCustom: 'article', tagUseRepeat: false, tagContentMode: 'container', Class: 'pcard', DynamicClasses: if $Product/IsOrderable then '' else 'sold-out') {
     tagcontentcontainer c {
@@ -104,6 +105,7 @@ CREATE OR MODIFY SNIPPET "Web"."MenuCard" FOLDER 'Menu' (Params: ($Product: "Cat
     }
   }
 };
+/** The cards that fit the tab, the search and the filters. */
 CREATE OR MODIFY SNIPPET "Web"."MenuResults" FOLDER 'Menu' (Params: ($View: "Web"."MenuView")) {
   htmlelement divSearchRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'search-row') {
     tagcontentcontainer c {
@@ -207,6 +209,7 @@ CREATE OR MODIFY SNIPPET "Web"."MenuResults" FOLDER 'Menu' (Params: ($View: "Web
     }
   }
 };
+/** The Terminal Debugger next to the menu: a live summary of the cart. */
 CREATE OR MODIFY SNIPPET "Web"."CartDebugger" FOLDER 'Menu' (Params: ($View: "Web"."MenuView", $Cart: "Sales"."Cart")) {
   htmlelement asideDebugger (tagName: '__customTag__', tagNameCustom: 'aside', tagUseRepeat: false, tagContentMode: 'container', Class: 'debugger') {
     attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Terminal Debugger — live cart summary')
@@ -288,6 +291,7 @@ CREATE OR MODIFY SNIPPET "Web"."CartDebugger" FOLDER 'Menu' (Params: ($View: "We
     }
   }
 };
+/** The bar with the total below the menu on a phone. */
 CREATE OR MODIFY SNIPPET "Web"."PhoneCartBar" FOLDER 'Menu' (Params: ($Cart: "Sales"."Cart")) {
   htmlelement divPhoneCartbar (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'phone-cartbar', Visible: $Cart/ItemCount > 0) {
     tagcontentcontainer c {
@@ -318,6 +322,7 @@ CREATE OR MODIFY SNIPPET "Web"."PhoneCartBar" FOLDER 'Menu' (Params: ($Cart: "Sa
     }
   }
 };
+/** The facts of a product: ingredients, allergens and nutrition. */
 CREATE OR MODIFY SNIPPET "Web"."ItemInfoBody" FOLDER 'Menu' (Params: ($Info: "Web"."ItemInfo", $Product: "Catalog"."Product", $View: "Web"."MenuView")) {
   htmlelement divModalHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-head') {
     tagcontentcontainer c {
@@ -510,11 +515,13 @@ CREATE OR MODIFY SNIPPET "Web"."ItemInfoBody" FOLDER 'Menu' (Params: ($Info: "We
     }
   }
 };
+/** module.info: the details of a product. */
 CREATE OR MODIFY SNIPPET "Web"."ItemInfoDialog" FOLDER 'Menu' (Params: ($Info: "Web"."ItemInfo", $View: "Web"."MenuView")) {
   DATAVIEW data (DataSource: $Info/Web.ItemInfo_Product, Class: 'gp-c') {
     SNIPPETCALL snItemInfoBody (Snippet: Web.ItemInfoBody, Params: (Info = $Info, Product = $currentObject, View = $View))
   }
 };
+/** The menu page with its tabs, filters and cart summary. */
 CREATE OR MODIFY SNIPPET "Web"."MenuContent" FOLDER 'Menu' (Params: ($View: "Web"."MenuView")) {
   htmlelement divMenuWrap (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'menu-wrap') {
     tagcontentcontainer c {
@@ -584,11 +591,13 @@ CREATE OR MODIFY SNIPPET "Web"."MenuContent" FOLDER 'Menu' (Params: ($View: "Web
     }
   }
 };
+/** What stands in place of the menu until its data has come. */
 CREATE OR MODIFY SNIPPET "Web"."MenuLoading" FOLDER 'Menu' {
   htmlelement divMenuLoading (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div class="menu-main"><div class="file-tabs"></div><div class="inner"><div class="t-display">Build Your Instance</div><p class="t-small mt-8">&gt; fetchInventory(''production'')…</p><div class="search-row"><div class="grep"></div></div><div class="cards mt-16"><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div></div></div></div>', Class: 'menu-loading') {
     attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
   }
 };
+/** SCR-02 Menu, with the first tab open. */
 CREATE OR MODIFY PAGE "Web"."Menu" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'menu') {
   htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-02') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
@@ -601,6 +610,7 @@ CREATE OR MODIFY PAGE "Web"."Menu" (Title: 'Menu — Git Pizza MxDev', Layout: "
     }
   }
 };
+/** SCR-02 Menu, with the tab in the address open. */
 CREATE OR MODIFY PAGE "Web"."MenuCategory" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'menu/{FileName}', Params: ($FileName: String)) {
   htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-02') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
@@ -613,6 +623,7 @@ CREATE OR MODIFY PAGE "Web"."MenuCategory" (Title: 'Menu — Git Pizza MxDev', L
     }
   }
 };
+/** SCR-02 Menu, with the results of a search. */
 CREATE OR MODIFY PAGE "Web"."MenuSearch" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'search/{Text}', Params: ($Text: String)) {
   htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-02') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')

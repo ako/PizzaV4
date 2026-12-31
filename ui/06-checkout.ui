@@ -1,5 +1,6 @@
 // SCR-06 Checkout
 
+mdl /** The .env variables of the delivery address. */
 open CREATE OR MODIFY SNIPPET "Web"."AddressFields" FOLDER 'Checkout' (Params: ($View: "Web"."CheckoutView", $Form: "Orders"."CheckoutForm"))
   data(src={$Form})
     div.fgrid
@@ -29,6 +30,7 @@ open CREATE OR MODIFY SNIPPET "Web"."AddressFields" FOLDER 'Checkout' (Params: (
       div.field.s6
         % TEXTBOX $NAME (Label: 'DELIVERY_NOTES', Attribute: DeliveryNotes, SubmitBehaviour: WhileEditing, SubmitOnInputDelay: 300, OnChange: CALL NANOFLOW Web.OnTypeCheckout(View=$View, Form=$Form, IsZip=false), Class: 'gp-field gp-prompt', Placeholder: '--msg ''Gate code, floor, where to leave it'' (optional)')
 
+mdl /** The .env variables of the person who orders. */
 open CREATE OR MODIFY SNIPPET "Web"."ContactFields" FOLDER 'Checkout' (Params: ($View: "Web"."CheckoutView", $Form: "Orders"."CheckoutForm"))
   data(src={$Form})
     div.fgrid
@@ -48,6 +50,7 @@ open CREATE OR MODIFY SNIPPET "Web"."ContactFields" FOLDER 'Checkout' (Params: (
           span.ms.sm(aria-hidden="true") error
           | {$Form/PhoneError}
 
+mdl /** Delivery or pickup. */
 open CREATE OR MODIFY SNIPPET "Web"."CheckoutMethod" FOLDER 'Checkout' (Params: ($View: "Web"."CheckoutView", $Cart: "Sales"."Cart"))
   section.panel.panel-pad
     h2.section-label(style="text-transform:none;font-size:14px")
@@ -66,6 +69,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CheckoutMethod" FOLDER 'Checkout' (Params: 
         span.o-title PICKUP
         span.o-sub at Mission Kitchen · no fee, no minimum
 
+mdl /** Where the order goes: address and map, or the counter. */
 open CREATE OR MODIFY SNIPPET "Web"."CheckoutDestination" FOLDER 'Checkout' (Params: ($View: "Web"."CheckoutView", $Form: "Orders"."CheckoutForm", $Cart: "Sales"."Cart"))
   section.panel.panel-pad(:if={$Cart/OrderType = Sales.OrderType.DELIVERY})
     h2.section-label <span class="ms" aria-hidden="true">terminal</span>Environment variables (destination)
@@ -88,6 +92,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CheckoutDestination" FOLDER 'Checkout' (Par
     div.gp-c {!$View/PickupHtml}
     p.t-small.c-muted(style="margin-bottom:0") {$View/ReadyText}
 
+mdl /** Wallets and test cards. */
 open CREATE OR MODIFY SNIPPET "Web"."CheckoutPayment" FOLDER 'Checkout' (Params: ($Form: "Orders"."CheckoutForm"))
   section.panel.panel-pad
     div.between
@@ -130,6 +135,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CheckoutPayment" FOLDER 'Checkout' (Params:
       | {$Form/PaymentError}
     p.t-micro.c-muted.mt-16(style="margin-bottom:0") No card number is ever entered. The chosen test card decides the simulated outcome, so failed payments can be demonstrated.
 
+mdl /** The tip for the courier. */
 open CREATE OR MODIFY SNIPPET "Web"."CheckoutTip" FOLDER 'Checkout' (Params: ($View: "Web"."CheckoutView", $Cart: "Sales"."Cart"))
   section.panel.panel-pad
     h2.section-label <span class="ms" aria-hidden="true">volunteer_activism</span>Courier tip
@@ -148,6 +154,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CheckoutTip" FOLDER 'Checkout' (Params: ($V
         span.o-sub {$View/TipTwentyText}
     p.t-micro.c-muted.mt-8(style="margin-bottom:0") Percent of subtotal after discount. Tips go to the courier (simulated).
 
+mdl /** The schematic map on the checkout page. */
 open CREATE OR MODIFY SNIPPET "Web"."RoutePreview" FOLDER 'Checkout' (Params: ($View: "Web"."CheckoutView"))
   div.term
     div.term-bar <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>live_route_preview</span>
@@ -159,11 +166,13 @@ open CREATE OR MODIFY SNIPPET "Web"."RoutePreview" FOLDER 'Checkout' (Params: ($
       span.t-label.c-secondary ESTIMATED_ETA
       span.c-green(style="font-weight:700") {$View/EtaText}
 
+mdl /** Execute Order --force. */
 open CREATE OR MODIFY SNIPPET "Web"."PlaceOrderButton" FOLDER 'Checkout' (Params: ($View: "Web"."CheckoutView", $Form: "Orders"."CheckoutForm", $Cart: "Sales"."Cart"))
   button.btn.btn-primary.btn-lg(:disabled={$Cart/HasUnavailableLines or $View/IsBusy} aria-label="Place order and pay {$Cart/TotalText}" @click={CALL NANOFLOW Web.OnPlaceOrder(View=$View, Form=$Form)})
     span.ms(aria-hidden="true") bolt
     | Execute Order --force
 
+mdl /** The manifest and the amounts next to the form. */
 open CREATE OR MODIFY SNIPPET "Web"."CheckoutSummary" FOLDER 'Checkout' (Params: ($View: "Web"."CheckoutView", $Form: "Orders"."CheckoutForm", $Cart: "Sales"."Cart"))
   section.panel.panel-pad
     div.between
@@ -208,6 +217,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CheckoutSummary" FOLDER 'Checkout' (Params:
       +Web.PlaceOrderButton(View={$View} Form={$Form} Cart={$Cart})
     p.t-micro.c-muted.mt-8(style="margin-bottom:0") Executing creates the order and starts the simulated payment. No real charge is made.
 
+mdl /** The checkout page, or the empty state without a cart. */
 open CREATE OR MODIFY SNIPPET "Web"."CheckoutContent" FOLDER 'Checkout' (Params: ($View: "Web"."CheckoutView", $Form: "Orders"."CheckoutForm", $Cart: "Sales"."Cart"))
   div.t-micro.c-muted src/pizza-mxdev/checkout_config.json
   h1.t-display.c-primary.mt-8(style="font-size:clamp(28px,5vw,48px)") checkout_config.json
@@ -244,6 +254,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CheckoutContent" FOLDER 'Checkout' (Params:
       div.price {$Cart/TotalText}
     +Web.PlaceOrderButton(View={$View} Form={$Form} Cart={$Cart})
 
+mdl /** The checkout page without a cart. */
 open CREATE OR MODIFY SNIPPET "Web"."EmptyCheckout" FOLDER 'Checkout'
   div.panel.panel-pad(style="max-width:560px;margin:40px auto;text-align:center")
     span.ms.xl.c-warn(aria-hidden="true") inventory_2
@@ -252,20 +263,24 @@ open CREATE OR MODIFY SNIPPET "Web"."EmptyCheckout" FOLDER 'Checkout'
     a.btn.btn-primary(go=menu) git checkout menu
   pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.LeaveEmptyCheckout})
 
+mdl /** Everything on the checkout page once there is a cart. */
 open CREATE OR MODIFY SNIPPET "Web"."CheckoutBody" FOLDER 'Checkout' (Params: ($View: "Web"."CheckoutView", $Form: "Orders"."CheckoutForm", $Cart: "Sales"."Cart"))
   div.gp-c(:if={$Cart/ItemCount > 0})
     +Web.CheckoutContent(View={$View} Form={$Form} Cart={$Cart})
   div.gp-c(:if={$Cart/ItemCount = 0})
     +Web.EmptyCheckout()
 
+mdl /** Connects the checkout page with the cart of the session. */
 open CREATE OR MODIFY SNIPPET "Web"."CheckoutCart" FOLDER 'Checkout' (Params: ($View: "Web"."CheckoutView", $Form: "Orders"."CheckoutForm"))
   data(src={$View/Web.CheckoutView_Cart})
     +Web.CheckoutBody(View={$View} Form={$Form} Cart={$currentObject})
 
+mdl /** Gets the data of the checkout page. */
 open CREATE OR MODIFY SNIPPET "Web"."CheckoutLoader" FOLDER 'Checkout' (Params: ($View: "Web"."CheckoutView"))
   data(src={$View/Web.CheckoutView_CheckoutForm})
     +Web.CheckoutCart(View={$View} Form={$currentObject})
 
+mdl /** SCR-06 Checkout. */
 open CREATE OR MODIFY PAGE "Web"."Checkout" (Title: 'Checkout — Git Pizza MxDev', Layout: "Web"."AreaCheckout", Url: 'checkout')
   main#main.content.scr-06(tabindex="-1")
     div.page

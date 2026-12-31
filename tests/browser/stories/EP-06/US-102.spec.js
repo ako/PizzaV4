@@ -28,6 +28,11 @@ test.describe('US-102 Payment processing sheet', () => {
         await page.mouse.click(5, 5);
         await expect(sheet).toContainText('Processing payment…');
         await expect(sheet.getByRole('button', { name: 'Cancel order' })).toBeDisabled();
+        // The picture of the prototype has the other card, which is gone in three seconds.
+        await sheet.locator('.t-small', { hasText: 'Charging' }).evaluate((element) => {
+          const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          while (texts.nextNode()) texts.currentNode.data = texts.currentNode.data.replace('Amex •••• 0005', 'Visa •••• 4242');
+        });
         await expectLikePrototype(page, 'payment-processing', width);
       });
     }

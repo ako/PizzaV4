@@ -1,19 +1,30 @@
 mdl 1;
 -- Cart, orders and the people and machines that fulfil them.
 CREATE MODULE IF NOT EXISTS "Sales";
+ALTER MODULE "Sales" SET DOCUMENTATION 'The cart: lines, coupons, tip and all price rules.';
 CREATE MODULE IF NOT EXISTS "Orders";
+ALTER MODULE "Orders" SET DOCUMENTATION 'Orders from checkout to handover: status, payment attempts, ovens and couriers.';
 CREATE MODULE IF NOT EXISTS "Simulation";
+ALTER MODULE "Simulation" SET DOCUMENTATION 'Plays the parts nobody plays in a demo: payment gateway, kitchen, couriers and other customers.';
 CREATE MODULE ROLE IF NOT EXISTS "Sales"."Guest" DESCRIPTION 'Every visitor (user role Anonymous)';
 CREATE MODULE ROLE IF NOT EXISTS "Orders"."Guest" DESCRIPTION 'Every visitor (user role Anonymous)';
 
+/** What became of the coupon in the cart. */
 CREATE OR MODIFY ENUMERATION "Sales"."CouponState" ("NONE" 'None', "APPLIED" 'Applied', "NOT_APPLIED" 'Not applied', "INVALID" 'Invalid');
+/** What a coupon does. */
 CREATE OR MODIFY ENUMERATION "Sales"."DiscountType" ("PERCENT" 'Percent', "FIXED_AMOUNT" 'Fixed amount', "FREE_DELIVERY" 'Free delivery');
+/** Delivered, or picked up at the counter. */
 CREATE OR MODIFY ENUMERATION "Sales"."OrderType" ("DELIVERY" 'Delivery', "PICKUP" 'Pickup');
+/** Why delivery is free. */
 CREATE OR MODIFY ENUMERATION "Sales"."FeeWaiver" ("THRESHOLD" 'Free delivery threshold', "COUPON" 'Coupon');
+/** The tips that can be chosen. */
 CREATE OR MODIFY ENUMERATION "Sales"."TipOption" ("NONE" '0 %', "TEN" '10 %', "FIFTEEN" '15 %', "TWENTY" '20 %');
+/** The simulated ways to pay. */
 CREATE OR MODIFY ENUMERATION "Sales"."PaymentMethod" ("CARD" 'Card', "APPLE_PAY" 'Apple Pay', "GOOGLE_PAY" 'Google Pay');
+/** The test cards; the last four digits decide the result (SIM-01). */
 CREATE OR MODIFY ENUMERATION "Sales"."TestCard" ("VISA_4242" 'Visa •••• 4242', "MASTERCARD_4444" 'Mastercard •••• 4444', "VISA_0002" 'Visa •••• 0002', "VISA_9995" 'Visa •••• 9995', "AMEX_0005" 'Amex •••• 0005');
 
+/** A discount code with its rules (BR-CART-07 to BR-CART-10). */
 CREATE OR MODIFY PERSISTENT ENTITY "Sales"."Coupon" (
   "Code": String(30) NOT NULL UNIQUE,
   "Description": String(140) NOT NULL,
@@ -59,6 +70,7 @@ CREATE OR MODIFY PERSISTENT ENTITY "Sales"."Cart" (
   "UpdatedAt": DateTime
 );
 
+/** A configured product in a cart, with its quantity and price. */
 CREATE OR MODIFY PERSISTENT ENTITY "Sales"."CartLine" (
   "Quantity": Integer DEFAULT 1,
   "UnitPrice": Decimal DEFAULT 0,
@@ -94,21 +106,33 @@ CREATE OR MODIFY ASSOCIATION "Sales"."CartLine_Cheese" FROM "Sales"."CartLine" T
 CREATE OR MODIFY ASSOCIATION "Sales"."CartLine_Extra" FROM "Sales"."CartLine" TO "Catalog"."MenuOption" TYPE ReferenceSet;
 CREATE OR MODIFY ASSOCIATION "Sales"."CartLine_RemovedIngredient" FROM "Sales"."CartLine" TO "Catalog"."Ingredient" TYPE ReferenceSet;
 
+/** Whether a visitor or the simulator placed the order. */
 CREATE OR MODIFY ENUMERATION "Orders"."OrderSource" ("GUEST" 'Guest checkout', "SIMULATOR" 'Simulator');
+/** The states of order-lifecycle.md; only the transitions T-01 to T-16 are allowed. */
 CREATE OR MODIFY ENUMERATION "Orders"."OrderStatus" (
   "PAYMENT_PENDING" 'Awaiting payment', "PAYMENT_FAILED" 'Payment failed', "QUEUED" 'Order received', "BAKING" 'In the oven',
   "QA_CHECK" 'Quality check & packing', "READY_FOR_DISPATCH" 'Waiting for courier', "READY_FOR_PICKUP" 'Ready for pickup',
   "OUT_FOR_DELIVERY" 'On the way', "DELIVERED" 'Delivered', "PICKED_UP" 'Picked up', "CANCELLED" 'Cancelled');
+/** Whether an order is paid. */
 CREATE OR MODIFY ENUMERATION "Orders"."PaymentStatus" ("UNPAID" 'Unpaid', "PAID" 'Paid', "REFUNDED" 'Refunded');
+/** How far one payment attempt is. */
 CREATE OR MODIFY ENUMERATION "Orders"."PaymentAttemptStatus" ("PROCESSING" 'Processing', "SUCCEEDED" 'Succeeded', "FAILED" 'Failed', "REFUNDED" 'Refunded');
+/** Why the simulated gateway refused. */
 CREATE OR MODIFY ENUMERATION "Orders"."PaymentFailureCode" ("DECLINED" 'Card declined by issuer', "INSUFFICIENT_FUNDS" 'Insufficient funds', "GATEWAY_TIMEOUT" 'Payment gateway timed out', "VOIDED" 'Voided — order cancelled');
+/** What a choice did to the recipe. */
 CREATE OR MODIFY ENUMERATION "Orders"."ModifierType" ("CRUST" 'Crust', "SAUCE" 'Sauce', "CHEESE" 'Cheese', "ADD" 'Added', "REMOVE" 'Removed');
+/** Who changed the status of an order. */
 CREATE OR MODIFY ENUMERATION "Orders"."ActorType" ("GUEST" 'Guest', "SIMULATOR" 'Simulator', "SYSTEM" 'System', "KITCHEN" 'Kitchen', "MANAGER" 'Manager');
+/** The colour of a line in the live logs. */
 CREATE OR MODIFY ENUMERATION "Orders"."LogLevel" ("INFO" 'INFO', "SUCCESS" 'SUCCESS', "WARN" 'WARN', "ERROR" 'ERROR', "DEBUG" 'DEBUG');
+/** Where a courier is in the round trip (CU-01 to CU-05). */
 CREATE OR MODIFY ENUMERATION "Orders"."CourierStatus" ("OFF_DUTY" 'OFF_DUTY', "AVAILABLE" 'IDLE', "TO_STORE" 'EN_ROUTE_TO_STORE', "AT_STORE" 'WAITING_HANDOVER', "DELIVERING" 'IN_TRANSIT', "RETURNING" 'RETURNING');
+/** What a courier rides. */
 CREATE OR MODIFY ENUMERATION "Orders"."VehicleType" ("E_BIKE" 'E-bike', "SCOOTER" 'Scooter', "CAR" 'Car');
+/** Whether an oven takes pizzas. */
 CREATE OR MODIFY ENUMERATION "Orders"."OvenStatus" ("ONLINE" 'Online', "OFFLINE" 'Offline');
 
+/** An oven of the kitchen and how many pizzas it bakes at a time. */
 CREATE OR MODIFY PERSISTENT ENTITY "Orders"."Oven" (
   "Code": String(10) NOT NULL UNIQUE,
   "DisplayName": String(30) NOT NULL,
@@ -189,6 +213,7 @@ INDEX ("TrackingToken")
 INDEX ("Status", "Source")
 INDEX ("CompletedAt");
 
+/** A copy of a cart line at the moment the order was placed; later changes of the menu do not touch it. */
 CREATE OR MODIFY PERSISTENT ENTITY "Orders"."OrderLine" (
   "ProductCode": String(5) NOT NULL,
   "ProductName": String(40) NOT NULL,
@@ -207,6 +232,7 @@ CREATE OR MODIFY PERSISTENT ENTITY "Orders"."OrderLine" (
   "SortOrder": Integer DEFAULT 0
 );
 
+/** One choice of an order line (crust, sauce, cheese, extra or removed ingredient), copied with its price. */
 CREATE OR MODIFY PERSISTENT ENTITY "Orders"."OrderLineModifier" (
   "ModifierType": Enumeration("Orders"."ModifierType"),
   "ModifierKey": String(30),
@@ -216,6 +242,7 @@ CREATE OR MODIFY PERSISTENT ENTITY "Orders"."OrderLineModifier" (
   "SortOrder": Integer DEFAULT 0
 );
 
+/** One try to pay an order, with the result of the simulated gateway. An order has at most three. */
 CREATE OR MODIFY PERSISTENT ENTITY "Orders"."PaymentAttempt" (
   "AttemptNumber": Integer DEFAULT 1,
   "Method": Enumeration("Sales"."PaymentMethod"),
@@ -262,6 +289,7 @@ CREATE OR MODIFY ASSOCIATION "Orders"."PaymentAttempt_CustomerOrder" FROM "Order
 CREATE OR MODIFY ASSOCIATION "Orders"."OrderStatusChange_CustomerOrder" FROM "Orders"."OrderStatusChange" TO "Orders"."CustomerOrder" ON DELETE CASCADE;
 CREATE OR MODIFY ASSOCIATION "Orders"."OrderLogEntry_CustomerOrder" FROM "Orders"."OrderLogEntry" TO "Orders"."CustomerOrder" ON DELETE CASCADE;
 
+/** What kind of event the simulator reports. */
 CREATE OR MODIFY ENUMERATION "Simulation"."SimulationEventType" ("ORDER_SPAWNED" 'Order spawned', "PAYMENT_RESULT" 'Payment result', "STAGE_ADVANCED" 'Stage advanced', "COURIER_ASSIGNED" 'Courier assigned', "COURIER_ARRIVED" 'Courier arrived', "DELIVERY_COMPLETED" 'Delivery completed', "PICKUP_COMPLETED" 'Pickup completed', "QA_FAILED" 'QA failed', "AUTO_CANCELLED" 'Auto cancelled', "RESET" 'Reset', "HOUSEKEEPING" 'Housekeeping');
 
 /** The one record with simulator settings. Durations are seconds at speed 1x; SpeedFactor is copied from the constant at app start. */
@@ -289,6 +317,7 @@ CREATE OR MODIFY PERSISTENT ENTITY "Simulation"."SimulationSettings" (
   "IsResetting": Boolean DEFAULT false
 );
 
+/** What the simulator did; every event is also a line of the server log. */
 CREATE OR MODIFY PERSISTENT ENTITY "Simulation"."SimulationEvent" (
   "OccurredAt": DateTime,
   "EventType": Enumeration("Simulation"."SimulationEventType"),

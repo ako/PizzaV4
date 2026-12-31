@@ -1,4 +1,5 @@
 // One layout per area of the shop; the area decides which navigation item is current.
+mdl /** Frame of the home page. */
 open CREATE OR MODIFY LAYOUT "Web"."AreaHome" (LayoutType: 'Responsive')
   +Web.SkipLink
   +Web.DemoBanner
@@ -8,6 +9,7 @@ open CREATE OR MODIFY LAYOUT "Web"."AreaHome" (LayoutType: 'Responsive')
     % PLACEHOLDER Main
   +Web.Footer
 
+mdl /** Frame of menu and configurator. */
 open CREATE OR MODIFY LAYOUT "Web"."AreaMenu" (LayoutType: 'Responsive')
   +Web.SkipLink
   +Web.DemoBanner
@@ -17,6 +19,7 @@ open CREATE OR MODIFY LAYOUT "Web"."AreaMenu" (LayoutType: 'Responsive')
     % PLACEHOLDER Main
   +Web.Footer
 
+mdl /** Frame of the pages where an order is placed. */
 open CREATE OR MODIFY LAYOUT "Web"."AreaCheckout" (LayoutType: 'Responsive')
   +Web.SkipLink
   +Web.DemoBanner
@@ -26,6 +29,7 @@ open CREATE OR MODIFY LAYOUT "Web"."AreaCheckout" (LayoutType: 'Responsive')
     % PLACEHOLDER Main
   +Web.Footer
 
+mdl /** Frame of tracking, lookup and receipt. */
 open CREATE OR MODIFY LAYOUT "Web"."AreaTrack" (LayoutType: 'Responsive')
   +Web.SkipLink
   +Web.DemoBanner
@@ -35,6 +39,7 @@ open CREATE OR MODIFY LAYOUT "Web"."AreaTrack" (LayoutType: 'Responsive')
     % PLACEHOLDER Main
   +Web.Footer
 
+mdl /** Frame without header and sidebar, for the error pages. */
 open CREATE OR MODIFY LAYOUT "Web"."Bare" (LayoutType: 'Responsive')
   +Web.DemoBanner
   % PLACEHOLDER Main

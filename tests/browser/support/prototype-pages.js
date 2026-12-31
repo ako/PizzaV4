@@ -3,6 +3,8 @@ const phone = 390, tablet = 800, desktop = 1440;
 const all = [desktop, tablet, phone];
 // What the simulation decides: which kitchen lines there are, how far the order is, who brings it.
 const liveTracking = ['.logbox', '.stage-detail', '.map-pin.courier', '.eta-row', '.courier'];
+// The live log and the detail under the stages are as tall as what they say at that moment; both sides get the same height.
+const fixedHeights = { '.logbox': 300, '.stage-detail': 64 };
 const liveConfirmation = ['.tile:nth-child(1) .t-price-lg', '.tile:nth-child(2) .c-green', 'input'];
 /** Fails twice more with the card without funds, as the test in the app does. */
 const failThreeTimes = async (page) => {
@@ -31,21 +33,21 @@ module.exports = {
   'checkout-errors': { url: 'SCR-06-checkout.html?state=errors', widths: [desktop, phone] },
   'checkout-outside-zone': { url: 'SCR-06-checkout.html?state=outside-zone', widths: [desktop, phone] },
   'checkout-pickup': { url: 'SCR-06-checkout.html?state=pickup', widths: [desktop, phone], hide: ['.co > div > section:nth-child(2) p'] },
-  'payment-processing': { url: 'SCR-07-payment-sheet.html?state=processing', widths: [desktop, phone], part: '.modal' },
+  'payment-processing': { url: 'SCR-07-payment-sheet.html?state=processing', widths: [desktop, phone], part: '.modal', hide: ['.modal .progress i'] /* it moves */ },
   'payment-declined': { url: 'SCR-07-payment-sheet.html?state=declined', widths: [desktop, phone], part: '.modal', ready: 'ERROR 402 // PAYMENT_FAILED' },
   'payment-third-failure': { url: 'SCR-07-payment-sheet.html?state=declined', widths: [desktop, phone], part: '.modal', ready: 'ROLLED_BACK //', steps: failThreeTimes },
   'confirmation-pickup': { url: 'SCR-08-order-confirmation.html?state=pickup', widths: [desktop], part: '.modal', hide: liveConfirmation },
   'confirmation': { url: 'SCR-08-order-confirmation.html?state=default', widths: [desktop, phone], part: '.modal', hide: liveConfirmation },
-  'tracking-QUEUED': { url: 'SCR-09-order-tracking.html?state=QUEUED', widths: [desktop, phone], hide: liveTracking },
-  'tracking-BAKING': { url: 'SCR-09-order-tracking.html?state=BAKING', widths: [desktop, phone], hide: liveTracking },
-  'tracking-QA_CHECK': { url: 'SCR-09-order-tracking.html?state=QA_CHECK', widths: [desktop, phone], hide: liveTracking },
-  'tracking-READY_FOR_DISPATCH': { url: 'SCR-09-order-tracking.html?state=READY_FOR_DISPATCH', widths: [desktop, phone], hide: liveTracking },
-  'tracking-OUT_FOR_DELIVERY': { url: 'SCR-09-order-tracking.html?state=OUT_FOR_DELIVERY', widths: [desktop, phone], hide: liveTracking },
-  'tracking-DELIVERED': { url: 'SCR-09-order-tracking.html?state=DELIVERED', widths: [desktop, phone], hide: liveTracking },
-  'tracking-PAYMENT_FAILED': { url: 'SCR-09-order-tracking.html?state=PAYMENT_FAILED', widths: [desktop, phone], hide: liveTracking },
-  'tracking-CANCELLED': { url: 'SCR-09-order-tracking.html?state=CANCELLED', widths: [desktop, phone], hide: liveTracking },
-  'tracking-READY_FOR_PICKUP': { url: 'SCR-09-order-tracking.html?state=READY_FOR_PICKUP', widths: [desktop, phone], hide: liveTracking },
-  'tracking-PICKED_UP': { url: 'SCR-09-order-tracking.html?state=PICKED_UP', widths: [desktop, phone], hide: liveTracking },
+  'tracking-QUEUED': { url: 'SCR-09-order-tracking.html?state=QUEUED', widths: [desktop, phone], hide: liveTracking, heights: fixedHeights },
+  'tracking-BAKING': { url: 'SCR-09-order-tracking.html?state=BAKING', widths: [desktop, phone], hide: liveTracking, heights: fixedHeights },
+  'tracking-QA_CHECK': { url: 'SCR-09-order-tracking.html?state=QA_CHECK', widths: [desktop, phone], hide: liveTracking, heights: fixedHeights },
+  'tracking-READY_FOR_DISPATCH': { url: 'SCR-09-order-tracking.html?state=READY_FOR_DISPATCH', widths: [desktop, phone], hide: liveTracking, heights: fixedHeights },
+  'tracking-OUT_FOR_DELIVERY': { url: 'SCR-09-order-tracking.html?state=OUT_FOR_DELIVERY', widths: [desktop, phone], hide: liveTracking, heights: fixedHeights },
+  'tracking-DELIVERED': { url: 'SCR-09-order-tracking.html?state=DELIVERED', widths: [desktop, phone], hide: liveTracking, heights: fixedHeights },
+  'tracking-PAYMENT_FAILED': { url: 'SCR-09-order-tracking.html?state=PAYMENT_FAILED', widths: [desktop, phone], hide: liveTracking, heights: fixedHeights },
+  'tracking-CANCELLED': { url: 'SCR-09-order-tracking.html?state=CANCELLED', widths: [desktop, phone], hide: liveTracking, heights: fixedHeights },
+  'tracking-READY_FOR_PICKUP': { url: 'SCR-09-order-tracking.html?state=READY_FOR_PICKUP', widths: [desktop, phone], hide: liveTracking, heights: fixedHeights },
+  'tracking-PICKED_UP': { url: 'SCR-09-order-tracking.html?state=PICKED_UP', widths: [desktop, phone], hide: liveTracking, heights: fixedHeights },
   'tracking-invalid': { url: 'SCR-09-order-tracking.html?state=invalid', widths: [desktop, phone] },
   'lookup': { url: 'SCR-10-track-order-lookup.html?state=empty', widths: all, remove: ['.panel ~ p.t-small.c-muted.mt-16'] },
   'lookup-not-found': { url: 'SCR-10-track-order-lookup.html?state=not-found', widths: [desktop, phone], remove: ['.panel ~ p.t-small.c-muted.mt-16'] },

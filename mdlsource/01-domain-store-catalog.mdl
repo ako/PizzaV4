@@ -1,10 +1,13 @@
 mdl 1;
 -- Store and catalog: settings, delivery zones, menu.
 CREATE MODULE IF NOT EXISTS "Store";
+ALTER MODULE "Store" SET DOCUMENTATION 'The store itself: settings, delivery zones, incidents and general helpers.';
 CREATE MODULE IF NOT EXISTS "Catalog";
+ALTER MODULE "Catalog" SET DOCUMENTATION 'The menu: products, sizes, options, ingredients and allergens.';
 CREATE MODULE ROLE IF NOT EXISTS "Store"."Guest" DESCRIPTION 'Every visitor (user role Anonymous)';
 CREATE MODULE ROLE IF NOT EXISTS "Catalog"."Guest" DESCRIPTION 'Every visitor (user role Anonymous)';
 
+/** Whether the store takes orders. */
 CREATE OR MODIFY ENUMERATION "Store"."IntakeStatus" ("OPEN" 'PIPELINE_OPEN');
 
 /** The one store and its price settings. Restored by every demo reset; no screen edits it. */
@@ -36,18 +39,26 @@ INDEX ("Zip");
 
 /** An unexpected error a visitor ran into. The id is shown on SCR-41 and written to the log. */
 CREATE OR MODIFY PERSISTENT ENTITY "Store"."Incident" (
-  "IncidentId": String(40) NOT NULL,
+  "IncidentId": String(40) NOT NULL UNIQUE,
   "OccurredAt": DateTime,
   "Source": String(200)
 )
+INDEX ("IncidentId"),
 INDEX ("OccurredAt");
 
+/** What kind of product it is; only a pizza can be configured. */
 CREATE OR MODIFY ENUMERATION "Catalog"."ProductKind" ("PIZZA" 'Pizza', "SIDE" 'Side', "DRINK" 'Drink', "DESSERT" 'Dessert');
+/** Whether a product is on the menu. */
 CREATE OR MODIFY ENUMERATION "Catalog"."ProductStatus" ("DRAFT" 'STAGING', "PUBLISHED" 'PRODUCTION', "ARCHIVED" 'DEPRECATED');
+/** The sizes. Sides, drinks and desserts have one: REGULAR. */
 CREATE OR MODIFY ENUMERATION "Catalog"."SizeCode" ("SMALL" 'Small 10"', "MEDIUM" 'Medium 12"', "LARGE" 'Large 14"', "REGULAR" 'Regular');
+/** How hot a product is. */
 CREATE OR MODIFY ENUMERATION "Catalog"."SpiceLevel" ("NONE" 'Not spicy', "MILD" 'Mild', "MEDIUM" 'Medium', "HOT" 'Hot');
+/** The part of a pizza an option is for. */
 CREATE OR MODIFY ENUMERATION "Catalog"."OptionGroup" ("CRUST" 'core_kernel (crust)', "SAUCE" 'base_layer (sauce)', "CHEESE" 'cheese_driver (cheese)', "EXTRA" 'dependencies (extra toppings)');
+/** How an extra is priced for a size. */
 CREATE OR MODIFY ENUMERATION "Catalog"."PriceClass" ("FLAT" 'Flat', "STANDARD" 'Standard', "PREMIUM" 'Premium');
+/** When an ingredient goes on the pizza. */
 CREATE OR MODIFY ENUMERATION "Catalog"."RecipeRole" ("TOPPING" 'Baked on the pizza', "FINISH" 'Added after baking');
 
 /** One of the 14 allergens that must be declared (EU 1169/2011). */
@@ -58,6 +69,7 @@ CREATE OR MODIFY PERSISTENT ENTITY "Catalog"."Allergen" (
   "SortOrder": Integer DEFAULT 0
 );
 
+/** A file of the menu: pizzas.json, sides.yml, drinks.env or desserts.md. */
 CREATE OR MODIFY PERSISTENT ENTITY "Catalog"."Category" (
   "Code": String(20) NOT NULL UNIQUE,
   "FileName": String(30) NOT NULL,

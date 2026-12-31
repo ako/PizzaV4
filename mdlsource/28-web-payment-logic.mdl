@@ -1,6 +1,7 @@
 mdl 1;
 -- The simulated payment of an order: progress, failure with retry, roll back, and the confirmation after success.
 
+/** The payment sheet: what is charged, how, and how far the attempt is. */
 CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."PaymentView" (
   /** PROCESSING, FAILED, ROLLED_BACK, PAID or NONE. */
   "State": String(20),
@@ -131,6 +132,7 @@ CREATE OR MODIFY MICROFLOW "Web"."RetryPayment" ($View: "Web"."PaymentView") FOL
 BEGIN
   $Order = CALL MICROFLOW "Web"."FindOrderByToken" (Token = $View/"Token");
   $IsResetting = CALL JAVA ACTION "Simulation"."IsResetting" ();
+  @caption 'Not possible now?'
   IF $Order = empty or $IsResetting THEN
     CHANGE $View ("Message" = 'Demo data is being reset. Try again in a few seconds.');
     RETURN;
@@ -149,6 +151,7 @@ BEGIN
   IF $Order = empty THEN
     RETURN 'This order no longer exists.';
   END IF;
+  @caption 'Not waiting for a retry?'
   IF $Order/"Status" != "Orders"."OrderStatus"."PAYMENT_FAILED" THEN
     $Objection = CALL MICROFLOW "Orders"."GetRollbackObjection" (Status = $Order/"Status");
     RETURN if $Objection = '' then 'This order no longer waits for a payment.' else $Objection;
@@ -163,6 +166,7 @@ BEGIN
   $OrderView = CALL MICROFLOW "Web"."GetOrderView" (Token = $Token);
   $View = CREATE "Web"."ConfirmationView" ("Web"."ConfirmationView_OrderView" = $OrderView);
   $Order = CALL MICROFLOW "Web"."FindOrderByToken" (Token = $Token);
+  @caption 'Not paid?'
   IF $Order = empty or $Order/"PaidAt" = empty THEN
     RETURN $View;
   END IF;

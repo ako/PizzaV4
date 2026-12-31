@@ -3,7 +3,7 @@ mdl 1;
 CREATE MODULE ROLE IF NOT EXISTS "DemoData"."Operator" DESCRIPTION 'The technical administrator; has no screens';
 -- The technical administrator sees the same screens as a guest; Mendix needs the roles because navigation is shared.
 ALTER USER ROLE "Administrator" ADD MODULE ROLES ("DemoData"."Operator", "Store"."Guest", "Catalog"."Guest", "Sales"."Guest", "Orders"."Guest", "Web"."Guest");
-CREATE USER ROLE "Anonymous" ( ModuleRoles: (System."User", "Store"."Guest", "Catalog"."Guest", "Sales"."Guest", "Orders"."Guest", "Web"."Guest"), Description: 'Every visitor. The app has no accounts.' );
+CREATE OR MODIFY USER ROLE "Anonymous" ( ModuleRoles: (System."User", "Store"."Guest", "Catalog"."Guest", "Sales"."Guest", "Orders"."Guest", "Web"."Guest"), Description: 'Every visitor. The app has no accounts.' );
 ALTER APP SECURITY ( SecurityLevel: PRODUCTION, EnableDemoUsers: FALSE, EnableGuestAccess: TRUE, GuestUserRole: "Anonymous", StrictMode: TRUE );
 DROP DEMO USER IF EXISTS 'demo_administrator';
 DROP DEMO USER IF EXISTS 'demo_user';
@@ -11,13 +11,12 @@ DROP USER ROLE IF EXISTS "User";
 GRANT VIEW ON PAGE "Web"."Home" TO "Web"."Guest";
 
 -- The menu is public, but only published products and active options.
-GRANT READ * ON ENTITY "Catalog"."Category" TO "Catalog"."Guest";
-GRANT READ * ON ENTITY "Catalog"."Allergen" TO "Catalog"."Guest";
+REVOKE ALL ON ENTITY "Catalog"."Category" FROM "Catalog"."Guest";
+GRANT READ * ON ENTITY "Catalog"."Category" TO "Catalog"."Guest" WHERE ["Catalog"."Product_Category"/"Catalog"."Product"/"Status" = 'PUBLISHED'];
 GRANT READ * ON ENTITY "Catalog"."Product" TO "Catalog"."Guest" WHERE ["Status" = 'PUBLISHED'];
 GRANT READ * ON ENTITY "Catalog"."ProductSize" TO "Catalog"."Guest" WHERE ["Catalog"."ProductSize_Product"/"Catalog"."Product"/"Status" = 'PUBLISHED'];
 
--- Store data that is printed on the site anyway.
-GRANT READ ("StoreName", "AddressLine", "Phone", "FreeDeliveryThreshold", "MinDeliverySubtotal", "MaxQuantityPerLine", "MaxItemsPerOrder") ON ENTITY "Store"."StoreSettings" TO "Store"."Guest";
+-- Pages get store data and allergens as text from microflows, never from the tables.
 
 -- A visitor sees and changes only the cart of the own session; amounts are read-only.
 GRANT READ *, WRITE ("OrderType", "TipOption") ON ENTITY "Sales"."Cart" TO "Sales"."Guest" WHERE ["Sales"."Cart_Owner" = '[%CurrentUser%]'];

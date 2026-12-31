@@ -1,6 +1,7 @@
 mdl 1;
 -- The home page: terminal intro, featured modules, kitchen numbers and the running order of this session.
 
+/** Types the lines of the terminal on the home page, once per visit. */
 CREATE OR MODIFY JAVASCRIPT ACTION "Web"."PlayIntro" FOLDER 'Browser' (Modules: String NOT NULL, SoldOut: String NOT NULL, Greeting: String NOT NULL) RETURNS Boolean PLATFORM Web AS $$
     const typed = document.getElementById("typing");
     const output = document.getElementById("term-lines");
@@ -171,6 +172,7 @@ END;
 /** Puts one order on the home page, in the view that is already there when it is the same order. */
 CREATE OR MODIFY MICROFLOW "Web"."ShowActiveOrder" ($View: "Web"."HomeView", $Shown: "Web"."OrderView", $Order: "Orders"."CustomerOrder") FOLDER 'Home'
 BEGIN
+  @caption 'Same order as shown?'
   IF $Shown != empty and $Shown/"Token" = $Order/"TrackingToken" THEN
     CALL MICROFLOW "Web"."FillOrderView" (View = $Shown, Order = $Order, LogLimit = 3);
     CHANGE $Shown () REFRESH;
@@ -202,6 +204,7 @@ BEGIN
   CALL MICROFLOW "Web"."ShowActiveOrder" (View = $View, Shown = $Shown, Order = $Finished);
 END;
 
+/** Everything the home page shows, worked out in one call. */
 CREATE OR MODIFY MICROFLOW "Web"."GetHome" () RETURNS "Web"."HomeView" AS $View FOLDER 'Home'
 BEGIN
   RETRIEVE $Products FROM "Catalog"."Product" WHERE ["Status" = 'PUBLISHED'];

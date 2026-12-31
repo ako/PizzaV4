@@ -1,5 +1,6 @@
 mdl 1;
 -- Generated from ui/05-configurator.ui by tools/uigen/uigen.py. Edit that file, not this one.
+/** One size, crust, sauce or cheese to choose. */
 CREATE OR MODIFY SNIPPET "Web"."OptionButton" FOLDER 'Configurator' (Params: ($Choice: "Web"."ChoiceView", $View: "Web"."ConfigView")) {
   htmlelement buttonOpt (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'container', Class: 'opt') {
     attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
@@ -22,6 +23,7 @@ CREATE OR MODIFY SNIPPET "Web"."OptionButton" FOLDER 'Configurator' (Params: ($C
     }
   }
 };
+/** An ingredient of the recipe that can be left out. */
 CREATE OR MODIFY SNIPPET "Web"."IngredientRow" FOLDER 'Configurator' (Params: ($Choice: "Web"."ChoiceView", $View: "Web"."ConfigView")) {
   htmlelement divIng (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'ing', DynamicClasses: if $Choice/IsSelected then '' else 'removed') {
     tagcontentcontainer c {
@@ -63,6 +65,7 @@ CREATE OR MODIFY SNIPPET "Web"."IngredientRow" FOLDER 'Configurator' (Params: ($
     }
   }
 };
+/** An extra of the configurator with its price. */
 CREATE OR MODIFY SNIPPET "Web"."ExtraRow" FOLDER 'Configurator' (Params: ($Choice: "Web"."ChoiceView", $View: "Web"."ConfigView")) {
   htmlelement labelXopt (tagName: '__customTag__', tagNameCustom: 'label', tagUseRepeat: false, tagContentMode: 'container', Class: 'xopt', DynamicClasses: if $Choice/IsSelected then 'on' else if $Choice/IsDisabled then 'dis' else '') {
     tagcontentcontainer c {
@@ -96,6 +99,7 @@ CREATE OR MODIFY SNIPPET "Web"."ExtraRow" FOLDER 'Configurator' (Params: ($Choic
     }
   }
 };
+/** The sections of the configurator: size, crust, sauce, cheese and extras. */
 CREATE OR MODIFY SNIPPET "Web"."ConfigChoices" FOLDER 'Configurator' (Params: ($View: "Web"."ConfigView", $Product: "Catalog"."Product")) {
   htmlelement divGroup (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'group') {
     tagcontentcontainer c {
@@ -247,6 +251,7 @@ CREATE OR MODIFY SNIPPET "Web"."ConfigChoices" FOLDER 'Configurator' (Params: ($
     }
   }
 };
+/** manifest.json: the preview of the configured pizza. */
 CREATE OR MODIFY SNIPPET "Web"."ConfigSummary" FOLDER 'Configurator' (Params: ($View: "Web"."ConfigView", $Product: "Catalog"."Product")) {
   htmlelement divGrid2_1 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'grid-2 group') {
     tagcontentcontainer c {
@@ -364,6 +369,7 @@ CREATE OR MODIFY SNIPPET "Web"."ConfigSummary" FOLDER 'Configurator' (Params: ($
     }
   }
 };
+/** Gets the data of the configurator and offers a choice between form and preview on a phone. */
 CREATE OR MODIFY SNIPPET "Web"."ConfigContent" FOLDER 'Configurator' (Params: ($View: "Web"."ConfigView", $Product: "Catalog"."Product")) {
   htmlelement divBetween (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'between') {
     tagcontentcontainer c {
@@ -461,6 +467,7 @@ CREATE OR MODIFY SNIPPET "Web"."ConfigContent" FOLDER 'Configurator' (Params: ($
     }
   }
 };
+/** The configurator with its price bar. */
 CREATE OR MODIFY SNIPPET "Web"."Configurator" FOLDER 'Configurator' (Params: ($View: "Web"."ConfigView")) {
   DATAVIEW data (DataSource: $View/Web.ConfigView_Product, Class: 'gp-c', Visible: $View/IsFound) {
     SNIPPETCALL snConfigContent (Snippet: Web.ConfigContent, Params: (View = $View, Product = $currentObject))
@@ -471,6 +478,7 @@ CREATE OR MODIFY SNIPPET "Web"."Configurator" FOLDER 'Configurator' (Params: ($V
     }
   }
 };
+/** SCR-03 Configurator for a new pizza. */
 CREATE OR MODIFY PAGE "Web"."Configure" (Title: 'Pizza configurator — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'configure/{ModuleKey}', Params: ($ModuleKey: String)) {
   htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-03') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
@@ -486,6 +494,7 @@ CREATE OR MODIFY PAGE "Web"."Configure" (Title: 'Pizza configurator — Git Pizz
     }
   }
 };
+/** SCR-03 Configurator for a pizza that is in the cart already. */
 CREATE OR MODIFY PAGE "Web"."EditLine" (Title: 'Pizza configurator — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'edit/{LineNumber}', Params: ($LineNumber: Integer)) {
   htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-03') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')

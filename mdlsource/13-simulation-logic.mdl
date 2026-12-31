@@ -136,6 +136,7 @@ BEGIN
   ELSE
     CALL MICROFLOW "Orders"."RejectPayment" (Order = $Order, Attempt = $Attempt, FailureCode = $FailureCode);
     CALL MICROFLOW "Simulation"."LogEvent" (EventType = "Simulation"."SimulationEventType"."PAYMENT_RESULT", Message = $EventText + 'FAILED ' + getKey($FailureCode), Order = $Order);
+    @caption 'Cancelled meanwhile?'
     IF $Order/"Status" = "Orders"."OrderStatus"."CANCELLED" THEN
       CALL MICROFLOW "Simulation"."LogEvent" (EventType = "Simulation"."SimulationEventType"."AUTO_CANCELLED", Message = 'MX-' + toString($Order/"OrderNumber") + ' rolled back: ' + $Order/"CancelReason", Order = $Order);
     END IF;
@@ -145,6 +146,7 @@ END;
 /** After a failed payment: a simulated customer pays again with a good card, a guest's payment window ends (T-05, T-07). */
 CREATE OR MODIFY MICROFLOW "Simulation"."EndPaymentWait" ($Order: "Orders"."CustomerOrder") FOLDER 'Payment gateway'
 BEGIN
+  @caption 'A simulated customer?'
   IF $Order/"Source" = "Orders"."OrderSource"."SIMULATOR" THEN
     $IsStarted = CALL MICROFLOW "Orders"."RetryPayment" (StaleOrder = $Order, Method = "Sales"."PaymentMethod"."CARD", TestCard = "Sales"."TestCard"."VISA_4242", IsGuest = false);
   ELSE
@@ -410,9 +412,11 @@ BEGIN
   DECLARE $Percent Integer = floor($Progress * 100);
   @caption 'Still under way?'
   IF $Progress < 1 THEN
+    @caption 'Moved since the last time?'
     IF $Percent > $Courier/"TripProgressPercent" and $Courier/"Status" != "Orders"."CourierStatus"."AT_STORE" THEN
       CHANGE $Courier ("TripProgressPercent" = $Percent) COMMIT;
     END IF;
+    @caption 'Arrived at the customer?'
     IF $Courier/"Status" = "Orders"."CourierStatus"."DELIVERING" and $Order != empty THEN
       CALL MICROFLOW "Simulation"."ReportRoute" (Order = $Order, Percent = $Percent, TripSeconds = $Seconds);
     END IF;

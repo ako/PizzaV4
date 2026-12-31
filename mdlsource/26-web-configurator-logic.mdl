@@ -1,6 +1,7 @@
 mdl 1;
 -- The pizza configurator. The view holds the choices as codes; the server prices them with the same rules as the cart.
 
+/** One visit to the configurator: the choices so far, the price, and the texts of the preview. */
 CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."ConfigView" (
   "IsFound": Boolean DEFAULT false,
   "SizeCode": Enumeration("Catalog"."SizeCode"),
@@ -229,6 +230,7 @@ END;
 /** Comma separated keys as a JSON array. */
 CREATE OR MODIFY MICROFLOW "Web"."WriteManifestList" ($Keys: String) RETURNS String AS $Html FOLDER 'Configurator'
 BEGIN
+  @caption 'Empty list?'
   IF $Keys = empty or $Keys = '' THEN
     RETURN '<span class="p">[</span><span class="p">]</span>';
   END IF;
@@ -272,6 +274,7 @@ CREATE OR MODIFY MICROFLOW "Web"."DescribeExtraPrices" ($Product: "Catalog"."Pro
 BEGIN
   RETRIEVE $Standard FROM "Catalog"."MenuOption" WHERE ["OptionGroup" = 'EXTRA' and "PriceClass" = 'STANDARD'] FIRST;
   RETRIEVE $Premium FROM "Catalog"."MenuOption" WHERE ["OptionGroup" = 'EXTRA' and "PriceClass" = 'PREMIUM'] FIRST;
+  @caption 'No example of a price?'
   IF $Standard = empty or $Premium = empty THEN
     RETURN '';
   END IF;
@@ -333,6 +336,7 @@ CREATE OR MODIFY MICROFLOW "Web"."GetConfiguration" ($ModuleKey: String) RETURNS
 BEGIN
   $View = CREATE "Web"."ConfigView" ();
   $Product = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = $ModuleKey);
+  @caption 'Cannot be configured?'
   IF $Product = empty or $Product/"Kind" != "Catalog"."ProductKind"."PIZZA" THEN
     RETURN $View;
   END IF;
@@ -393,12 +397,14 @@ BEGIN
       RETURN $Gone;
     END IF;
     $Replaced = CALL MICROFLOW "Sales"."ReplaceLine" (Cart = $Cart, OldLine = $OldLine, NewLine = $Line);
+    @caption 'Line replaced without remark?'
     IF $Replaced/"IsSuccess" and $Replaced/"Message" = '' THEN
       CHANGE $Replaced ("Message" = 'Manifest updated: ' + $Product/"Name" + $Line/"SizeSuffix" + '.');
     END IF;
     RETURN $Replaced;
   END IF;
   $Added = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line);
+  @caption 'Line added without remark?'
   IF $Added/"IsSuccess" and $Added/"Message" = '' THEN
     CHANGE $Added ("Message" = $Product/"Name" + $Line/"SizeSuffix" + ' added to the manifest.');
   END IF;

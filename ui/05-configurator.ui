@@ -1,10 +1,12 @@
 // SCR-03 Pizza configurator
 
+mdl /** One size, crust, sauce or cheese to choose. */
 open CREATE OR MODIFY SNIPPET "Web"."OptionButton" FOLDER 'Configurator' (Params: ($Choice: "Web"."ChoiceView", $View: "Web"."ConfigView"))
   button.opt(role="radio" aria-checked={if $Choice/IsSelected then 'true' else 'false'} :disabled={$Choice/IsDisabled} title="{$Choice/Hint}" @click={CALL NANOFLOW Web.OnChooseOption(View=$View, Choice=$Choice)})
     span.o-title {$Choice/Title}
     span.o-sub {$Choice/SubText}
 
+mdl /** An ingredient of the recipe that can be left out. */
 open CREATE OR MODIFY SNIPPET "Web"."IngredientRow" FOLDER 'Configurator' (Params: ($Choice: "Web"."ChoiceView", $View: "Web"."ConfigView"))
   div.ing(:class={if $Choice/IsSelected then '' else 'removed'})
     span.ms.sm(aria-hidden="true" :class={if $Choice/IsSelected then 'c-green' else 'c-disabled'}) {if $Choice/IsSelected then 'link' else 'link_off'}
@@ -15,6 +17,7 @@ open CREATE OR MODIFY SNIPPET "Web"."IngredientRow" FOLDER 'Configurator' (Param
       span.chip.tag-spice(:if={not($Choice/IsFixed) and $Choice/IsDisabled}) unavailable today
       button.btn.btn-sm(:if={not($Choice/IsFixed) and not($Choice/IsDisabled)} :class={if $Choice/IsSelected then 'btn-ghost' else 'btn-secondary'} aria-pressed={if $Choice/IsSelected then 'false' else 'true'} aria-label="{if $Choice/IsSelected then 'Remove ' else 'Add back '}{$Choice/Title}" @click={CALL NANOFLOW Web.OnToggleIngredient(View=$View, Choice=$Choice)}) {if $Choice/IsSelected then 'unlink' else 'relink'}
 
+mdl /** An extra of the configurator with its price. */
 open CREATE OR MODIFY SNIPPET "Web"."ExtraRow" FOLDER 'Configurator' (Params: ($Choice: "Web"."ChoiceView", $View: "Web"."ConfigView"))
   label.xopt(:class={if $Choice/IsSelected then 'on' else if $Choice/IsDisabled then 'dis' else ''})
     input(type="checkbox" checked={if $Choice/IsSelected then 'true' else ''} :disabled={$Choice/IsDisabled} @change={CALL NANOFLOW Web.OnToggleExtra(View=$View, Choice=$Choice)})
@@ -24,6 +27,7 @@ open CREATE OR MODIFY SNIPPET "Web"."ExtraRow" FOLDER 'Configurator' (Params: ($
       span.vt {$Choice/SubText}
     span.pr {$Choice/PriceText}
 
+mdl /** The sections of the configurator: size, crust, sauce, cheese and extras. */
 open CREATE OR MODIFY SNIPPET "Web"."ConfigChoices" FOLDER 'Configurator' (Params: ($View: "Web"."ConfigView", $Product: "Catalog"."Product"))
   div.group
     h2.section-label <span class="ms" aria-hidden="true">straighten</span>scale_factor <span class="c-muted" style="text-transform:none;font-weight:500">// size</span>
@@ -71,6 +75,7 @@ open CREATE OR MODIFY SNIPPET "Web"."ConfigChoices" FOLDER 'Configurator' (Param
       % LISTVIEW $NAME (DataSource: $View/"Web"."Extra_ConfigView", PageSize: 50, Class: 'gp-list')
         +Web.ExtraRow(Choice={$currentObject} View={$View})
 
+mdl /** manifest.json: the preview of the configured pizza. */
 open CREATE OR MODIFY SNIPPET "Web"."ConfigSummary" FOLDER 'Configurator' (Params: ($View: "Web"."ConfigView", $Product: "Catalog"."Product"))
   div.grid-2.group
     div.panel.panel-pad
@@ -102,6 +107,7 @@ open CREATE OR MODIFY SNIPPET "Web"."ConfigSummary" FOLDER 'Configurator' (Param
       span.ms(aria-hidden="true") rocket_launch
       | {if not($Product/IsOrderable) then 'SOLD_OUT' else if $View/IsEditing then 'Commit to manifest' else 'Build & Deploy'}
 
+mdl /** Gets the data of the configurator and offers a choice between form and preview on a phone. */
 open CREATE OR MODIFY SNIPPET "Web"."ConfigContent" FOLDER 'Configurator' (Params: ($View: "Web"."ConfigView", $Product: "Catalog"."Product"))
   div.between
     span.crumb <span class="ms sm" aria-hidden="true">folder_open</span>src › modules › <b>configure_module.ts</b>
@@ -133,18 +139,21 @@ open CREATE OR MODIFY SNIPPET "Web"."ConfigContent" FOLDER 'Configurator' (Param
       +Web.ConfigChoices(View={$View} Product={$Product})
       +Web.ConfigSummary(View={$View} Product={$Product})
 
+mdl /** The configurator with its price bar. */
 open CREATE OR MODIFY SNIPPET "Web"."Configurator" FOLDER 'Configurator' (Params: ($View: "Web"."ConfigView"))
   data(:if={$View/IsFound} src={$View/Web.ConfigView_Product})
     +Web.ConfigContent(View={$View} Product={$currentObject})
   div.gp-c(:if={not($View/IsFound)})
     pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.OnConfigurationMissing})
 
+mdl /** SCR-03 Configurator for a new pizza. */
 open CREATE OR MODIFY PAGE "Web"."Configure" (Title: 'Pizza configurator — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'configure/{ModuleKey}', Params: ($ModuleKey: String))
   main#main.content.scr-03(tabindex="-1")
     div.page
       data(src={MICROFLOW Web.GetConfiguration(ModuleKey=$ModuleKey)})
         +Web.Configurator(View={$currentObject})
 
+mdl /** SCR-03 Configurator for a pizza that is in the cart already. */
 open CREATE OR MODIFY PAGE "Web"."EditLine" (Title: 'Pizza configurator — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'edit/{LineNumber}', Params: ($LineNumber: Integer))
   main#main.content.scr-03(tabindex="-1")
     div.page

@@ -1,5 +1,6 @@
 // SCR-13 Order details and receipt, SCR-40 Not found and SCR-41 Unexpected error
 
+mdl /** Number, status and actions of the receipt. */
 open CREATE OR MODIFY SNIPPET "Web"."ReceiptHead" FOLDER 'Receipt' (Params: ($View: "Web"."ReceiptView", $OrderView: "Web"."OrderView"))
   div.between.no-print
     button.linklike.t-small(@click={CALL NANOFLOW Web.OnTrackOrder(View=$OrderView)}) ← back to tracking
@@ -25,6 +26,7 @@ open CREATE OR MODIFY SNIPPET "Web"."ReceiptHead" FOLDER 'Receipt' (Params: ($Vi
       strong This order was rolled back.
       |  {$View/CancelText}
 
+mdl /** Destination, contact and payment of the receipt. */
 open CREATE OR MODIFY SNIPPET "Web"."ReceiptSide" FOLDER 'Receipt' (Params: ($View: "Web"."ReceiptView", $OrderView: "Web"."OrderView"))
   section.panel.panel-pad
     h2.section-label <span class="ms" aria-hidden="true">payments</span>Payment
@@ -47,6 +49,7 @@ open CREATE OR MODIFY SNIPPET "Web"."ReceiptSide" FOLDER 'Receipt' (Params: ($Vi
     br
     | Demo receipt — no real payment was made.
 
+mdl /** The receipt: lines, amounts, payment and history. */
 open CREATE OR MODIFY SNIPPET "Web"."ReceiptBody" FOLDER 'Receipt' (Params: ($View: "Web"."ReceiptView", $OrderView: "Web"."OrderView"))
   +Web.ReceiptHead(View={$View} OrderView={$OrderView})
   div.det
@@ -64,21 +67,25 @@ open CREATE OR MODIFY SNIPPET "Web"."ReceiptBody" FOLDER 'Receipt' (Params: ($Vi
   p.print-only.t-small(style="margin-top:24px") Receipt — demo order. No real payment was taken. Not a tax invoice.
   pulse(ms=5000 active={not($OrderView/IsFinal)} @pulse={CALL NANOFLOW Web.OnRefreshOrder(View=$OrderView)})
 
+mdl /** Gets the data of the receipt. */
 open CREATE OR MODIFY SNIPPET "Web"."ReceiptLoader" FOLDER 'Receipt' (Params: ($View: "Web"."ReceiptView"))
   data(src={$View/Web.ReceiptView_OrderView} :if={$View/IsFound})
     +Web.ReceiptBody(View={$View} OrderView={$currentObject})
   div.gp-c(:if={not($View/IsFound)})
     pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.OnReceiptMissing()})
 
+mdl /** SCR-13 Receipt of an order. */
 open CREATE OR MODIFY PAGE "Web"."Receipt" (Title: 'Order details — Git Pizza MxDev', Layout: "Web"."AreaTrack", Url: 'order/{Token}', Params: ($Token: String))
   main#main.content(tabindex="-1")
     div.page.print-area
       data(src={MICROFLOW Web.GetReceipt(Token=$Token)})
         +Web.ReceiptLoader(View={$currentObject})
 
+mdl /** The logo on the error pages, which have no header. */
 open CREATE OR MODIFY SNIPPET "Web"."ErrorLogo" FOLDER 'Errors'
   a.err-logo(go=home aria-label="Git Pizza MxDev home") <img src="/img/brand/logo-horizontal.svg" alt="Git Pizza MxDev logo" width="271" height="48">
 
+mdl /** SCR-40 Page not found. */
 open CREATE OR MODIFY PAGE "Web"."NotFound" (Title: 'Page not found — Git Pizza MxDev', Layout: "Web"."Bare", Url: 'not-found')
   div.code-rain(aria-hidden="true")
   main#main.err-page.scr-grid
@@ -97,6 +104,7 @@ open CREATE OR MODIFY PAGE "Web"."NotFound" (Title: 'Page not found — Git Pizz
       div.t-micro.c-muted.err-strip(aria-hidden="true") STATUS 404
   pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.StartNotFound()})
 
+mdl /** SCR-41 Unexpected error, with an id that is in the server log. gitpizza.js opens it in place of the error dialog of the platform. */
 open CREATE OR MODIFY PAGE "Web"."Failure" (Title: 'Unexpected error — Git Pizza MxDev', Layout: "Web"."Bare", Url: 'error/{IncidentId}', Params: ($IncidentId: String))
   div.code-rain(aria-hidden="true")
   main#main.err-page.scr-grid

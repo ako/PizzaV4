@@ -1,5 +1,6 @@
 // SCR-09 Order tracking and SCR-10 Find my order
 
+mdl /** Number, status and time of arrival on the tracking page. */
 open CREATE OR MODIFY SNIPPET "Web"."TrackHead" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView"))
   div.trk-head
     div
@@ -16,6 +17,7 @@ open CREATE OR MODIFY SNIPPET "Web"."TrackHead" FOLDER 'Tracking' (Params: ($Vie
       span.t-small.c-secondary {$View/StatusPlain}
       span.chip.tag-badge(:if={not($View/IsFinal)}) <span class="live-dot" aria-hidden="true"></span>LIVE PIPELINE MONITORING
 
+mdl /** What a visitor must know about the order now: refused, cancelled, late. */
 open CREATE OR MODIFY SNIPPET "Web"."TrackBanners" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView"))
   div.notice.warn.mt-16(:if={$View/IsPaymentPending} role="status") <span class="ms" aria-hidden="true">hourglass_top</span><div><strong>STAGED — Processing payment…</strong> The pipeline starts as soon as the simulated payment is confirmed.</div>
   div.notice.error.mt-16(:if={$View/IsPaymentFailed} role="alert")
@@ -31,6 +33,7 @@ open CREATE OR MODIFY SNIPPET "Web"."TrackBanners" FOLDER 'Tracking' (Params: ($
       strong ROLLED_BACK — This order was rolled back.
       |  {$View/CancelText}
 
+mdl /** The five stages of the order. */
 open CREATE OR MODIFY SNIPPET "Web"."TrackPipeline" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView"))
   section.panel.panel-pad(aria-labelledby="pw-t")
     h2.t-label.c-secondary#pw-t(style="margin:0 0 24px") PIPELINE WORKFLOW
@@ -43,6 +46,7 @@ open CREATE OR MODIFY SNIPPET "Web"."TrackPipeline" FOLDER 'Tracking' (Params: (
         i(style="width:{toString($View/StagePercent)}%;background:var(--info)")
       span.c-info(:if={$View/IsOnTheWay} style="font-weight:700") {toString($View/StagePercent)}%
 
+mdl /** Live logs of the order. */
 open CREATE OR MODIFY SNIPPET "Web"."TrackLog" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView"))
   section.term(aria-label="Order log")
     div.term-bar <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span style="margin-left:auto">bash — track.log</span>
@@ -51,6 +55,7 @@ open CREATE OR MODIFY SNIPPET "Web"."TrackLog" FOLDER 'Tracking' (Params: ($View
         div {!$View/LogHtml}
         div.c-green.mt-8(:if={not($View/IsFinal)} aria-hidden="true") mxdev@pizza:~$ <span class="cursor"></span>
 
+mdl /** The schematic map with the courier on it. */
 open CREATE OR MODIFY SNIPPET "Web"."TrackMap" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView"))
   section.panel(aria-label="Simulated map")
     div.between(style="padding:12px 16px;border-bottom:1px solid var(--border)")
@@ -84,6 +89,7 @@ open CREATE OR MODIFY SNIPPET "Web"."TrackMap" FOLDER 'Tracking' (Params: ($View
         div(style="font-weight:700") {$View/CourierHandle}
         div.t-small.c-muted {$View/CourierDetails}
 
+mdl /** Where to pick the order up. */
 open CREATE OR MODIFY SNIPPET "Web"."TrackPickup" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView"))
   section.panel.panel-pad
     div.section-label <span class="ms" aria-hidden="true">storefront</span>PICKUP // MISSION_KITCHEN
@@ -93,6 +99,7 @@ open CREATE OR MODIFY SNIPPET "Web"."TrackPickup" FOLDER 'Tracking' (Params: ($V
       div.t-label.c-secondary {if $View/StatusKey = 'READY_FOR_PICKUP' then 'READY_NOW' else if $View/IsCompleted then 'PULLED' else 'READY_FOR_PICKUP_AT'}
       div.t-price-lg.c-green {if $View/IsCountingDown then $View/ClockText + ' (' + $View/CountdownText + ')' else $View/CountdownText}
 
+mdl /** How the price of the configured pizza is made up. */
 open CREATE OR MODIFY SNIPPET "Web"."CostBreakdown" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView"))
   div.sum-row
     span.lbl Subtotal
@@ -110,6 +117,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CostBreakdown" FOLDER 'Tracking' (Params: (
     span.lbl {$View/TipLabel}
     span {$View/TipText}
 
+mdl /** What was ordered, next to the pipeline. */
 open CREATE OR MODIFY SNIPPET "Web"."TrackSummary" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView"))
   section.panel.panel-pad
     div.section-label <span class="ms" aria-hidden="true">inventory_2</span>ORDER CONFIGURATION
@@ -143,6 +151,7 @@ open CREATE OR MODIFY SNIPPET "Web"."TrackSummary" FOLDER 'Tracking' (Params: ($
       button.btn.btn-danger.btn-block(disabled="disabled" aria-disabled="true" aria-describedby="rb-msg") Rollback order
       p.t-small.c-error.mt-8#rb-msg(style="margin-bottom:0") {$View/RollbackObjection}
 
+mdl /** Asks whether an order must really be cancelled. */
 open CREATE OR MODIFY SNIPPET "Web"."RollbackDialog" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView"))
   dialog.modal.dialog(open={$View/IsRollbackOpen} alert=true scrim="scrim" label="Rollback order" focus=".btn-ghost" @dismiss={CALL NANOFLOW Web.ToggleRollback(View=$View, IsOpen=false)})
     div.modal-head
@@ -153,6 +162,7 @@ open CREATE OR MODIFY SNIPPET "Web"."RollbackDialog" FOLDER 'Tracking' (Params: 
       button.btn.btn-ghost(@click={CALL NANOFLOW Web.ToggleRollback(View=$View, IsOpen=false)}) Keep order
       button.btn.btn-danger-strong(:disabled={$View/IsBusy} aria-label="Cancel order" @click={CALL NANOFLOW Web.OnRollback(View=$View)}) Rollback order
 
+mdl /** The tracking page for a link that does not exist. */
 open CREATE OR MODIFY SNIPPET "Web"."TrackInvalid" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView"))
   div.panel.panel-pad(style="max-width:640px;margin:40px auto")
     h1.t-h2.c-error ERROR 404 // DEPLOYMENT_NOT_FOUND
@@ -162,6 +172,7 @@ open CREATE OR MODIFY SNIPPET "Web"."TrackInvalid" FOLDER 'Tracking' (Params: ($
       a.btn.btn-primary(go=lookup aria-label="Find my order") git log --grep
       a.btn.btn-ghost(go=home aria-label="Go to the home page") RETURN_TO_MAIN
 
+mdl /** The tracking page of an order. */
 open CREATE OR MODIFY SNIPPET "Web"."TrackBody" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView"))
   div.gp-c(:if={$View/IsFound})
     +Web.TrackHead(View={$View})
@@ -180,12 +191,14 @@ open CREATE OR MODIFY SNIPPET "Web"."TrackBody" FOLDER 'Tracking' (Params: ($Vie
   div.gp-c(:if={not($View/IsFound)})
     +Web.TrackInvalid(View={$View})
 
+mdl /** SCR-09 Tracking. Who has the link may see it. */
 open CREATE OR MODIFY PAGE "Web"."Track" (Title: 'Order tracking — Git Pizza MxDev', Layout: "Web"."AreaTrack", Url: 'track/{Token}', Params: ($Token: String))
   main#main.content(tabindex="-1")
     div.page
       data(src={MICROFLOW Web.GetOrderView(Token=$Token)})
         +Web.TrackBody(View={$currentObject})
 
+mdl /** The two fields of the lookup page. */
 open CREATE OR MODIFY SNIPPET "Web"."LookupForm" FOLDER 'Tracking' (Params: ($View: "Web"."LookupView"))
   div.notice.error(:if={$View/NotFoundText != empty and $View/NotFoundText != ''} role="alert")
     span.ms(aria-hidden="true") search_off
@@ -208,6 +221,7 @@ open CREATE OR MODIFY SNIPPET "Web"."LookupForm" FOLDER 'Tracking' (Params: ($Vi
         span.ms(aria-hidden="true") search
         | git log --grep
 
+mdl /** SCR-10 Find an order by number and email. */
 open CREATE OR MODIFY PAGE "Web"."Lookup" (Title: 'Find my order — Git Pizza MxDev', Layout: "Web"."AreaTrack", Url: 'lookup')
   main#main.content(tabindex="-1")
     div.page

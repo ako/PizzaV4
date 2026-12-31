@@ -11,6 +11,7 @@ CREATE OR MODIFY CONSTANT "Web"."FailureTest" (Type: Boolean, DefaultValue: fals
 
 CREATE OR MODIFY ASSOCIATION "Web"."LookupFailure_Visitor" FROM "Web"."LookupFailure" TO "System"."User";
 
+/** The form that finds an order by number and email, with its messages. */
 CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."LookupView" (
   "OrderNumber": String(20),
   "Email": String(254),
@@ -22,6 +23,9 @@ CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."LookupView" (
   /** The tracking token of the order that was found. */
   "Token": String(32)
 );
+
+/** The error number on the error page. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."IncidentView" ("IncidentId": String(40));
 
 /** What the receipt shows besides the order. */
 CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."ReceiptView" (
@@ -55,12 +59,15 @@ BEGIN
   CHANGE $View ("ActionMessage" = $Objection) REFRESH;
 END;
 
-/** Failed searches count for ten minutes; an hour later they are gone. */
+/** Failed searches count for ten minutes; an hour later they are gone. Error numbers are kept for thirty days. */
 CREATE OR MODIFY MICROFLOW "Web"."RemoveOldLookupFailures" () FOLDER 'Lookup'
 BEGIN
   DECLARE $Before DateTime = subtractHours([%CurrentDateTime%], 1);
   RETRIEVE $Failures FROM "Web"."LookupFailure" WHERE ["FailedAt" < $Before];
   DELETE $Failures;
+  DECLARE $LastMonth DateTime = subtractDays([%CurrentDateTime%], 30);
+  RETRIEVE $Incidents FROM "Store"."Incident" WHERE ["OccurredAt" < $LastMonth];
+  DELETE $Incidents;
 END;
 CREATE OR MODIFY SCHEDULED EVENT "Web"."LookupCleanup" (Microflow: "Web"."RemoveOldLookupFailures", Repeat: Minutely, Multiplier: 30, TimeZone: Server, Enabled: true, OnOverlap: SkipNext);
 
@@ -83,6 +90,7 @@ END;
 CREATE OR MODIFY MICROFLOW "Web"."FindOrderByNumber" ($NumberText: String, $Email: String) RETURNS "Orders"."CustomerOrder" AS $Order FOLDER 'Lookup'
 BEGIN
   DECLARE $Digits String = replaceAll($NumberText, '[^0-9]', '');
+  @caption 'Not an order number?'
   IF $Digits = '' or length($Digits) > 9 THEN
     RETURN empty;
   END IF;
@@ -143,9 +151,11 @@ BEGIN
   LOOP $Modifier IN $Modifiers BEGIN
     $Name = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Modifier/"Name");
     $Price = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Modifier/"Price");
+    @caption 'Left out?'
     IF $Modifier/"ModifierType" = "Orders"."ModifierType"."REMOVE" THEN
       SET $Mods = $Mods + '<div class="mod rem">REMOVE: ' + $Name + '</div>';
     ELSE
+      @caption 'Added?'
       IF $Modifier/"ModifierType" = "Orders"."ModifierType"."ADD" THEN
         SET $Mods = $Mods + '<div class="mod add">ADD: ' + $Name + ' +' + $Price + '</div>';
       ELSE
@@ -215,6 +225,7 @@ END;
 /** The receipt of the order behind a tracking token. */
 CREATE OR MODIFY MICROFLOW "Web"."GetReceipt" ($Token: String) RETURNS "Web"."ReceiptView" AS $View FOLDER 'Receipt'
 BEGIN
+  @caption 'Try the error page?'
   IF @Web.FailureTest and $Token = 'fail-on-purpose' THEN
     @caption 'Not a number: this fails'
     DECLARE $Failure Integer = parseInteger('segmentation fault');
@@ -229,24 +240,26 @@ BEGIN
 END;
 
 /** Registers an unexpected error under the id the visitor sees (BR-ERR-02). An id is written to the log once. */
-CREATE OR MODIFY MICROFLOW "Web"."GetIncident" ($IncidentId: String) RETURNS "Store"."Incident" AS $Incident FOLDER 'Errors'
+CREATE OR MODIFY MICROFLOW "Web"."GetIncident" ($IncidentId: String) RETURNS "Web"."IncidentView" AS $View FOLDER 'Errors'
 BEGIN
   DECLARE $Id String = if isMatch($IncidentId, 'ERR-[0-9]{8}-[0-9]{6}-[0-9A-F]{4}') then $IncidentId else 'ERR-UNKNOWN';
   RETRIEVE $Known FROM "Store"."Incident" WHERE ["IncidentId" = $Id] FIRST;
-  IF $Known != empty THEN
-    RETURN $Known;
+  IF $Known = empty THEN
+    $Incident = CREATE "Store"."Incident" ("IncidentId" = $Id, "OccurredAt" = [%CurrentDateTime%], "Source" = 'browser') COMMIT;
+    LOG ERROR NODE 'Web' 'INCIDENT_ID {1}: a visitor saw the error page. The cause is logged just before this line.' WITH ({1} = $Id);
   END IF;
-  $Incident = CREATE "Store"."Incident" ("IncidentId" = $Id, "OccurredAt" = [%CurrentDateTime%], "Source" = 'browser') COMMIT;
-  LOG ERROR NODE 'Web' 'INCIDENT_ID {1}: a visitor saw the error page. The cause is logged just before this line.' WITH ({1} = $Id);
-  RETURN $Incident;
+  $View = CREATE "Web"."IncidentView" ("IncidentId" = $Id);
+  RETURN $View;
 END;
 GRANT READ *, WRITE ("OrderNumber", "Email", "IsBusy") ON ENTITY "Web"."LookupView" TO "Web"."Guest";
 GRANT READ * ON ENTITY "Web"."ReceiptView" TO "Web"."Guest";
-GRANT READ ("IncidentId") ON ENTITY "Store"."Incident" TO "Store"."Guest";
+-- Without this limit a visitor could list the numbers of all errors.
+REVOKE ALL ON ENTITY "Store"."Incident" FROM "Store"."Guest";
 GRANT EXECUTE ON MICROFLOW "Web"."RollbackOrder" TO "Web"."Guest";
 GRANT EXECUTE ON MICROFLOW "Web"."GetLookup" TO "Web"."Guest";
 GRANT EXECUTE ON MICROFLOW "Web"."FindMyOrder" TO "Web"."Guest";
 GRANT EXECUTE ON MICROFLOW "Web"."GetReceipt" TO "Web"."Guest";
+GRANT READ * ON ENTITY "Web"."IncidentView" TO "Web"."Guest";
 GRANT EXECUTE ON MICROFLOW "Web"."GetIncident" TO "Web"."Guest";
 
 /** Opens the print dialog of the browser. */

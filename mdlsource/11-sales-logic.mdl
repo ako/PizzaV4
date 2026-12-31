@@ -46,6 +46,7 @@ END;
 /** The options and removals of a line as text lines, for example "Large 14"", "Neapolitan Core", "+ Prosciutto". */
 CREATE OR MODIFY MICROFLOW "Sales"."DescribeLine" ($Line: "Sales"."CartLine", $Product: "Catalog"."Product", $Size: "Catalog"."ProductSize", $Options: List of "Catalog"."MenuOption", $Removed: List of "Catalog"."Ingredient") RETURNS String AS $Text FOLDER 'Cart line'
 BEGIN
+  @caption 'Not a pizza?'
   IF $Product/"Kind" != "Catalog"."ProductKind"."PIZZA" THEN
     RETURN $Size/"ServingDescription";
   END IF;
@@ -154,8 +155,10 @@ END;
 CREATE OR MODIFY MICROFLOW "Sales"."CalculateDiscount" ($Coupon: "Sales"."Coupon", $Subtotal: Decimal) RETURNS Decimal AS $Discount FOLDER 'Coupon'
 BEGIN
   DECLARE $Percentage Decimal = round($Subtotal * $Coupon/"Value" div 100, 2);
+  @caption 'A percentage?'
   IF $Coupon/"DiscountType" = "Sales"."DiscountType"."PERCENT" THEN
     RETURN if $Coupon/"MaxDiscount" > 0 then min($Percentage, $Coupon/"MaxDiscount") else $Percentage;
+  @caption 'A fixed amount?'
   ELSIF $Coupon/"DiscountType" = "Sales"."DiscountType"."FIXED_AMOUNT" THEN
     RETURN min($Coupon/"Value", $Subtotal);
   END IF;
@@ -187,59 +190,78 @@ BEGIN
   ) COMMIT REFRESH;
 END;
 
-/** Recalculates all lines and totals of a cart (BR-PRICE-04..10) and commits them. */
-CREATE OR MODIFY MICROFLOW "Sales"."RecalculateCart" ($Cart: "Sales"."Cart") FOLDER 'Cart'
+/** Prices every line again and adds the lines up. */
+CREATE OR MODIFY MICROFLOW "Sales"."SummarizeLines" ($Cart: "Sales"."Cart") FOLDER 'Cart'
 BEGIN
   RETRIEVE $Lines FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart];
   LOOP $Line IN $Lines BEGIN
     CALL MICROFLOW "Sales"."EvaluateLine" (Line = $Line);
   END LOOP;
   COMMIT $Lines REFRESH;
-  $Settings = CALL MICROFLOW "Store"."GetStoreSettings" ();
   RETRIEVE $NonDrink FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart and "Sales"."CartLine_Product"/"Catalog"."Product"/"Kind" != 'DRINK'] FIRST;
   $LineCount = COUNT $Lines;
   $ItemCount = SUM $Lines BY "Quantity";
   $Subtotal = SUM $Lines BY "LineTotal";
   $Unavailable = FIND $Lines BY "IsAvailable" = false;
-  RETRIEVE $Coupon FROM $Cart/"Sales"."Cart_Coupon";
-  DECLARE $CouponMessage String = '';
-  DECLARE $Discount Decimal = 0;
-  IF $Coupon != empty THEN
-    $Objection = CALL MICROFLOW "Sales"."GetCouponObjection" (Coupon = $Coupon, OrderType = $Cart/"OrderType", Subtotal = $Subtotal);
-    SET $CouponMessage = $Objection;
-    IF $Objection = '' THEN
-      $CouponDiscount = CALL MICROFLOW "Sales"."CalculateDiscount" (Coupon = $Coupon, Subtotal = $Subtotal);
-      SET $Discount = $CouponDiscount;
-    END IF;
-  END IF;
-  DECLARE $IsDelivery Boolean = $Cart/"OrderType" = "Sales"."OrderType"."DELIVERY";
-  DECLARE $IsFreeByAmount Boolean = $IsDelivery and $Subtotal >= $Settings/"FreeDeliveryThreshold";
-  DECLARE $IsFreeByCoupon Boolean = $IsDelivery and not($IsFreeByAmount) and $Coupon != empty and $CouponMessage = '' and $Coupon/"DiscountType" = "Sales"."DiscountType"."FREE_DELIVERY";
-  DECLARE $Fee Decimal = if $IsDelivery and not($IsFreeByAmount) and not($IsFreeByCoupon) then $Settings/"DeliveryFee" else 0;
-  DECLARE $Taxable Decimal = $Subtotal - $Discount;
-  DECLARE $Tax Decimal = round($Taxable * $Settings/"TaxRatePercent" div 100, 2);
-  $ChosenTip = CALL MICROFLOW "Sales"."CalculateTip" (TipOption = $Cart/"TipOption", TaxableAmount = $Taxable);
-  DECLARE $Tip Decimal = if $IsDelivery then $ChosenTip else 0;
   CHANGE $Cart (
     "ItemCount" = $ItemCount,
     "LineCount" = $LineCount,
     "Subtotal" = $Subtotal,
-    "CouponCode" = if $Coupon = empty then '' else $Coupon/"Code",
-    "CouponState" = if $Coupon = empty then "Sales"."CouponState"."NONE" else if $CouponMessage = '' then "Sales"."CouponState"."APPLIED" else "Sales"."CouponState"."NOT_APPLIED",
-    "CouponMessage" = if $Coupon != empty and $CouponMessage = '' then $Coupon/"Description" else $CouponMessage,
-    "DiscountAmount" = $Discount,
+    "HasUnavailableLines" = $Unavailable != empty,
+    "IsDrinksOnly" = $LineCount > 0 and $NonDrink = empty
+  );
+END;
+
+/** Checks the coupon of the cart against its subtotal and sets the discount (BR-CART-07 to BR-CART-10). */
+CREATE OR MODIFY MICROFLOW "Sales"."ApplyDiscount" ($Cart: "Sales"."Cart") FOLDER 'Cart'
+BEGIN
+  RETRIEVE $Coupon FROM $Cart/"Sales"."Cart_Coupon";
+  IF $Coupon = empty THEN
+    CHANGE $Cart ("CouponCode" = '', "CouponState" = "Sales"."CouponState"."NONE", "CouponMessage" = '', "DiscountAmount" = 0);
+    RETURN;
+  END IF;
+  $Objection = CALL MICROFLOW "Sales"."GetCouponObjection" (Coupon = $Coupon, OrderType = $Cart/"OrderType", Subtotal = $Cart/"Subtotal");
+  IF $Objection != '' THEN
+    CHANGE $Cart ("CouponCode" = $Coupon/"Code", "CouponState" = "Sales"."CouponState"."NOT_APPLIED", "CouponMessage" = $Objection, "DiscountAmount" = 0);
+    RETURN;
+  END IF;
+  $Discount = CALL MICROFLOW "Sales"."CalculateDiscount" (Coupon = $Coupon, Subtotal = $Cart/"Subtotal");
+  CHANGE $Cart ("CouponCode" = $Coupon/"Code", "CouponState" = "Sales"."CouponState"."APPLIED", "CouponMessage" = $Coupon/"Description", "DiscountAmount" = $Discount);
+END;
+
+/** Works out delivery fee, tax, tip and total from the subtotal and the discount (BR-PRICE). */
+CREATE OR MODIFY MICROFLOW "Sales"."ApplyCharges" ($Cart: "Sales"."Cart") FOLDER 'Cart'
+BEGIN
+  $Settings = CALL MICROFLOW "Store"."GetStoreSettings" ();
+  RETRIEVE $Coupon FROM $Cart/"Sales"."Cart_Coupon";
+  DECLARE $Subtotal Decimal = $Cart/"Subtotal";
+  DECLARE $IsDelivery Boolean = $Cart/"OrderType" = "Sales"."OrderType"."DELIVERY";
+  DECLARE $IsFreeByAmount Boolean = $IsDelivery and $Subtotal >= $Settings/"FreeDeliveryThreshold";
+  DECLARE $IsFreeByCoupon Boolean = $IsDelivery and not($IsFreeByAmount) and $Cart/"CouponState" = "Sales"."CouponState"."APPLIED" and $Coupon/"DiscountType" = "Sales"."DiscountType"."FREE_DELIVERY";
+  DECLARE $Fee Decimal = if $IsDelivery and not($IsFreeByAmount) and not($IsFreeByCoupon) then $Settings/"DeliveryFee" else 0;
+  DECLARE $Taxable Decimal = $Subtotal - $Cart/"DiscountAmount";
+  DECLARE $Tax Decimal = round($Taxable * $Settings/"TaxRatePercent" div 100, 2);
+  $ChosenTip = CALL MICROFLOW "Sales"."CalculateTip" (TipOption = $Cart/"TipOption", TaxableAmount = $Taxable);
+  DECLARE $Tip Decimal = if $IsDelivery then $ChosenTip else 0;
+  CHANGE $Cart (
     "DeliveryFee" = $Fee,
     "DeliveryFeeWaivedBy" = if $IsFreeByAmount then "Sales"."FeeWaiver"."THRESHOLD" else if $IsFreeByCoupon then "Sales"."FeeWaiver"."COUPON" else empty,
     "TaxAmount" = $Tax,
     "TipAmount" = $Tip,
     "Total" = $Taxable + $Fee + $Tax + $Tip,
-    "HasUnavailableLines" = $Unavailable != empty,
-    "IsDrinksOnly" = $LineCount > 0 and $NonDrink = empty,
     "MissingForDelivery" = if $IsDelivery then max(0, $Settings/"MinDeliverySubtotal" - $Subtotal) else 0,
-    "MissingForFreeDelivery" = if $IsDelivery then max(0, $Settings/"FreeDeliveryThreshold" - $Subtotal) else 0,
-    "UpdatedAt" = [%CurrentDateTime%]
+    "MissingForFreeDelivery" = if $IsDelivery then max(0, $Settings/"FreeDeliveryThreshold" - $Subtotal) else 0
   );
+END;
+
+/** Recalculates all lines and totals of a cart (BR-PRICE-04..10) and commits them. */
+CREATE OR MODIFY MICROFLOW "Sales"."RecalculateCart" ($Cart: "Sales"."Cart") FOLDER 'Cart'
+BEGIN
+  CALL MICROFLOW "Sales"."SummarizeLines" (Cart = $Cart);
+  CALL MICROFLOW "Sales"."ApplyDiscount" (Cart = $Cart);
+  CALL MICROFLOW "Sales"."ApplyCharges" (Cart = $Cart);
   CALL MICROFLOW "Sales"."DescribeCartAmounts" (Cart = $Cart);
+  CHANGE $Cart ("UpdatedAt" = [%CurrentDateTime%]);
 END;
 
 /** Finds a coupon by its exact code (any case) and attaches it. An unknown or expired code never replaces a valid one. */
@@ -319,6 +341,7 @@ BEGIN
     RETURN $Full;
   END IF;
   RETRIEVE $Twin FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart and "ConfigurationKey" = $NewLine/"ConfigurationKey" and "SortOrder" != $Place] FIRST;
+  @caption 'Is the other line full?'
   IF $Twin != empty and $Twin/"Quantity" >= $Settings/"MaxQuantityPerLine" THEN
     $TooMany = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = 'Max ' + toString($Settings/"MaxQuantityPerLine") + ' instances per line.');
     RETURN $TooMany;

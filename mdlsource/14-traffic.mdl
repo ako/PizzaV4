@@ -4,6 +4,7 @@ mdl 1;
 /** One key out of a list of keys joined with |, all equally likely. */
 CREATE OR MODIFY MICROFLOW "Simulation"."PickUniform" ($Keys: String) RETURNS String AS $Key FOLDER 'Traffic'
 BEGIN
+  @caption 'Nothing to choose from?'
   IF $Keys = empty or $Keys = '' THEN
     RETURN empty;
   END IF;
@@ -19,17 +20,12 @@ BEGIN
   RETURN $Codes;
 END;
 
-/** Changes the default pizza the way simulated customers do: size, crust, cheese, extras, a removal (SIM-05 4.2). */
-CREATE OR MODIFY MICROFLOW "Simulation"."VaryPizza" ($Line: "Sales"."CartLine", $Product: "Catalog"."Product") FOLDER 'Traffic'
+/** Another crust than the default for one in five, and always when the default does not come in the size. */
+CREATE OR MODIFY MICROFLOW "Simulation"."VaryCrust" ($Line: "Sales"."CartLine", $Product: "Catalog"."Product", $SizeKey: String) FOLDER 'Traffic'
 BEGIN
-  RETRIEVE $Sizes FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product];
-  $SizeKeys = REDUCE $Sizes FROM '' AS String USING $currentResult + (if $currentResult = '' then '' else '|') + getKey($currentObject/"SizeCode");
-  $SizeKey = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = 'SMALL:15,MEDIUM:50,LARGE:35', EligibleKeys = $SizeKeys);
-  $Size = FIND $Sizes WHERE getKey($currentObject/"SizeCode") = $SizeKey;
   RETRIEVE $DefaultCrust FROM $Product/"Catalog"."Product_DefaultCrust";
-  RETRIEVE $DefaultCheese FROM $Product/"Catalog"."Product_DefaultCheese";
-  CHANGE $Line ("Sales"."CartLine_ProductSize" = $Size);
   DECLARE $KeepCrust Boolean = not($Product/"CrustSelectable") or random() < 0.8;
+  @caption 'Another crust?'
   IF not($KeepCrust) or not(contains($DefaultCrust/"AvailableSizes", $SizeKey)) THEN
     $CrustCodes = CALL MICROFLOW "Simulation"."ListOptionCodes" (Group = "Catalog"."OptionGroup"."CRUST", SizeKey = $SizeKey, ExceptCodes = $DefaultCrust/"Code");
     $CrustCode = CALL MICROFLOW "Simulation"."PickUniform" (Keys = $CrustCodes);
@@ -38,34 +34,67 @@ BEGIN
       CHANGE $Line ("Sales"."CartLine_Crust" = $Crust);
     END IF;
   END IF;
+END;
+
+/** Now and then another cheese. */
+CREATE OR MODIFY MICROFLOW "Simulation"."VaryCheese" ($Line: "Sales"."CartLine", $Product: "Catalog"."Product") FOLDER 'Traffic'
+BEGIN
+  RETRIEVE $DefaultCheese FROM $Product/"Catalog"."Product_DefaultCheese";
   $CheeseCode = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = 'DEFAULT:92,CH-02:5,CH-03:3', EligibleKeys = 'DEFAULT|CH-02|CH-03');
+  @caption 'Another cheese?'
   IF $CheeseCode != 'DEFAULT' and $CheeseCode != $DefaultCheese/"Code" THEN
     RETRIEVE $Cheese FROM "Catalog"."MenuOption" WHERE ["Code" = $CheeseCode and "IsAvailable" = true()] FIRST;
     IF $Cheese != empty THEN
       CHANGE $Line ("Sales"."CartLine_Cheese" = $Cheese);
     END IF;
   END IF;
+END;
+
+/** No, one or two extras, never the same twice. */
+CREATE OR MODIFY MICROFLOW "Simulation"."AddRandomExtras" ($Line: "Sales"."CartLine", $Product: "Catalog"."Product", $SizeKey: String) FOLDER 'Traffic'
+BEGIN
   $ExtraCount = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = '0:60,1:28,2:12', EligibleKeys = '0|1|2');
+  RETRIEVE $Extras FROM "Catalog"."MenuOption" WHERE ["OptionGroup" = 'EXTRA' and "IsAvailable" = true() and contains("AvailableSizes", $SizeKey)] SORT BY "SortOrder" ASC;
   DECLARE $Remaining Integer = min(parseInteger($ExtraCount), $Product/"MaxExtras");
   DECLARE $Taken String = '';
   WHILE $Remaining > 0 BEGIN
-    $ExtraCodes = CALL MICROFLOW "Simulation"."ListOptionCodes" (Group = "Catalog"."OptionGroup"."EXTRA", SizeKey = $SizeKey, ExceptCodes = $Taken);
+    $ExtraCodes = REDUCE $Extras FROM '' AS String USING $currentResult + (if contains($Taken, $currentObject/"Code") then '' else (if $currentResult = '' then '' else '|') + $currentObject/"Code");
     $ExtraCode = CALL MICROFLOW "Simulation"."PickUniform" (Keys = $ExtraCodes);
-    RETRIEVE $Extra FROM "Catalog"."MenuOption" WHERE ["Code" = $ExtraCode] FIRST;
+    $Extra = FIND $Extras WHERE $currentObject/"Code" = $ExtraCode;
     IF $Extra != empty THEN
       CHANGE $Line ("Sales"."CartLine_Extra" += $Extra);
       SET $Taken = $Taken + '|' + $ExtraCode;
     END IF;
     SET $Remaining = $Remaining - 1;
   END WHILE;
+END;
+
+/** Leaves out one ingredient of the recipe. */
+CREATE OR MODIFY MICROFLOW "Simulation"."RemoveRandomIngredient" ($Line: "Sales"."CartLine", $Product: "Catalog"."Product") FOLDER 'Traffic'
+BEGIN
+  RETRIEVE $Removable FROM "Catalog"."Ingredient" WHERE ["IsInStock" = true() and "Catalog"."RecipeItem_Ingredient"/"Catalog"."RecipeItem"["IsRemovable" = true()]/"Catalog"."RecipeItem_Product" = $Product];
+  $IngredientCodes = REDUCE $Removable FROM '' AS String USING $currentResult + (if $currentResult = '' then '' else '|') + $currentObject/"Code";
+  $IngredientCode = CALL MICROFLOW "Simulation"."PickUniform" (Keys = $IngredientCodes);
+  $Ingredient = FIND $Removable WHERE $currentObject/"Code" = $IngredientCode;
+  IF $Ingredient != empty THEN
+    CHANGE $Line ("Sales"."CartLine_RemovedIngredient" += $Ingredient);
+  END IF;
+END;
+
+/** Changes the default pizza the way simulated customers do: size, crust, cheese, extras, a removal (SIM-05 4.2). */
+CREATE OR MODIFY MICROFLOW "Simulation"."VaryPizza" ($Line: "Sales"."CartLine", $Product: "Catalog"."Product") FOLDER 'Traffic'
+BEGIN
+  RETRIEVE $Sizes FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product];
+  $SizeKeys = REDUCE $Sizes FROM '' AS String USING $currentResult + (if $currentResult = '' then '' else '|') + getKey($currentObject/"SizeCode");
+  $SizeKey = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = 'SMALL:15,MEDIUM:50,LARGE:35', EligibleKeys = $SizeKeys);
+  $Size = FIND $Sizes WHERE getKey($currentObject/"SizeCode") = $SizeKey;
+  CHANGE $Line ("Sales"."CartLine_ProductSize" = $Size);
+  CALL MICROFLOW "Simulation"."VaryCrust" (Line = $Line, Product = $Product, SizeKey = $SizeKey);
+  CALL MICROFLOW "Simulation"."VaryCheese" (Line = $Line, Product = $Product);
+  CALL MICROFLOW "Simulation"."AddRandomExtras" (Line = $Line, Product = $Product, SizeKey = $SizeKey);
+  @caption 'One in ten leaves something out'
   IF random() < 0.1 THEN
-    RETRIEVE $Removable FROM "Catalog"."Ingredient" WHERE ["IsInStock" = true() and "Catalog"."RecipeItem_Ingredient"/"Catalog"."RecipeItem"["IsRemovable" = true()]/"Catalog"."RecipeItem_Product" = $Product];
-    $IngredientCodes = REDUCE $Removable FROM '' AS String USING $currentResult + (if $currentResult = '' then '' else '|') + $currentObject/"Code";
-    $IngredientCode = CALL MICROFLOW "Simulation"."PickUniform" (Keys = $IngredientCodes);
-    $Ingredient = FIND $Removable WHERE $currentObject/"Code" = $IngredientCode;
-    IF $Ingredient != empty THEN
-      CHANGE $Line ("Sales"."CartLine_RemovedIngredient" += $Ingredient);
-    END IF;
+    CALL MICROFLOW "Simulation"."RemoveRandomIngredient" (Line = $Line, Product = $Product);
   END IF;
 END;
 
@@ -80,6 +109,7 @@ BEGIN
     RETURN;
   END IF;
   $Line = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product);
+  @caption 'Is it a pizza?'
   IF $Product/"Kind" = "Catalog"."ProductKind"."PIZZA" THEN
     CALL MICROFLOW "Simulation"."VaryPizza" (Line = $Line, Product = $Product);
   END IF;
@@ -149,6 +179,7 @@ BEGIN
     "OrderType" = if $IsDelivery then "Sales"."OrderType"."DELIVERY" else "Sales"."OrderType"."PICKUP",
     "TipOption" = if not($IsDelivery) or $TipKey = 'NONE' then "Sales"."TipOption"."NONE" else if $TipKey = 'TEN' then "Sales"."TipOption"."TEN" else if $TipKey = 'FIFTEEN' then "Sales"."TipOption"."FIFTEEN" else "Sales"."TipOption"."TWENTY") COMMIT;
   CALL MICROFLOW "Simulation"."FillCart" (Cart = $Cart);
+  @caption 'Nothing worth ordering?'
   IF $Cart/"ItemCount" = 0 or $Cart/"IsDrinksOnly" THEN
     DELETE $Cart;
     RETURN empty;
@@ -177,6 +208,7 @@ BEGIN
   END IF;
   RETRIEVE $Open FROM "Orders"."CustomerOrder" WHERE ["Source" = 'SIMULATOR' and "Status" != 'DELIVERED' and "Status" != 'PICKED_UP' and "Status" != 'CANCELLED'];
   $OpenCount = COUNT $Open;
+  @caption 'Busy enough?'
   IF $OpenCount >= $Settings/"TrafficMaxActiveOrders" THEN
     RETURN false;
   END IF;

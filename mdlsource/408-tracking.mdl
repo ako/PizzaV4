@@ -1,5 +1,6 @@
 mdl 1;
 -- Generated from ui/08-tracking.ui by tools/uigen/uigen.py. Edit that file, not this one.
+/** Number, status and time of arrival on the tracking page. */
 CREATE OR MODIFY SNIPPET "Web"."TrackHead" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
   htmlelement divTrkHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'trk-head') {
     tagcontentcontainer c {
@@ -44,6 +45,7 @@ CREATE OR MODIFY SNIPPET "Web"."TrackHead" FOLDER 'Tracking' (Params: ($View: "W
     }
   }
 };
+/** What a visitor must know about the order now: refused, cancelled, late. */
 CREATE OR MODIFY SNIPPET "Web"."TrackBanners" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
   htmlelement divNotice (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">hourglass_top</span><div><strong>STAGED — Processing payment…</strong> The pipeline starts as soon as the simulated payment is confirmed.</div>', Class: 'notice warn mt-16', Visible: $View/IsPaymentPending) {
     attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'status')
@@ -88,6 +90,7 @@ CREATE OR MODIFY SNIPPET "Web"."TrackBanners" FOLDER 'Tracking' (Params: ($View:
     }
   }
 };
+/** The five stages of the order. */
 CREATE OR MODIFY SNIPPET "Web"."TrackPipeline" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
   htmlelement sectionPanel (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad') {
     attribute a1 (attributeName: 'aria-labelledby', attributeValueType: 'template', attributeValueTemplate: 'pw-t')
@@ -143,6 +146,7 @@ CREATE OR MODIFY SNIPPET "Web"."TrackPipeline" FOLDER 'Tracking' (Params: ($View
     }
   }
 };
+/** Live logs of the order. */
 CREATE OR MODIFY SNIPPET "Web"."TrackLog" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
   htmlelement sectionTerm (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container', Class: 'term') {
     attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Order log')
@@ -169,6 +173,7 @@ CREATE OR MODIFY SNIPPET "Web"."TrackLog" FOLDER 'Tracking' (Params: ($View: "We
     }
   }
 };
+/** The schematic map with the courier on it. */
 CREATE OR MODIFY SNIPPET "Web"."TrackMap" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
   htmlelement sectionPanel (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel') {
     attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Simulated map')
@@ -305,6 +310,7 @@ CREATE OR MODIFY SNIPPET "Web"."TrackMap" FOLDER 'Tracking' (Params: ($View: "We
     }
   }
 };
+/** Where to pick the order up. */
 CREATE OR MODIFY SNIPPET "Web"."TrackPickup" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
   htmlelement sectionPanel (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad') {
     tagcontentcontainer c {
@@ -338,6 +344,7 @@ CREATE OR MODIFY SNIPPET "Web"."TrackPickup" FOLDER 'Tracking' (Params: ($View: 
     }
   }
 };
+/** How the price of the configured pizza is made up. */
 CREATE OR MODIFY SNIPPET "Web"."CostBreakdown" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
   htmlelement divSumRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'sum-row') {
     tagcontentcontainer c {
@@ -401,6 +408,7 @@ CREATE OR MODIFY SNIPPET "Web"."CostBreakdown" FOLDER 'Tracking' (Params: ($View
     }
   }
 };
+/** What was ordered, next to the pipeline. */
 CREATE OR MODIFY SNIPPET "Web"."TrackSummary" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
   htmlelement sectionPanel (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad') {
     tagcontentcontainer c {
@@ -511,6 +519,7 @@ CREATE OR MODIFY SNIPPET "Web"."TrackSummary" FOLDER 'Tracking' (Params: ($View:
     }
   }
 };
+/** Asks whether an order must really be cancelled. */
 CREATE OR MODIFY SNIPPET "Web"."RollbackDialog" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
   modaldialog dialog (open: $View/IsRollbackOpen, tag: 'div', overlayClass: 'overlay', scrimClass: 'scrim', dialogClass: 'modal dialog', dialogId: '', alert: true, initialFocus: '.btn-ghost', dismissable: true, onDismiss: CALL NANOFLOW Web.ToggleRollback(View=$View, IsOpen=false), label: 'Rollback order') {
     template content {
@@ -548,6 +557,7 @@ CREATE OR MODIFY SNIPPET "Web"."RollbackDialog" FOLDER 'Tracking' (Params: ($Vie
     }
   }
 };
+/** The tracking page for a link that does not exist. */
 CREATE OR MODIFY SNIPPET "Web"."TrackInvalid" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
   htmlelement divPanel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad') {
     attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'max-width:640px;margin:40px auto')
@@ -575,6 +585,7 @@ CREATE OR MODIFY SNIPPET "Web"."TrackInvalid" FOLDER 'Tracking' (Params: ($View:
     }
   }
 };
+/** The tracking page of an order. */
 CREATE OR MODIFY SNIPPET "Web"."TrackBody" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
   htmlelement divGpC (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'gp-c', Visible: $View/IsFound) {
     tagcontentcontainer c {
@@ -608,6 +619,7 @@ CREATE OR MODIFY SNIPPET "Web"."TrackBody" FOLDER 'Tracking' (Params: ($View: "W
     }
   }
 };
+/** SCR-09 Tracking. Who has the link may see it. */
 CREATE OR MODIFY PAGE "Web"."Track" (Title: 'Order tracking — Git Pizza MxDev', Layout: "Web"."AreaTrack", Url: 'track/{Token}', Params: ($Token: String)) {
   htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
@@ -623,6 +635,7 @@ CREATE OR MODIFY PAGE "Web"."Track" (Title: 'Order tracking — Git Pizza MxDev'
     }
   }
 };
+/** The two fields of the lookup page. */
 CREATE OR MODIFY SNIPPET "Web"."LookupForm" FOLDER 'Tracking' (Params: ($View: "Web"."LookupView")) {
   htmlelement divNotice (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'notice error', Visible: $View/NotFoundText != empty and $View/NotFoundText != '') {
     attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
@@ -691,6 +704,7 @@ CREATE OR MODIFY SNIPPET "Web"."LookupForm" FOLDER 'Tracking' (Params: ($View: "
     }
   }
 };
+/** SCR-10 Find an order by number and email. */
 CREATE OR MODIFY PAGE "Web"."Lookup" (Title: 'Find my order — Git Pizza MxDev', Layout: "Web"."AreaTrack", Url: 'lookup') {
   htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')

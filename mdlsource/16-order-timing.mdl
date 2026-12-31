@@ -118,6 +118,7 @@ BEGIN
     RETURN 0;
   END IF;
   $Trip = CALL MICROFLOW "Simulation"."GetTripSeconds" (Settings = $Settings, DistanceMiles = $Order/"DistanceMiles");
+  @caption 'Already on the way?'
   IF $Order/"Status" = "Orders"."OrderStatus"."OUT_FOR_DELIVERY" THEN
     RETURN ceil($Trip * (100 - $Order/"RouteProgressPercent") div 100);
   END IF;

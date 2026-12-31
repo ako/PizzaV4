@@ -1,5 +1,6 @@
 // The frame around every page (SCR-16) and the cart drawer (SCR-05).
 
+mdl /** A line of the cart with its quantity and price. */
 open CREATE OR MODIFY SNIPPET "Web"."CartLine" FOLDER 'Cart' (Params: ($Line: "Sales"."CartLine"))
   div.cline(:class={if $Line/IsAvailable then '' else 'unavail'})
     div.cline-top
@@ -30,6 +31,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CartLine" FOLDER 'Cart' (Params: ($Line: "S
           span.ms.sm(aria-hidden="true") delete
           | rm
 
+mdl /** The coupon of the cart: the field, or the code that is applied. */
 open CREATE OR MODIFY SNIPPET "Web"."CartCoupon" FOLDER 'Cart' (Params: ($Shell: "Web"."ShellView", $Cart: "Sales"."Cart"))
   div.coupon
     div.field-label(style="margin-bottom:8px") $ coupon --apply
@@ -55,6 +57,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CartCoupon" FOLDER 'Cart' (Params: ($Shell:
       span.ms.sm(aria-hidden="true") error
       | {$Shell/CouponError}
 
+mdl /** What keeps the cart from being ordered, and what is missing for free delivery. */
 open CREATE OR MODIFY SNIPPET "Web"."CartNotices" FOLDER 'Cart' (Params: ($Cart: "Sales"."Cart"))
   div.field-error(role="alert" :if={$Cart/IsDrinksOnly})
     span.ms.sm(aria-hidden="true") error
@@ -74,6 +77,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CartNotices" FOLDER 'Cart' (Params: ($Cart:
     div
       span.gp-c <code>FREE_DISPATCH</code> unlocked: delivery is free for this order.
 
+mdl /** The amounts of the cart. */
 open CREATE OR MODIFY SNIPPET "Web"."CartTotals" FOLDER 'Cart' (Params: ($Shell: "Web"."ShellView", $Cart: "Sales"."Cart"))
   div.sum-row
     span.lbl Dependencies Subtotal
@@ -99,6 +103,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CartTotals" FOLDER 'Cart' (Params: ($Shell:
     span.ms(aria-hidden="true") rocket_launch
     | PROCEED TO ./checkout.yml
 
+mdl /** SCR-05, the cart that slides in on every page. */
 open CREATE OR MODIFY SNIPPET "Web"."CartDrawer" FOLDER 'Cart' (Params: ($Shell: "Web"."ShellView", $Cart: "Sales"."Cart"))
   dialog.drawer(open={$Shell/IsCartOpen} tag="aside" scrim="scrim scrim-drawer" label="MANIFEST.LOCK — your cart" focus="#close" @dismiss={CALL NANOFLOW Web.ToggleCart(Shell=$Shell, IsOpen=false)})
     div.drawer-head
@@ -143,10 +148,12 @@ open CREATE OR MODIFY SNIPPET "Web"."CartDrawer" FOLDER 'Cart' (Params: ($Shell:
       button.btn.btn-ghost(@click={CALL NANOFLOW Web.ToggleClearCart(Shell=$Shell, IsOpen=false)}) Cancel
       button.btn.btn-danger-strong(aria-label="Empty the cart" @click={CALL NANOFLOW Web.OnClearCart(Shell=$Shell)}) rm -rf
 
+mdl /** The line that says that nothing here is real. */
 open CREATE OR MODIFY SNIPPET "Web"."DemoBanner" FOLDER 'Shell'
   div.demo-banner(role="note")
     span.txt <strong>DEMO MODE //</strong> <span class="hide-phone">Payments, kitchen and delivery are simulated. No real orders, no real charges.</span><span class="only-phone">Simulated orders &amp; payments</span>
 
+mdl /** The parts all headers share: logo, navigation, cart, phone tabs and messages. */
 open CREATE OR MODIFY SNIPPET "Web"."HeaderContent" FOLDER 'Shell' (Params: ($Shell: "Web"."ShellView", $Cart: "Sales"."Cart"))
   header.app-header
     a.brand(go=home aria-label="Git Pizza MxDev home")
@@ -181,13 +188,16 @@ open CREATE OR MODIFY SNIPPET "Web"."HeaderContent" FOLDER 'Shell' (Params: ($Sh
   pulse(ms=5000 @pulse={CALL NANOFLOW Web.WatchReset(Shell=$Shell)})
   pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.StartShell(Shell=$Shell)})
 
+mdl /** The cart button with the number of items. */
 open CREATE OR MODIFY SNIPPET "Web"."HeaderCart" FOLDER 'Shell' (Params: ($Shell: "Web"."ShellView"))
   data(src={MICROFLOW Sales.GetSessionCart})
     +Web.HeaderContent(Shell={$Shell} Cart={$currentObject})
 
+mdl /** Skip to content, for who uses a keyboard. */
 open CREATE OR MODIFY SNIPPET "Web"."SkipLink" FOLDER 'Shell'
   a.skip-link(href="#main" @click={CALL NANOFLOW Web.SkipToMain}) Skip to main content
 
+mdl /** The files on the left: the parts of the shop and the categories. */
 open CREATE OR MODIFY SNIPPET "Web"."SidebarContent" FOLDER 'Shell' (Params: ($Shell: "Web"."ShellView"))
   aside.sidebar(aria-label="Project Explorer")
     div.sb-head
@@ -210,6 +220,7 @@ open CREATE OR MODIFY SNIPPET "Web"."SidebarContent" FOLDER 'Shell' (Params: ($S
         span.ms.md(aria-hidden="true") add
         | New Branch
 
+mdl /** Store line, links and disclaimer of the footer. */
 open CREATE OR MODIFY SNIPPET "Web"."FooterContent" FOLDER 'Shell' (Params: ($Shell: "Web"."ShellView"))
   footer.app-footer
     div.f-brand
@@ -229,38 +240,47 @@ open CREATE OR MODIFY SNIPPET "Web"."FooterContent" FOLDER 'Shell' (Params: ($Sh
     div.modal-foot
       button.btn.btn-primary(@click={CALL NANOFLOW Web.ToggleAllergens(Shell=$Shell, IsOpen=false)}) Close
 
+mdl /** The header of the home page. */
 open CREATE OR MODIFY SNIPPET "Web"."HeaderHome" FOLDER 'Shell'
   data(src={MICROFLOW Web.GetShell(Area='home')})
     +Web.HeaderCart(Shell={$currentObject})
 
+mdl /** The sidebar of the home page. */
 open CREATE OR MODIFY SNIPPET "Web"."SidebarHome" FOLDER 'Shell'
   data(src={MICROFLOW Web.GetShell(Area='home')})
     +Web.SidebarContent(Shell={$currentObject})
 
+mdl /** The header of menu and configurator. */
 open CREATE OR MODIFY SNIPPET "Web"."HeaderMenu" FOLDER 'Shell'
   data(src={MICROFLOW Web.GetShell(Area='menu')})
     +Web.HeaderCart(Shell={$currentObject})
 
+mdl /** The sidebar of menu and configurator. */
 open CREATE OR MODIFY SNIPPET "Web"."SidebarMenu" FOLDER 'Shell'
   data(src={MICROFLOW Web.GetShell(Area='menu')})
     +Web.SidebarContent(Shell={$currentObject})
 
+mdl /** The header while an order is placed. */
 open CREATE OR MODIFY SNIPPET "Web"."HeaderCheckout" FOLDER 'Shell'
   data(src={MICROFLOW Web.GetShell(Area='checkout')})
     +Web.HeaderCart(Shell={$currentObject})
 
+mdl /** The sidebar while an order is placed. */
 open CREATE OR MODIFY SNIPPET "Web"."SidebarCheckout" FOLDER 'Shell'
   data(src={MICROFLOW Web.GetShell(Area='checkout')})
     +Web.SidebarContent(Shell={$currentObject})
 
+mdl /** The header of tracking, lookup and receipt. */
 open CREATE OR MODIFY SNIPPET "Web"."HeaderTrack" FOLDER 'Shell'
   data(src={MICROFLOW Web.GetShell(Area='track')})
     +Web.HeaderCart(Shell={$currentObject})
 
+mdl /** The sidebar of tracking, lookup and receipt. */
 open CREATE OR MODIFY SNIPPET "Web"."SidebarTrack" FOLDER 'Shell'
   data(src={MICROFLOW Web.GetShell(Area='track')})
     +Web.SidebarContent(Shell={$currentObject})
 
+mdl /** The footer of every page. */
 open CREATE OR MODIFY SNIPPET "Web"."Footer" FOLDER 'Shell'
   data(src={MICROFLOW Web.GetShell(Area='footer')})
     +Web.FooterContent(Shell={$currentObject})

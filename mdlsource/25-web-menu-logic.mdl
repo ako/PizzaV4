@@ -1,6 +1,7 @@
 mdl 1;
 -- The menu: category tabs, search, dietary filters and the item information.
 
+/** What the menu page shows: the open tab, the search text and the filters. */
 CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."MenuView" (
   "FileName": String(30),
   "SearchText": String(100),
@@ -14,6 +15,7 @@ CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."MenuView" (
   "IsSpicyOnly": Boolean DEFAULT false
 );
 
+/** A tab of the menu with the number of products in it. */
 CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."MenuTab" (
   "FileName": String(30),
   "DisplayName": String(30),
@@ -83,7 +85,7 @@ BEGIN
     "FileName" = if $Asked != empty then $Asked/"FileName" else if $First != empty then $First/"FileName" else '',
     "SearchText" = $SearchText, "PublishedCount" = $PublishedCount);
   LOOP $Category IN $Categories BEGIN
-    RETRIEVE $Products FROM "Catalog"."Product" WHERE ["Status" = 'PUBLISHED' and "Catalog"."Product_Category" = $Category];
+    $Products = FILTER $Published BY "Catalog"."Product_Category" = $Category;
     $ProductCount = COUNT $Products;
     $Tab = CREATE "Web"."MenuTab" ("FileName" = $Category/"FileName", "DisplayName" = $Category/"DisplayName", "Icon" = $Category/"Icon", "SortOrder" = $Category/"SortOrder", "ProductCount" = $ProductCount, "Web"."MenuTab_MenuView" = $View);
   END LOOP;

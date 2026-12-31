@@ -11,6 +11,7 @@ import { Big } from "big.js";
 // END EXTRA CODE
 
 /**
+ * Types the lines of the terminal on the home page, once per visit.
  * @param {string} modules
  * @param {string} soldOut
  * @param {string} greeting

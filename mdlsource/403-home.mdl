@@ -1,5 +1,6 @@
 mdl 1;
 -- Generated from ui/03-home.ui by tools/uigen/uigen.py. Edit that file, not this one.
+/** The status of an order as a coloured badge. */
 CREATE OR MODIFY SNIPPET "Web"."StatusBadge" FOLDER 'Shared' (Params: ($Order: "Web"."OrderView")) {
   htmlelement spanBadge (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'badge', DynamicClasses: $Order/StatusClass) {
     attribute a1 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Order/StatusPlain))
@@ -16,6 +17,7 @@ CREATE OR MODIFY SNIPPET "Web"."StatusBadge" FOLDER 'Shared' (Params: ($Order: "
     }
   }
 };
+/** The tags on a card, such as BESTSELLER. */
 CREATE OR MODIFY SNIPPET "Web"."ProductTags" FOLDER 'Shared' (Params: ($Product: "Catalog"."Product")) {
   htmlelement spanChip (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '&lt;Classic /&gt;', Class: 'chip', Visible: contains($Product/Badges, 'CLASSIC')) {
   }
@@ -35,6 +37,7 @@ CREATE OR MODIFY SNIPPET "Web"."ProductTags" FOLDER 'Shared' (Params: ($Product:
     attribute a1 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Spice level: Hot')
   }
 };
+/** Diet and spice of a product. */
 CREATE OR MODIFY SNIPPET "Web"."ProductBadges" FOLDER 'Shared' (Params: ($Product: "Catalog"."Product")) {
   htmlelement spanChip (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '&lt;Vegan /&gt;', Class: 'chip tag-badge', Visible: $Product/IsVegan) {
     attribute a1 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Vegan: no animal products')
@@ -44,6 +47,7 @@ CREATE OR MODIFY SNIPPET "Web"."ProductBadges" FOLDER 'Shared' (Params: ($Produc
   }
   SNIPPETCALL snProductTags (Snippet: Web.ProductTags, Params: (Product = $Product))
 };
+/** A card of the carousel on the home page. */
 CREATE OR MODIFY SNIPPET "Web"."FeaturedCard" FOLDER 'Home' (Params: ($Product: "Catalog"."Product")) {
   htmlelement articlePcard (tagName: '__customTag__', tagNameCustom: 'article', tagUseRepeat: false, tagContentMode: 'container', Class: 'pcard', DynamicClasses: if $Product/IsOrderable then '' else 'sold-out') {
     tagcontentcontainer c {
@@ -137,6 +141,7 @@ CREATE OR MODIFY SNIPPET "Web"."FeaturedCard" FOLDER 'Home' (Params: ($Product: 
     }
   }
 };
+/** The order this session is waiting for, on the home page. */
 CREATE OR MODIFY SNIPPET "Web"."ActiveOrder" FOLDER 'Home' (Params: ($Order: "Web"."OrderView")) {
   htmlelement aGlass (tagName: 'a', tagUseRepeat: false, tagContentMode: 'container', Class: 'glass panel-pad mt-24') {
     attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'display:block;color:inherit;text-decoration:none')
@@ -198,6 +203,7 @@ CREATE OR MODIFY SNIPPET "Web"."ActiveOrder" FOLDER 'Home' (Params: ($Order: "We
     }
   }
 };
+/** The four live numbers of the kitchen. */
 CREATE OR MODIFY SNIPPET "Web"."KitchenBoard" FOLDER 'Home' (Params: ($Home: "Web"."HomeView")) {
   htmlelement sectionKpis (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container', Class: 'kpis') {
     attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Demo kitchen in numbers')
@@ -288,6 +294,7 @@ CREATE OR MODIFY SNIPPET "Web"."KitchenBoard" FOLDER 'Home' (Params: ($Home: "We
     }
   }
 };
+/** The home page: terminal, kitchen board, order in progress and featured modules. */
 CREATE OR MODIFY SNIPPET "Web"."HomeContent" FOLDER 'Home' (Params: ($Home: "Web"."HomeView")) {
   htmlelement activeOrder (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'active-order')
@@ -325,6 +332,7 @@ CREATE OR MODIFY SNIPPET "Web"."HomeContent" FOLDER 'Home' (Params: ($Home: "Web
   livepulse pulse (intervalMs: 86400000, runOnLoad: true, active: true, onPulse: CALL NANOFLOW Web.StartHome(View=$Home))
   livepulse pulse_2 (intervalMs: 5000, runOnLoad: false, active: true, onPulse: CALL NANOFLOW Web.OnRefreshHome(View=$Home))
 };
+/** SCR-01 Home. */
 CREATE OR MODIFY PAGE "Web"."Home" (Title: 'Git Pizza MxDev — Architect Your Perfect Crust', Layout: "Web"."AreaHome") {
   htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-grid') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')

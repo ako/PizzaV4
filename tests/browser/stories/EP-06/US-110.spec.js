@@ -1,5 +1,5 @@
 const { test, expect, expectLikePrototype, phone, desktop } = require('../../support/test');
-const { speed } = require('../../support/server');
+const { speed, query } = require('../../support/server');
 
 test.describe('US-110 Order confirmation (DEPLOYMENT SUCCESSFUL // 200 OK)', () => {
   for (const { width, height } of [desktop, phone]) {
@@ -52,6 +52,7 @@ test.describe('US-110 Order confirmation (DEPLOYMENT SUCCESSFUL // 200 OK)', () 
     const [, minutes, seconds] = (await page.getByRole('dialog').innerText()).match(/ETA (\d\d):(\d\d)/);
     const eta = Number(minutes) * 60 + Number(seconds);
     expect(eta).toBeGreaterThan(335); // 05:47 less the time this test needs to read it
-    expect(eta).toBeLessThanOrEqual(349);
+    const waiting = Number(query("SELECT count(*) AS n FROM Orders.CustomerOrder AS o WHERE o.Status = 'QUEUED'")[0].n);
+    expect(eta).toBeLessThanOrEqual(waiting > 1 ? 349 + 90 : 349); // other orders before it may take a bake more
   });
 });

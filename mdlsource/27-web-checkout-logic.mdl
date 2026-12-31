@@ -196,6 +196,7 @@ BEGIN
   CALL MICROFLOW "Orders"."ValidateCheckout" (Form = $Form, OrderType = $Cart/"OrderType");
   CHANGE $Form () REFRESH;
   $Objection = CALL MICROFLOW "Web"."GetOrderObjection" (Cart = $Cart, SeenTotal = $View/"SeenTotal");
+  @caption 'Anything to correct?'
   IF $Form/"ErrorCount" > 0 or $Objection != '' THEN
     CALL MICROFLOW "Web"."DescribeTips" (View = $View, Cart = $Cart);
     CHANGE $View ("Message" = $Objection) REFRESH;

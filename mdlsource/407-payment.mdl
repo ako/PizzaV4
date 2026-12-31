@@ -1,9 +1,11 @@
 mdl 1;
 -- Generated from ui/07-payment.ui by tools/uigen/uigen.py. Edit that file, not this one.
+/** The log lines of the payment. */
 CREATE OR MODIFY SNIPPET "Web"."PaymentLog" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView")) {
   htmlelement divTerm (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>bash — payment.log</span></div><div class="term-body" aria-live="polite">{1}</div>', tagContentHTMLParams: ({1} = $View/LogHtml), Class: 'term mt-16') {
   }
 };
+/** The payment sheet while the gateway is busy. */
 CREATE OR MODIFY SNIPPET "Web"."PaymentProcessing" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView")) {
   htmlelement divModalHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-head') {
     tagcontentcontainer c {
@@ -71,6 +73,7 @@ CREATE OR MODIFY SNIPPET "Web"."PaymentProcessing" FOLDER 'Payment' (Params: ($V
   htmlelement divModalFoot (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<button class="btn btn-ghost" disabled="" type="button">Cancel order</button><button class="btn btn-primary" disabled="" type="button"><span class="ms md" aria-hidden="true">hourglass_top</span>Processing…</button>', Class: 'modal-foot') {
   }
 };
+/** The ways to pay when an attempt has failed. */
 CREATE OR MODIFY SNIPPET "Web"."PaymentChoices" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView")) {
   htmlelement divPayOpts (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'pay-opts mt-8') {
     attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radiogroup')
@@ -121,6 +124,7 @@ CREATE OR MODIFY SNIPPET "Web"."PaymentChoices" FOLDER 'Payment' (Params: ($View
     }
   }
 };
+/** The payment sheet after a failed attempt. */
 CREATE OR MODIFY SNIPPET "Web"."PaymentFailed" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView")) {
   htmlelement divModalHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-head') {
     tagcontentcontainer c {
@@ -203,6 +207,7 @@ CREATE OR MODIFY SNIPPET "Web"."PaymentFailed" FOLDER 'Payment' (Params: ($View:
     }
   }
 };
+/** The payment sheet after the third failure. */
 CREATE OR MODIFY SNIPPET "Web"."PaymentRolledBack" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView")) {
   htmlelement divModalHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-head') {
     tagcontentcontainer c {
@@ -265,6 +270,7 @@ CREATE OR MODIFY SNIPPET "Web"."PaymentRolledBack" FOLDER 'Payment' (Params: ($V
     }
   }
 };
+/** The payment page for a link that is not an open payment of this session. */
 CREATE OR MODIFY SNIPPET "Web"."PaymentMissing" FOLDER 'Payment' {
   htmlelement divModalHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms c-muted" aria-hidden="true">lock</span><h2 id="pay-t" class="t-h3">PAYMENT_PROTOCOL</h2>', Class: 'modal-head') {
   }
@@ -279,6 +285,7 @@ CREATE OR MODIFY SNIPPET "Web"."PaymentMissing" FOLDER 'Payment' {
     }
   }
 };
+/** The payment sheet in the state the attempt is in. */
 CREATE OR MODIFY SNIPPET "Web"."PaymentSheet" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView")) {
   modaldialog dialog (open: true, tag: 'div', overlayClass: 'overlay', scrimClass: 'scrim', dialogClass: 'modal sheet', dialogId: '', alert: false, initialFocus: '#pay-t', dismissable: true, onDismiss: CALL NANOFLOW Web.OnLeavePayment(View=$View), label: 'Payment') {
     template content {
@@ -337,6 +344,7 @@ CREATE OR MODIFY SNIPPET "Web"."PaymentSheet" FOLDER 'Payment' (Params: ($View: 
   }
   livepulse pulse (intervalMs: 1000, runOnLoad: false, active: true, onPulse: CALL NANOFLOW Web.OnRefreshPayment(View=$View))
 };
+/** SCR-07 Payment: running, failed or rolled back. */
 CREATE OR MODIFY PAGE "Web"."Payment" (Title: 'Payment — Git Pizza MxDev', Layout: "Web"."AreaCheckout", Url: 'pay/{Token}', Params: ($Token: String)) {
   htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
@@ -351,6 +359,7 @@ CREATE OR MODIFY PAGE "Web"."Payment" (Title: 'Payment — Git Pizza MxDev', Lay
     }
   }
 };
+/** The facts of the order as tiles. */
 CREATE OR MODIFY SNIPPET "Web"."ConfirmationTiles" FOLDER 'Payment' (Params: ($View: "Web"."ConfirmationView", $OrderView: "Web"."OrderView")) {
   htmlelement divTiles (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'tiles') {
     tagcontentcontainer c {
@@ -422,6 +431,7 @@ CREATE OR MODIFY SNIPPET "Web"."ConfirmationTiles" FOLDER 'Payment' (Params: ($V
     }
   }
 };
+/** The confirmation sheet: number, hash, time of arrival and link. */
 CREATE OR MODIFY SNIPPET "Web"."ConfirmationBody" FOLDER 'Payment' (Params: ($View: "Web"."ConfirmationView", $OrderView: "Web"."OrderView")) {
   modaldialog dialog (open: $View/IsShown, tag: 'div', overlayClass: 'overlay', scrimClass: 'scrim scrim-light', dialogClass: 'modal wide fullscreen-phone', dialogId: '', alert: false, initialFocus: '#ok-t', dismissable: true, onDismiss: CALL NANOFLOW Web.OnTrackOrder(View=$OrderView), label: 'Order placed and paid') {
     template content {
@@ -545,11 +555,13 @@ CREATE OR MODIFY SNIPPET "Web"."ConfirmationBody" FOLDER 'Payment' (Params: ($Vi
   livepulse pulse (intervalMs: 86400000, runOnLoad: true, active: true, onPulse: CALL NANOFLOW Web.StartConfirmation(View=$View, OrderView=$OrderView))
   livepulse pulse_2 (intervalMs: 1000, runOnLoad: false, active: true, onPulse: CALL NANOFLOW Web.OnTick(View=$OrderView))
 };
+/** Gets the data of the confirmation. */
 CREATE OR MODIFY SNIPPET "Web"."ConfirmationLoader" FOLDER 'Payment' (Params: ($View: "Web"."ConfirmationView")) {
   DATAVIEW data (DataSource: $View/Web.ConfirmationView_OrderView, Class: 'gp-c') {
     SNIPPETCALL snConfirmationBody (Snippet: Web.ConfirmationBody, Params: (View = $View, OrderView = $currentObject))
   }
 };
+/** SCR-08 Confirmation, shown once for every order. */
 CREATE OR MODIFY PAGE "Web"."Confirmation" (Title: 'Order confirmed — Git Pizza MxDev', Layout: "Web"."AreaTrack", Url: 'confirmed/{Token}', Params: ($Token: String)) {
   htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-grid') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')

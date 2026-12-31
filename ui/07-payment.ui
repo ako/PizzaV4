@@ -1,10 +1,12 @@
 // SCR-07 Payment sheet and SCR-08 Order confirmation
 
+mdl /** The log lines of the payment. */
 open CREATE OR MODIFY SNIPPET "Web"."PaymentLog" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView"))
   div.term.mt-16
     div.term-bar <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>bash — payment.log</span>
     div.term-body(aria-live="polite") {!$View/LogHtml}
 
+mdl /** The payment sheet while the gateway is busy. */
 open CREATE OR MODIFY SNIPPET "Web"."PaymentProcessing" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView"))
   div.modal-head
     span.ms.c-primary(aria-hidden="true") sync
@@ -28,6 +30,7 @@ open CREATE OR MODIFY SNIPPET "Web"."PaymentProcessing" FOLDER 'Payment' (Params
     button.btn.btn-ghost(disabled="") Cancel order
     button.btn.btn-primary(disabled="") <span class="ms md" aria-hidden="true">hourglass_top</span>Processing…
 
+mdl /** The ways to pay when an attempt has failed. */
 open CREATE OR MODIFY SNIPPET "Web"."PaymentChoices" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView"))
   div.pay-opts.mt-8(role="radiogroup" aria-labelledby="m-l")
     button.opt(role="radio" aria-checked={if $View/Method = Sales.PaymentMethod.APPLE_PAY then 'true' else 'false'} @click={CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.APPLE_PAY, TestCard=Sales.TestCard.VISA_4242)})
@@ -59,6 +62,7 @@ open CREATE OR MODIFY SNIPPET "Web"."PaymentChoices" FOLDER 'Payment' (Params: (
       span.o-title(style="flex:1") Amex •••• 0005
       span.badge.st-failed Gateway timeout
 
+mdl /** The payment sheet after a failed attempt. */
 open CREATE OR MODIFY SNIPPET "Web"."PaymentFailed" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView"))
   div.modal-head
     span.ms.c-error(aria-hidden="true") error
@@ -85,6 +89,7 @@ open CREATE OR MODIFY SNIPPET "Web"."PaymentFailed" FOLDER 'Payment' (Params: ($
       span.ms.md(aria-hidden="true") replay
       | Retry payment
 
+mdl /** The payment sheet after the third failure. */
 open CREATE OR MODIFY SNIPPET "Web"."PaymentRolledBack" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView"))
   div.modal-head
     span.ms.c-error(aria-hidden="true") undo
@@ -103,6 +108,7 @@ open CREATE OR MODIFY SNIPPET "Web"."PaymentRolledBack" FOLDER 'Payment' (Params
     button.btn.btn-ghost(@click={CALL NANOFLOW Web.OnLeavePayment(View=$View)}) View order status
     button.btn.btn-primary(@click={CALL NANOFLOW Web.OnBackToManifest}) Back to manifest
 
+mdl /** The payment page for a link that is not an open payment of this session. */
 open CREATE OR MODIFY SNIPPET "Web"."PaymentMissing" FOLDER 'Payment'
   div.modal-head
     span.ms.c-muted(aria-hidden="true") lock
@@ -112,6 +118,7 @@ open CREATE OR MODIFY SNIPPET "Web"."PaymentMissing" FOLDER 'Payment'
   div.modal-foot
     a.btn.btn-primary(go=checkout) Go to checkout
 
+mdl /** The payment sheet in the state the attempt is in. */
 open CREATE OR MODIFY SNIPPET "Web"."PaymentSheet" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView"))
   dialog.modal.sheet(open={true} scrim="scrim" label="Payment" focus="#pay-t" @dismiss={CALL NANOFLOW Web.OnLeavePayment(View=$View)})
     div.gp-c(:if={$View/State = 'PROCESSING' or $View/State = 'PAID'})
@@ -132,6 +139,7 @@ open CREATE OR MODIFY SNIPPET "Web"."PaymentSheet" FOLDER 'Payment' (Params: ($V
       button.btn.btn-danger-strong(:disabled={$View/IsBusy} @click={CALL NANOFLOW Web.OnCancelPayment(View=$View)}) Cancel order
   pulse(ms=1000 @pulse={CALL NANOFLOW Web.OnRefreshPayment(View=$View)})
 
+mdl /** SCR-07 Payment: running, failed or rolled back. */
 open CREATE OR MODIFY PAGE "Web"."Payment" (Title: 'Payment — Git Pizza MxDev', Layout: "Web"."AreaCheckout", Url: 'pay/{Token}', Params: ($Token: String))
   main#main.content(tabindex="-1")
     div.page.backdrop-hint(aria-hidden="true")
@@ -140,6 +148,7 @@ open CREATE OR MODIFY PAGE "Web"."Payment" (Title: 'Payment — Git Pizza MxDev'
     data(src={MICROFLOW Web.GetPayment(Token=$Token)})
       +Web.PaymentSheet(View={$currentObject})
 
+mdl /** The facts of the order as tiles. */
 open CREATE OR MODIFY SNIPPET "Web"."ConfirmationTiles" FOLDER 'Payment' (Params: ($View: "Web"."ConfirmationView", $OrderView: "Web"."OrderView"))
   div.tiles
     div.tile
@@ -160,6 +169,7 @@ open CREATE OR MODIFY SNIPPET "Web"."ConfirmationTiles" FOLDER 'Payment' (Params
         span.c-green PAID // {$OrderView/TotalText}
       div.t-micro.c-muted TxID {$View/TransactionId} (simulated)
 
+mdl /** The confirmation sheet: number, hash, time of arrival and link. */
 open CREATE OR MODIFY SNIPPET "Web"."ConfirmationBody" FOLDER 'Payment' (Params: ($View: "Web"."ConfirmationView", $OrderView: "Web"."OrderView"))
   dialog.modal.wide.fullscreen-phone(open={$View/IsShown} scrim="scrim scrim-light" label="Order placed and paid" focus="#ok-t" @dismiss={CALL NANOFLOW Web.OnTrackOrder(View=$OrderView)})
     div.modal-head <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="t-small c-muted" style="flex:1">tty: deploy-runner · mission-kitchen</span><span class="badge st-deployed">HTTP 200 OK</span>
@@ -205,10 +215,12 @@ open CREATE OR MODIFY SNIPPET "Web"."ConfirmationBody" FOLDER 'Payment' (Params:
   pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.StartConfirmation(View=$View, OrderView=$OrderView)})
   pulse(ms=1000 @pulse={CALL NANOFLOW Web.OnTick(View=$OrderView)})
 
+mdl /** Gets the data of the confirmation. */
 open CREATE OR MODIFY SNIPPET "Web"."ConfirmationLoader" FOLDER 'Payment' (Params: ($View: "Web"."ConfirmationView"))
   data(src={$View/Web.ConfirmationView_OrderView})
     +Web.ConfirmationBody(View={$View} OrderView={$currentObject})
 
+mdl /** SCR-08 Confirmation, shown once for every order. */
 open CREATE OR MODIFY PAGE "Web"."Confirmation" (Title: 'Order confirmed — Git Pizza MxDev', Layout: "Web"."AreaTrack", Url: 'confirmed/{Token}', Params: ($Token: String))
   main#main.content.scr-grid(tabindex="-1")
     div.page(aria-hidden="true" style="opacity:.3")

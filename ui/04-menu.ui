@@ -1,5 +1,6 @@
 // SCR-02 Menu and SCR-04 Item info
 
+mdl /** A product on the menu. */
 open CREATE OR MODIFY SNIPPET "Web"."MenuCard" FOLDER 'Menu' (Params: ($Product: "Catalog"."Product", $View: "Web"."MenuView"))
   article.pcard(:class={if $Product/IsOrderable then '' else 'sold-out'})
     div.pcard-head
@@ -24,6 +25,7 @@ open CREATE OR MODIFY SNIPPET "Web"."MenuCard" FOLDER 'Menu' (Params: ($Product:
       a.btn.btn-ghost(:if={$Product/Kind = Catalog.ProductKind.PIZZA} href="/p/configure/{$Product/ModuleKey}" aria-label="Configure {$Product/Name}" title="Configure" @click={CALL NANOFLOW Web.OnConfigure(Product=$Product)}) <span class="ms md">tune</span>
       a.btn.btn-ghost(href="#info" role="button" aria-label="Details, allergens and nutrition of {$Product/Name}" title="module.info" @click={CALL NANOFLOW Web.OnOpenInfo(Product=$Product, View=$View)}) <span class="ms md">info</span>
 
+mdl /** The cards that fit the tab, the search and the filters. */
 open CREATE OR MODIFY SNIPPET "Web"."MenuResults" FOLDER 'Menu' (Params: ($View: "Web"."MenuView"))
   div.search-row
     div.grep(role="search")
@@ -54,6 +56,7 @@ open CREATE OR MODIFY SNIPPET "Web"."MenuResults" FOLDER 'Menu' (Params: ($View:
         span matches these filters.
       button.btn.btn-secondary.mt-8(@click={CALL NANOFLOW Web.OnSetFilters(View=$View, IsVegetarian=false, IsVegan=false, IsSpicy=false)}) Show all
 
+mdl /** The Terminal Debugger next to the menu: a live summary of the cart. */
 open CREATE OR MODIFY SNIPPET "Web"."CartDebugger" FOLDER 'Menu' (Params: ($View: "Web"."MenuView", $Cart: "Sales"."Cart"))
   aside.debugger(aria-label="Terminal Debugger — live cart summary")
     div.dbg-head <span><strong>Terminal Debugger</strong> · session: <span class="c-green">active_order</span></span><span class="ms md c-green" aria-hidden="true">sensors</span>
@@ -76,6 +79,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CartDebugger" FOLDER 'Menu' (Params: ($View
       a.btn.btn-ghost.btn-block.mt-8(href="#cart" role="button" aria-label="Open cart" @click={CALL NANOFLOW Web.OnShowCart}) cat MANIFEST.LOCK
       div.t-micro.c-muted(style="text-align:center") build: mission-kitchen · {toString($View/PublishedCount)} modules in production
 
+mdl /** The bar with the total below the menu on a phone. */
 open CREATE OR MODIFY SNIPPET "Web"."PhoneCartBar" FOLDER 'Menu' (Params: ($Cart: "Sales"."Cart"))
   div.phone-cartbar(:if={$Cart/ItemCount > 0})
     span.ms.c-primary(aria-hidden="true") inventory_2
@@ -84,6 +88,7 @@ open CREATE OR MODIFY SNIPPET "Web"."PhoneCartBar" FOLDER 'Menu' (Params: ($Cart
       div.price {$Cart/SubtotalText}
     a.btn.btn-primary(href="#cart" role="button" aria-label="Open cart" @click={CALL NANOFLOW Web.OnShowCart}) deploy &gt;
 
+mdl /** The facts of a product: ingredients, allergens and nutrition. */
 open CREATE OR MODIFY SNIPPET "Web"."ItemInfoBody" FOLDER 'Menu' (Params: ($Info: "Web"."ItemInfo", $Product: "Catalog"."Product", $View: "Web"."MenuView"))
   div.modal-head
     span.ms.c-primary(aria-hidden="true") info
@@ -135,10 +140,12 @@ open CREATE OR MODIFY SNIPPET "Web"."ItemInfoBody" FOLDER 'Menu' (Params: ($Info
       span.ms.md(aria-hidden="true") add_box
       | {if $Product/IsOrderable then '+ import' else 'SOLD_OUT'}
 
+mdl /** module.info: the details of a product. */
 open CREATE OR MODIFY SNIPPET "Web"."ItemInfoDialog" FOLDER 'Menu' (Params: ($Info: "Web"."ItemInfo", $View: "Web"."MenuView"))
   data(src={$Info/Web.ItemInfo_Product})
     +Web.ItemInfoBody(Info={$Info} Product={$currentObject} View={$View})
 
+mdl /** The menu page with its tabs, filters and cart summary. */
 open CREATE OR MODIFY SNIPPET "Web"."MenuContent" FOLDER 'Menu' (Params: ($View: "Web"."MenuView"))
   div.menu-wrap
     div.menu-main
@@ -162,21 +169,25 @@ open CREATE OR MODIFY SNIPPET "Web"."MenuContent" FOLDER 'Menu' (Params: ($View:
     data(src={$View/Web.MenuView_ItemInfo})
       +Web.ItemInfoDialog(Info={$currentObject} View={$View})
 
+mdl /** What stands in place of the menu until its data has come. */
 open CREATE OR MODIFY SNIPPET "Web"."MenuLoading" FOLDER 'Menu'
   div.menu-loading(aria-hidden="true") <div class="menu-main"><div class="file-tabs"></div><div class="inner"><div class="t-display">Build Your Instance</div><p class="t-small mt-8">&gt; fetchInventory('production')…</p><div class="search-row"><div class="grep"></div></div><div class="cards mt-16"><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div></div></div></div>
 
+mdl /** SCR-02 Menu, with the first tab open. */
 open CREATE OR MODIFY PAGE "Web"."Menu" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'menu')
   main#main.content.scr-02(tabindex="-1")
     +Web.MenuLoading
     data(src={MICROFLOW Web.GetWholeMenu})
       +Web.MenuContent(View={$currentObject})
 
+mdl /** SCR-02 Menu, with the tab in the address open. */
 open CREATE OR MODIFY PAGE "Web"."MenuCategory" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'menu/{FileName}', Params: ($FileName: String))
   main#main.content.scr-02(tabindex="-1")
     +Web.MenuLoading
     data(src={MICROFLOW Web.GetMenuOfCategory(FileName=$FileName)})
       +Web.MenuContent(View={$currentObject})
 
+mdl /** SCR-02 Menu, with the results of a search. */
 open CREATE OR MODIFY PAGE "Web"."MenuSearch" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'search/{Text}', Params: ($Text: String))
   main#main.content.scr-02(tabindex="-1")
     +Web.MenuLoading

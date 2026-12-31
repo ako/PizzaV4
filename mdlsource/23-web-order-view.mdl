@@ -1,6 +1,7 @@
 mdl 1;
 -- An order as a guest may see it. Guests never read the order entities themselves: whoever knows the tracking token gets this copy (LITE-SEC-03).
 
+/** An order as the pages show it. Pages never read the order itself, so nothing else of it can be asked for. */
 CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."OrderView" (
   "IsFound": Boolean DEFAULT false,
   "Token": String(100),
@@ -66,6 +67,7 @@ CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."OrderView" (
   "PickupAddress": String(160)
 );
 
+/** A line of an order as it is written on a page. */
 CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."OrderLineView" (
   "SortOrder": Integer DEFAULT 0,
   "Quantity": Integer DEFAULT 0,
@@ -122,9 +124,11 @@ END;
 CREATE OR MODIFY MICROFLOW "Web"."GetTagClass" ($Entry: "Orders"."OrderLogEntry") RETURNS String AS $Class FOLDER 'Order view'
 BEGIN
   DECLARE $Tag String = $Entry/"Tag";
+  @caption 'Bad news?'
   IF $Entry/"Level" = "Orders"."LogLevel"."ERROR" or $Tag = 'ROLLBACK' THEN
     RETURN 'tag-error';
   END IF;
+  @caption 'Good news?'
   IF ($Entry/"Level" = "Orders"."LogLevel"."SUCCESS" and $Tag = 'PAYMENT') or $Tag = 'INIT' or $Tag = 'DEPLOY' THEN
     RETURN 'tag-success';
   END IF;
@@ -140,6 +144,7 @@ BEGIN
   DECLARE $Html String = '';
   LOOP $Entry IN $Entries BEGIN
     SET $Position = $Position + 1;
+    @caption 'Among the last lines?'
     IF $Limit = 0 or $Position > $Count - $Limit THEN
       $Class = CALL MICROFLOW "Web"."GetTagClass" (Entry = $Entry);
       $Message = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Entry/"Message");
@@ -321,6 +326,7 @@ END;
 /** The order that belongs to a tracking token; empty when there is none. Opening the link makes it an order of this session. */
 CREATE OR MODIFY MICROFLOW "Web"."FindOrderByToken" ($Token: String) RETURNS "Orders"."CustomerOrder" AS $Order FOLDER 'Order view'
 BEGIN
+  @caption 'No token?'
   IF $Token = empty or trim($Token) = '' THEN
     RETURN empty;
   END IF;

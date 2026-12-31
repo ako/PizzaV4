@@ -1,5 +1,6 @@
 mdl 1;
 -- Generated from ui/01-shell.ui by tools/uigen/uigen.py. Edit that file, not this one.
+/** A line of the cart with its quantity and price. */
 CREATE OR MODIFY SNIPPET "Web"."CartLine" FOLDER 'Cart' (Params: ($Line: "Sales"."CartLine")) {
   htmlelement divCline (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'cline', DynamicClasses: if $Line/IsAvailable then '' else 'unavail') {
     tagcontentcontainer c {
@@ -110,6 +111,7 @@ CREATE OR MODIFY SNIPPET "Web"."CartLine" FOLDER 'Cart' (Params: ($Line: "Sales"
     }
   }
 };
+/** The coupon of the cart: the field, or the code that is applied. */
 CREATE OR MODIFY SNIPPET "Web"."CartCoupon" FOLDER 'Cart' (Params: ($Shell: "Web"."ShellView", $Cart: "Sales"."Cart")) {
   htmlelement divCoupon (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'coupon') {
     tagcontentcontainer c {
@@ -190,6 +192,7 @@ CREATE OR MODIFY SNIPPET "Web"."CartCoupon" FOLDER 'Cart' (Params: ($Shell: "Web
     }
   }
 };
+/** What keeps the cart from being ordered, and what is missing for free delivery. */
 CREATE OR MODIFY SNIPPET "Web"."CartNotices" FOLDER 'Cart' (Params: ($Cart: "Sales"."Cart")) {
   htmlelement divFieldError (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms sm" aria-hidden="true">error</span>Add at least one pizza, side or dessert. Drinks-only orders can''t be deployed.', Class: 'field-error', Visible: $Cart/IsDrinksOnly) {
     attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
@@ -214,6 +217,7 @@ CREATE OR MODIFY SNIPPET "Web"."CartNotices" FOLDER 'Cart' (Params: ($Cart: "Sal
   htmlelement divNotice_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">local_shipping</span><div><span class="gp-c"><code>FREE_DISPATCH</code> unlocked: delivery is free for this order.</span></div>', Class: 'notice success', Visible: $Cart/MissingForFreeDelivery <= 0) {
   }
 };
+/** The amounts of the cart. */
 CREATE OR MODIFY SNIPPET "Web"."CartTotals" FOLDER 'Cart' (Params: ($Shell: "Web"."ShellView", $Cart: "Sales"."Cart")) {
   htmlelement divSumRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'sum-row') {
     tagcontentcontainer c {
@@ -266,6 +270,7 @@ CREATE OR MODIFY SNIPPET "Web"."CartTotals" FOLDER 'Cart' (Params: ($Shell: "Web
     attribute a3 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Go to checkout')
   }
 };
+/** SCR-05, the cart that slides in on every page. */
 CREATE OR MODIFY SNIPPET "Web"."CartDrawer" FOLDER 'Cart' (Params: ($Shell: "Web"."ShellView", $Cart: "Sales"."Cart")) {
   modaldialog dialog (open: $Shell/IsCartOpen, tag: 'aside', overlayClass: 'overlay', scrimClass: 'scrim scrim-drawer', dialogClass: 'drawer', dialogId: '', alert: false, initialFocus: '#close', dismissable: true, onDismiss: CALL NANOFLOW Web.ToggleCart(Shell=$Shell, IsOpen=false), label: 'MANIFEST.LOCK — your cart') {
     template content {
@@ -371,11 +376,13 @@ CREATE OR MODIFY SNIPPET "Web"."CartDrawer" FOLDER 'Cart' (Params: ($Shell: "Web
     }
   }
 };
+/** The line that says that nothing here is real. */
 CREATE OR MODIFY SNIPPET "Web"."DemoBanner" FOLDER 'Shell' {
   htmlelement divDemoBanner (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="txt"><strong>DEMO MODE //</strong> <span class="hide-phone">Payments, kitchen and delivery are simulated. No real orders, no real charges.</span><span class="only-phone">Simulated orders &amp; payments</span></span>', Class: 'demo-banner') {
     attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'note')
   }
 };
+/** The parts all headers share: logo, navigation, cart, phone tabs and messages. */
 CREATE OR MODIFY SNIPPET "Web"."HeaderContent" FOLDER 'Shell' (Params: ($Shell: "Web"."ShellView", $Cart: "Sales"."Cart")) {
   htmlelement headerAppHeader (tagName: '__customTag__', tagNameCustom: 'header', tagUseRepeat: false, tagContentMode: 'container', Class: 'app-header') {
     tagcontentcontainer c {
@@ -488,17 +495,20 @@ CREATE OR MODIFY SNIPPET "Web"."HeaderContent" FOLDER 'Shell' (Params: ($Shell: 
   livepulse pulse (intervalMs: 5000, runOnLoad: false, active: true, onPulse: CALL NANOFLOW Web.WatchReset(Shell=$Shell))
   livepulse pulse_2 (intervalMs: 86400000, runOnLoad: true, active: true, onPulse: CALL NANOFLOW Web.StartShell(Shell=$Shell))
 };
+/** The cart button with the number of items. */
 CREATE OR MODIFY SNIPPET "Web"."HeaderCart" FOLDER 'Shell' (Params: ($Shell: "Web"."ShellView")) {
   DATAVIEW data (DataSource: MICROFLOW Sales.GetSessionCart, Class: 'gp-c') {
     SNIPPETCALL snHeaderContent (Snippet: Web.HeaderContent, Params: (Shell = $Shell, Cart = $currentObject))
   }
 };
+/** Skip to content, for who uses a keyboard. */
 CREATE OR MODIFY SNIPPET "Web"."SkipLink" FOLDER 'Shell' {
   htmlelement aSkipLink (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Skip to main content', Class: 'skip-link') {
     attribute a1 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '#main')
     event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.SkipToMain, eventStopPropagation: true, eventPreventDefault: true)
   }
 };
+/** The files on the left: the parts of the shop and the categories. */
 CREATE OR MODIFY SNIPPET "Web"."SidebarContent" FOLDER 'Shell' (Params: ($Shell: "Web"."ShellView")) {
   htmlelement asideSidebar (tagName: '__customTag__', tagNameCustom: 'aside', tagUseRepeat: false, tagContentMode: 'container', Class: 'sidebar') {
     attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Project Explorer')
@@ -547,6 +557,7 @@ CREATE OR MODIFY SNIPPET "Web"."SidebarContent" FOLDER 'Shell' (Params: ($Shell:
     }
   }
 };
+/** Store line, links and disclaimer of the footer. */
 CREATE OR MODIFY SNIPPET "Web"."FooterContent" FOLDER 'Shell' (Params: ($Shell: "Web"."ShellView")) {
   htmlelement footerAppFooter (tagName: '__customTag__', tagNameCustom: 'footer', tagUseRepeat: false, tagContentMode: 'container', Class: 'app-footer') {
     tagcontentcontainer c {
@@ -610,46 +621,55 @@ CREATE OR MODIFY SNIPPET "Web"."FooterContent" FOLDER 'Shell' (Params: ($Shell: 
     }
   }
 };
+/** The header of the home page. */
 CREATE OR MODIFY SNIPPET "Web"."HeaderHome" FOLDER 'Shell' {
   DATAVIEW data (DataSource: MICROFLOW Web.GetShell(Area='home'), Class: 'gp-c') {
     SNIPPETCALL snHeaderCart (Snippet: Web.HeaderCart, Params: (Shell = $currentObject))
   }
 };
+/** The sidebar of the home page. */
 CREATE OR MODIFY SNIPPET "Web"."SidebarHome" FOLDER 'Shell' {
   DATAVIEW data (DataSource: MICROFLOW Web.GetShell(Area='home'), Class: 'gp-c') {
     SNIPPETCALL snSidebarContent (Snippet: Web.SidebarContent, Params: (Shell = $currentObject))
   }
 };
+/** The header of menu and configurator. */
 CREATE OR MODIFY SNIPPET "Web"."HeaderMenu" FOLDER 'Shell' {
   DATAVIEW data (DataSource: MICROFLOW Web.GetShell(Area='menu'), Class: 'gp-c') {
     SNIPPETCALL snHeaderCart (Snippet: Web.HeaderCart, Params: (Shell = $currentObject))
   }
 };
+/** The sidebar of menu and configurator. */
 CREATE OR MODIFY SNIPPET "Web"."SidebarMenu" FOLDER 'Shell' {
   DATAVIEW data (DataSource: MICROFLOW Web.GetShell(Area='menu'), Class: 'gp-c') {
     SNIPPETCALL snSidebarContent (Snippet: Web.SidebarContent, Params: (Shell = $currentObject))
   }
 };
+/** The header while an order is placed. */
 CREATE OR MODIFY SNIPPET "Web"."HeaderCheckout" FOLDER 'Shell' {
   DATAVIEW data (DataSource: MICROFLOW Web.GetShell(Area='checkout'), Class: 'gp-c') {
     SNIPPETCALL snHeaderCart (Snippet: Web.HeaderCart, Params: (Shell = $currentObject))
   }
 };
+/** The sidebar while an order is placed. */
 CREATE OR MODIFY SNIPPET "Web"."SidebarCheckout" FOLDER 'Shell' {
   DATAVIEW data (DataSource: MICROFLOW Web.GetShell(Area='checkout'), Class: 'gp-c') {
     SNIPPETCALL snSidebarContent (Snippet: Web.SidebarContent, Params: (Shell = $currentObject))
   }
 };
+/** The header of tracking, lookup and receipt. */
 CREATE OR MODIFY SNIPPET "Web"."HeaderTrack" FOLDER 'Shell' {
   DATAVIEW data (DataSource: MICROFLOW Web.GetShell(Area='track'), Class: 'gp-c') {
     SNIPPETCALL snHeaderCart (Snippet: Web.HeaderCart, Params: (Shell = $currentObject))
   }
 };
+/** The sidebar of tracking, lookup and receipt. */
 CREATE OR MODIFY SNIPPET "Web"."SidebarTrack" FOLDER 'Shell' {
   DATAVIEW data (DataSource: MICROFLOW Web.GetShell(Area='track'), Class: 'gp-c') {
     SNIPPETCALL snSidebarContent (Snippet: Web.SidebarContent, Params: (Shell = $currentObject))
   }
 };
+/** The footer of every page. */
 CREATE OR MODIFY SNIPPET "Web"."Footer" FOLDER 'Shell' {
   DATAVIEW data (DataSource: MICROFLOW Web.GetShell(Area='footer'), Class: 'gp-c') {
     SNIPPETCALL snFooterContent (Snippet: Web.FooterContent, Params: (Shell = $currentObject))

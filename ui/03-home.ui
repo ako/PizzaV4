@@ -1,11 +1,13 @@
 // SCR-01 Home
 
+mdl /** The status of an order as a coloured badge. */
 open CREATE OR MODIFY SNIPPET "Web"."StatusBadge" FOLDER 'Shared' (Params: ($Order: "Web"."OrderView"))
   span.badge(:class={$Order/StatusClass} title="{$Order/StatusPlain}")
     span(aria-hidden="true") ●
     | {$Order/StatusLabel}
     span.sr-only ({$Order/StatusPlain})
 
+mdl /** The tags on a card, such as BESTSELLER. */
 open CREATE OR MODIFY SNIPPET "Web"."ProductTags" FOLDER 'Shared' (Params: ($Product: "Catalog"."Product"))
   span.chip(:if={contains($Product/Badges, 'CLASSIC')}) &lt;Classic /&gt;
   span.chip.tag-badge(:if={contains($Product/Badges, 'BEST_SELLER')}) &lt;BestSeller /&gt;
@@ -15,11 +17,13 @@ open CREATE OR MODIFY SNIPPET "Web"."ProductTags" FOLDER 'Shared' (Params: ($Pro
   span.chip.tag-spice(:if={$Product/SpiceLevel = Catalog.SpiceLevel.MEDIUM} title="Spice level: Medium") <span class="ms sm" aria-hidden="true">local_fire_department</span>HOTFIX_SPICY 2/3
   span.chip.tag-spice(:if={$Product/SpiceLevel = Catalog.SpiceLevel.HOT} title="Spice level: Hot") <span class="ms sm" aria-hidden="true">local_fire_department</span>HOTFIX_SPICY 3/3
 
+mdl /** Diet and spice of a product. */
 open CREATE OR MODIFY SNIPPET "Web"."ProductBadges" FOLDER 'Shared' (Params: ($Product: "Catalog"."Product"))
   span.chip.tag-badge(:if={$Product/IsVegan} title="Vegan: no animal products") &lt;Vegan /&gt;
   span.chip.tag-badge(:if={$Product/IsVegetarian and not($Product/IsVegan)} title="Vegetarian") &lt;Vegetarian /&gt;
   +Web.ProductTags(Product={$Product})
 
+mdl /** A card of the carousel on the home page. */
 open CREATE OR MODIFY SNIPPET "Web"."FeaturedCard" FOLDER 'Home' (Params: ($Product: "Catalog"."Product"))
   article.pcard(:class={if $Product/IsOrderable then '' else 'sold-out'})
     div.pcard-head
@@ -44,6 +48,7 @@ open CREATE OR MODIFY SNIPPET "Web"."FeaturedCard" FOLDER 'Home' (Params: ($Prod
       a.btn.btn-ghost(href="/p/configure/{$Product/ModuleKey}" aria-label="Configure {$Product/Name}" @click={CALL NANOFLOW Web.OnConfigure(Product=$Product)})
         span.ms.md(aria-hidden="true") tune
 
+mdl /** The order this session is waiting for, on the home page. */
 open CREATE OR MODIFY SNIPPET "Web"."ActiveOrder" FOLDER 'Home' (Params: ($Order: "Web"."OrderView"))
   a.glass.panel-pad.mt-24(style="display:block;color:inherit;text-decoration:none" href="/p/track/{$Order/Token}" aria-label="Track this order" @click={CALL NANOFLOW Web.OnTrackOrder(View=$Order)})
     div.between
@@ -61,6 +66,7 @@ open CREATE OR MODIFY SNIPPET "Web"."ActiveOrder" FOLDER 'Home' (Params: ($Order
       span.t-small.c-secondary(:if={$Order/IsPaymentFailed}) {$Order/StatusPlain} · open the pipeline to retry the payment
       span.btn.btn-secondary.btn-sm MONITOR PIPELINE →
 
+mdl /** The four live numbers of the kitchen. */
 open CREATE OR MODIFY SNIPPET "Web"."KitchenBoard" FOLDER 'Home' (Params: ($Home: "Web"."HomeView"))
   section.kpis(aria-label="Demo kitchen in numbers")
     div.kpi(role="group" aria-label="{$Home/DeployedHint}")
@@ -95,6 +101,7 @@ open CREATE OR MODIFY SNIPPET "Web"."KitchenBoard" FOLDER 'Home' (Params: ($Home
       div.v {$Home/CouriersText}
       div.units.green(aria-hidden="true") {!$Home/CouriersHtml}
 
+mdl /** The home page: terminal, kitchen board, order in progress and featured modules. */
 open CREATE OR MODIFY SNIPPET "Web"."HomeContent" FOLDER 'Home' (Params: ($Home: "Web"."HomeView"))
   section#active-order(aria-live="polite")
     data(src={$Home/Web.HomeView_OrderView} :if={$Home/Web.HomeView_OrderView != empty})
@@ -117,6 +124,7 @@ open CREATE OR MODIFY SNIPPET "Web"."HomeContent" FOLDER 'Home' (Params: ($Home:
   pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.StartHome(View=$Home)})
   pulse(ms=5000 @pulse={CALL NANOFLOW Web.OnRefreshHome(View=$Home)})
 
+mdl /** SCR-01 Home. */
 open CREATE OR MODIFY PAGE "Web"."Home" (Title: 'Git Pizza MxDev — Architect Your Perfect Crust', Layout: "Web"."AreaHome")
   main#main.content.scr-grid(tabindex="-1")
     div.page

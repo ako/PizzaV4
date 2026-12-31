@@ -32,12 +32,13 @@ function fixValues() {
 
 /** hide: selectors of live values; they keep their place but are not drawn. remove: parts only one side has.
  * part: only this element, for dialogs that lie over another page. */
-async function takePicture(page, { hide = [], remove = [], part, width } = {}) {
+async function takePicture(page, { hide = [], remove = [], heights = {}, part, width } = {}) {
   if (width) await page.setViewportSize({ width, height: HEIGHTS[width] || 900 });
   if (part) await page.setViewportSize({ width: width || page.viewportSize().width, height: 1700 }); // tall enough to show a dialog without scrolling
   let css = CALM;
   if (hide.length) css += `${hide.join(', ')} { visibility: hidden !important; }`;
   if (remove.length) css += `${remove.join(', ')} { display: none !important; }`;
+  for (const [selector, height] of Object.entries(heights)) css += `${selector} { height: ${height}px !important; min-height: 0 !important; max-height: none !important; overflow: hidden !important; }`;
   if (part) css += `${part} { border-radius: 0 !important; }`; // the page behind it shows at rounded corners
   await page.addStyleTag({ content: css });
   await page.evaluate(() => document.fonts.ready);

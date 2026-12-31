@@ -1,6 +1,7 @@
 mdl 1;
 -- SIM-08: demo data, resets, housekeeping and app start.
 CREATE MODULE IF NOT EXISTS "DemoData";
+ALTER MODULE "DemoData" SET DOCUMENTATION 'The data the demo starts with, resets, housekeeping and what happens when the app starts.';
 
 /** Deletes all demo data and loads the seed files of resources/demo-data, with times relative to now. Runs in the caller's transaction and returns the number of orders removed. */
 CREATE OR MODIFY JAVA ACTION "DemoData"."LoadSeed" FOLDER 'Reset' () RETURNS Integer AS $RemovedOrders
@@ -115,6 +116,7 @@ BEGIN
     $IsReset = CALL JAVA ACTION "DemoData"."RunExclusiveReset" (ResetBy = if @"Simulation"."ResetOnStartup" then 'startup' else 'initial seed');
   END IF;
   $Current = CALL MICROFLOW "Simulation"."GetSettings" ();
+  @caption 'Has the speed changed?'
   IF $Current != empty and $Current/"SpeedFactor" != $SpeedFactor THEN
     CALL MICROFLOW "DemoData"."ChangeSpeed" (Settings = $Current, SpeedFactor = $SpeedFactor);
   END IF;

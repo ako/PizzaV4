@@ -155,6 +155,7 @@ END;
 /** The name of a base option as code; "no sauce" and "no cheese" are null (BR-MENU-06). */
 CREATE OR MODIFY MICROFLOW "Catalog"."OptionAsCode" ($Option: "Catalog"."MenuOption") RETURNS String AS $Html FOLDER 'Code block'
 BEGIN
+  @caption 'Nothing to write in code?'
   IF $Option = empty or $Option/"Code" = 'SA-06' or $Option/"Code" = 'CH-04' THEN
     RETURN '<span class="k">null</span>';
   END IF;
@@ -213,6 +214,7 @@ BEGIN
     "PriceText" = $PriceText,
     "ModulePath" = './' + toLowerCase(getKey($Product/"Kind")) + 's/' + $Product/"ModuleKey" + '.ts'
   );
+  @caption 'Is it a pizza?'
   IF $Product/"Kind" = "Catalog"."ProductKind"."PIZZA" THEN
     $Toppings = CALL MICROFLOW "Catalog"."GetRecipeIngredients" (Product = $Product);
     RETRIEVE $Crust FROM $Product/"Catalog"."Product_DefaultCrust";

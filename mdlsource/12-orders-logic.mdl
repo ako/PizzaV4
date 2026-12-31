@@ -209,6 +209,7 @@ BEGIN
     "TaxRatePercent" = $Settings/"TaxRatePercent", "TaxAmount" = $Cart/"TaxAmount", "TipOption" = if $IsDelivery then $Cart/"TipOption" else "Sales"."TipOption"."NONE",
     "TipAmount" = $Cart/"TipAmount", "Total" = $Cart/"Total", "PlacedAt" = [%CurrentDateTime%],
     "Orders"."CustomerOrder_Cart" = if $IsGuest then $Cart else empty);
+  @caption 'Placed by a visitor?'
   IF $IsGuest and $currentUser != empty THEN
     CHANGE $Order ("Orders"."CustomerOrder_Holder" += $currentUser);
   END IF;
@@ -283,6 +284,7 @@ END;
 CREATE OR MODIFY MICROFLOW "Orders"."RetryPayment" ($StaleOrder: "Orders"."CustomerOrder", $Method: Enumeration("Sales"."PaymentMethod"), $TestCard: Enumeration("Sales"."TestCard"), $IsGuest: Boolean) RETURNS Boolean AS $IsStarted FOLDER 'Payment'
 BEGIN
   $Order = CALL JAVA ACTION "Orders"."LockOrder" (Order = $StaleOrder);
+  @caption 'Nothing to retry?'
   IF $Order/"Status" != "Orders"."OrderStatus"."PAYMENT_FAILED" THEN
     RETURN false;
   END IF;
@@ -319,6 +321,7 @@ BEGIN
   IF $Objection != '' THEN
     RETURN $Objection;
   END IF;
+  @caption 'Still in the queue?'
   IF $Order/"Status" = "Orders"."OrderStatus"."QUEUED" THEN
     CALL MICROFLOW "Orders"."CancelOrder" (Order = $Order, ActorType = "Orders"."ActorType"."GUEST", ActorName = 'guest', Reason = 'Cancelled by customer', LogMessage = 'Order rolled back by customer. Refund issued.');
   ELSE

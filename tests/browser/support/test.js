@@ -56,10 +56,10 @@ const test = base.test.extend({
  * a value above the default needs a reason at the place where it is used.
  */
 async function expectLikePrototype(page, name, width, { allowed = 0.025, soft = false } = {}) {
-  const { hide, remove, part } = pages[name];
+  const { hide, remove, heights, part } = pages[name];
   let result;
   for (let attempt = 0; attempt < 3; attempt += 1) { // a live update can fall between fixing the values and the picture
-    const actual = await takePicture(page, { hide, remove, part, width });
+    const actual = await takePicture(page, { hide, remove, heights, part, width });
     const helper = await page.context().newPage();
     result = await comparePictures(helper, readReference(name, width), actual);
     await helper.close();
