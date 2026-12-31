@@ -215,8 +215,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CheckoutContent" FOLDER 'Checkout' (Params:
   div.notice.error.mt-16(:if={$Form/ErrorCount >= 2} role="alert")
     span.ms(aria-hidden="true") error
     div
-      strong Lint failed: {toString($Form/ErrorCount)} env variables need attention.
-      |~
+      strong Lint failed: {toString($Form/ErrorCount)} env variables need attention.~
       span {!$Form/ErrorSummary}
   div.notice.error.mt-16(:if={$Cart/HasUnavailableLines})
     span.ms(aria-hidden="true") block

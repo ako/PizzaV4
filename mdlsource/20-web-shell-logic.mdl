@@ -124,7 +124,7 @@ GRANT EXECUTE ON MICROFLOW "Web"."GetShell" TO "Web"."Guest";
 GRANT EXECUTE ON MICROFLOW "Web"."GetLastResetAt" TO "Web"."Guest";
 GRANT READ *, WRITE ("SearchText", "CouponInput", "CouponError", "IsCouponOpen", "IsCartOpen", "IsClearCartOpen", "IsAllergensOpen", "LastResetAt") ON ENTITY "Web"."ShellView" TO "Web"."Guest";
 
-/** Every 10 seconds: has the demo been reset since this page was loaded? Then the visit starts again. */
+/** Every 5 seconds: has the demo been reset since this page was loaded? Then the visit starts again. */
 CREATE OR MODIFY NANOFLOW "Web"."WatchReset" ($Shell: "Web"."ShellView") FOLDER 'Shell'
 BEGIN
   $LastResetAt = CALL MICROFLOW "Web"."GetLastResetAt" () ON ERROR WITHOUT ROLLBACK BEGIN

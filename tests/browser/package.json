@@ -5,7 +5,7 @@
     "test": "playwright test --trace off",
     "capture": "node support/capture-prototype.js"
   },
-  "dependencies": {
-    "axe-core": "4.10.3"
+  "devDependencies": {
+    "axe-core": "^4.14.1"
   }
 }

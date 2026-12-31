@@ -485,7 +485,7 @@ CREATE OR MODIFY SNIPPET "Web"."HeaderContent" FOLDER 'Shell' (Params: ($Shell: 
     }
   }
   SNIPPETCALL snCartDrawer (Snippet: Web.CartDrawer, Params: (Shell = $Shell, Cart = $Cart))
-  livepulse pulse (intervalMs: 10000, runOnLoad: false, active: true, onPulse: CALL NANOFLOW Web.WatchReset(Shell=$Shell))
+  livepulse pulse (intervalMs: 5000, runOnLoad: false, active: true, onPulse: CALL NANOFLOW Web.WatchReset(Shell=$Shell))
   livepulse pulse_2 (intervalMs: 86400000, runOnLoad: true, active: true, onPulse: CALL NANOFLOW Web.StartShell(Shell=$Shell))
 };
 CREATE OR MODIFY SNIPPET "Web"."HeaderCart" FOLDER 'Shell' (Params: ($Shell: "Web"."ShellView")) {

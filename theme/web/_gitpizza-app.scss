@@ -70,3 +70,6 @@ details.cost > summary::-webkit-details-marker { display: none; }
 
 /* The platform's own error dialog never shows; gitpizza.js opens the error page or shows a message instead (US-289). */
 .mx-dialog, .mx-dialog-backdrop, .mx-underlay { display: none !important; }
+
+// There are no accounts: the sign-in window of the platform never shows, also when no session can be made (US-289).
+.mx-login, .mx-login ~ .mx-underlay, .mx-underlay:has(~ .mx-login) { display: none !important; }

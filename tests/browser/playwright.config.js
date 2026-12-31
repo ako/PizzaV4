@@ -2,7 +2,8 @@
 const { defineConfig } = require('playwright/test');
 
 module.exports = defineConfig({
-  testDir: './stories',
+  testDir: '.',
+  testMatch: ['stories/**/*.spec.js', 'journeys/*.spec.js', 'quality/*.spec.js'],
   globalSetup: './support/global-setup.js',
   outputDir: './results',
   // A runtime without a licence serves six visitors at a time; every test gives its session back.

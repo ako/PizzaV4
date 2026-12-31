@@ -178,7 +178,7 @@ open CREATE OR MODIFY SNIPPET "Web"."HeaderContent" FOLDER 'Shell' (Params: ($Sh
       span.ms(aria-hidden="true") terminal
       | Trace
   +Web.CartDrawer(Shell={$Shell} Cart={$Cart})
-  pulse(ms=10000 @pulse={CALL NANOFLOW Web.WatchReset(Shell=$Shell)})
+  pulse(ms=5000 @pulse={CALL NANOFLOW Web.WatchReset(Shell=$Shell)})
   pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.StartShell(Shell=$Shell)})
 
 open CREATE OR MODIFY SNIPPET "Web"."HeaderCart" FOLDER 'Shell' (Params: ($Shell: "Web"."ShellView"))

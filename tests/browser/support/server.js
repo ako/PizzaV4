@@ -15,16 +15,30 @@ function simulationLog(from = 0) {
 }
 const logPosition = () => fs.readFileSync(logFile, 'utf8').length;
 
+/** What the log tells about one order: a line for every change of status. */
+const orderLog = (number) => simulationLog().filter(({ text }) => text.startsWith(`ORDER ${number} `));
+
 /** Rows of an OQL query as objects. */
 function query(oql) {
   const output = execFileSync(path.join(root, 'mxcli'), ['oql', '-p', path.join(root, 'GitPizza.mpr'), '--json', oql], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   return JSON.parse(output.slice(output.search(/[[{]/)));
 }
 
+/** Changes the local test database directly, for what no visitor can do. */
+function execute(sql, values = {}) {
+  const settings = Object.entries(values).flatMap(([name, value]) => ['-v', `${name}=${value}`]);
+  execFileSync('psql', [process.env.DATABASE_URL || 'postgresql://mendix:mendix@127.0.0.1/gitpizza', '-w', '-v', 'ON_ERROR_STOP=1', ...settings], { input: sql, stdio: ['pipe', 'ignore', 'inherit'] });
+}
+
+/** Runs a test as if the demo has just been reset: only the moment of the last reset changes, not the data. */
+async function withLastReset(run) {
+  execute('UPDATE "simulation$simulationsettings" SET lastresetat = lastresetat + interval \'1 second\';');
+  try { await run(); } finally { execute('UPDATE "simulation$simulationsettings" SET lastresetat = lastresetat - interval \'1 second\';'); }
+}
+
 /** Runs a test while a product cannot be ordered. The shop itself never changes availability while it runs (BR-DEMO-03a). */
 async function whileSoldOut(moduleKey, run) {
-  const setOrderable = (value) => execFileSync('psql', [process.env.DATABASE_URL || 'postgresql://mendix:mendix@127.0.0.1/gitpizza', '-w', '-v', 'ON_ERROR_STOP=1', '-v', `key=${moduleKey}`, '-v', `value=${value}`],
-    { input: 'UPDATE "catalog$product" SET isorderable = :value WHERE modulekey = :\'key\';', stdio: ['pipe', 'ignore', 'inherit'] });
+  const setOrderable = (value) => execute('UPDATE "catalog$product" SET isorderable = :value WHERE modulekey = :\'key\';', { key: moduleKey, value });
   setOrderable(false);
   try { await run(); } finally { setOrderable(true); }
 }
@@ -32,4 +46,4 @@ async function whileSoldOut(moduleKey, run) {
 /** The simulation speed the app runs at; all durations are divided by it. */
 const speed = Number(process.env.SPEED_FACTOR || 10);
 
-module.exports = { simulationLog, logPosition, query, whileSoldOut, speed };
+module.exports = { simulationLog, orderLog, logPosition, query, whileSoldOut, withLastReset, speed };

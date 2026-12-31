@@ -176,6 +176,7 @@
           close.click();
           toast("Could not reach the server. Check your connection and try again.", "error");
         } else {
+          close.click();
           showFailure();
         }
       });

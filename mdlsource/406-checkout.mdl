@@ -630,10 +630,8 @@ CREATE OR MODIFY SNIPPET "Web"."CheckoutContent" FOLDER 'Checkout' (Params: ($Vi
         tagcontentcontainer c {
           htmlelement strong (tagName: '__customTag__', tagNameCustom: 'strong', tagUseRepeat: false, tagContentMode: 'container') {
             tagcontentcontainer c {
-              DYNAMICTEXT text (Content: 'Lint failed: {1} env variables need attention.', ContentParams: ({1} = toString($Form/ErrorCount)))
+              DYNAMICTEXT text (Content: 'Lint failed: {1} env variables need attention. ', ContentParams: ({1} = toString($Form/ErrorCount)))
             }
-          }
-          htmlelement div_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '| ') {
           }
           htmlelement span (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}', tagContentHTMLParams: ({1} = $Form/ErrorSummary)) {
           }
@@ -646,7 +644,7 @@ CREATE OR MODIFY SNIPPET "Web"."CheckoutContent" FOLDER 'Checkout' (Params: ($Vi
       htmlelement spanMs_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'block', Class: 'ms') {
         attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
       }
-      htmlelement div_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+      htmlelement div_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
         tagcontentcontainer c {
           DYNAMICTEXT text_2 (Content: 'Some items in your manifest are no longer available. ')
           htmlelement buttonLinklike (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Review the cart', Class: 'linklike') {
@@ -696,7 +694,7 @@ CREATE OR MODIFY SNIPPET "Web"."CheckoutContent" FOLDER 'Checkout' (Params: ($Vi
   }
   htmlelement divPhoneExec (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'phone-exec') {
     tagcontentcontainer c {
-      htmlelement div_4 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+      htmlelement div_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
         tagcontentcontainer c {
           htmlelement divTMicro_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'EXEC_TOTAL', Class: 't-micro c-muted') {
           }

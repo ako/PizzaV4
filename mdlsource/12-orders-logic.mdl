@@ -108,20 +108,17 @@ END;
 CREATE OR MODIFY MICROFLOW "Orders"."SummarizeErrors" ($Form: "Orders"."CheckoutForm") FOLDER 'Checkout'
 BEGIN
   DECLARE $All String = '';
-  SET $All = $All + (if $Form/"AddressLine1Error" = '' then '' else $Form/"AddressLine1Error" + '|');
-  SET $All = $All + (if $Form/"CityError" = '' then '' else $Form/"CityError" + '|');
-  SET $All = $All + (if $Form/"StateError" = '' then '' else $Form/"StateError" + '|');
-  SET $All = $All + (if $Form/"ZipError" = '' then '' else $Form/"ZipError" + '|');
-  SET $All = $All + (if $Form/"ZoneError" = '' then '' else $Form/"ZoneError" + '|');
-  SET $All = $All + (if $Form/"NameError" = '' then '' else $Form/"NameError" + '|');
-  SET $All = $All + (if $Form/"EmailError" = '' then '' else $Form/"EmailError" + '|');
-  SET $All = $All + (if $Form/"PhoneError" = '' then '' else $Form/"PhoneError" + '|');
+  SET $All = $All + (if $Form/"AddressLine1Error" = '' then '' else '<a class="error-link" href="#ADDRESS_LINE_1">' + $Form/"AddressLine1Error" + '</a>|');
+  SET $All = $All + (if $Form/"CityError" = '' then '' else '<a class="error-link" href="#CITY">' + $Form/"CityError" + '</a>|');
+  SET $All = $All + (if $Form/"StateError" = '' then '' else '<a class="error-link" href="#STATE">' + $Form/"StateError" + '</a>|');
+  SET $All = $All + (if $Form/"ZipError" = '' then '' else '<a class="error-link" href="#ZIP_CODE">' + $Form/"ZipError" + '</a>|');
+  SET $All = $All + (if $Form/"ZoneError" = '' then '' else '<a class="error-link" href="#ZIP_CODE">' + $Form/"ZoneError" + '</a>|');
+  SET $All = $All + (if $Form/"NameError" = '' then '' else '<a class="error-link" href="#CONTACT_NAME">' + $Form/"NameError" + '</a>|');
+  SET $All = $All + (if $Form/"EmailError" = '' then '' else '<a class="error-link" href="#CONTACT_EMAIL">' + $Form/"EmailError" + '</a>|');
+  SET $All = $All + (if $Form/"PhoneError" = '' then '' else '<a class="error-link" href="#CONTACT_PHONE">' + $Form/"PhoneError" + '</a>|');
   SET $All = $All + (if $Form/"PaymentError" = '' then '' else $Form/"PaymentError" + '|');
   DECLARE $ErrorCount Integer = length(replaceAll($All, '[^|]', ''));
-  $Safe = CALL MICROFLOW "Store"."EscapeHtml" (Text = if $ErrorCount = 0 then '' else substring($All, 0, length($All) - 1));
-  @caption 'A message that begins with the name of a field leads to it'
-  DECLARE $Linked String = replaceAll($Safe, '(^|\|)([A-Z][A-Z0-9_]+)( [^|]*)', '$1<a class="error-link" href="#$2">$2$3</a>');
-  CHANGE $Form ("ErrorCount" = $ErrorCount, "ErrorSummary" = replaceAll($Linked, '\|', ' · '));
+  CHANGE $Form ("ErrorCount" = $ErrorCount, "ErrorSummary" = if $ErrorCount = 0 then '' else replaceAll(substring($All, 0, length($All) - 1), '\|', ' · '));
 END;
 
 /** Checks everything the guest typed or chose on the checkout page (BR-DATA-06 to BR-DATA-08). */
