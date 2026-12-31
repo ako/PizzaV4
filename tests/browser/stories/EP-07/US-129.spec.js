@@ -9,7 +9,7 @@ test.describe('US-129 Roll back (cancel) a queued order', () => {
     await page.getByRole('button', { name: 'Cancel order' }).click();
     const question = page.getByRole('alertdialog');
     await expect(question).toContainText(number);
-    await expect(question).toContainText('$26.58 will be refunded to Visa •••• 4242 (simulated).');
+    await expect(question).toContainText('full refund of $26.58 to Visa •••• 4242 (simulated).');
     await question.getByRole('button', { name: 'Cancel order' }).click();
     await shop.expectStatus('ROLLED_BACK');
     await expect(page.getByRole('log')).toContainText('[ROLLBACK] Order rolled back by customer. Refund issued.');

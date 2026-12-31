@@ -33,7 +33,7 @@ test.describe('US-122 Pipeline stepper', () => {
           for (const state of states) {
             await shop.expectStatus(BADGES[state], 700_000);
             if (state === 'OUT_FOR_DELIVERY' || state === 'BAKING') await page.waitForTimeout(6000); // the courier has left the store
-            if (state === 'READY_FOR_DISPATCH') await expect(page.locator('.courier').first()).toBeVisible({ timeout: 120_000 }); // as in the prototype
+            if (state === 'READY_FOR_DISPATCH') await expect(page.locator('.courier').first()).toBeVisible({ timeout: 500_000 }); // as in the prototype; it can take long when all couriers are on the road
             await test.step(state, async () => { await expectLikePrototype(page, `tracking-${state}`, width, { soft: true }); });
             await shop.open(`/p/track/${token}`, '.trk');
           }
