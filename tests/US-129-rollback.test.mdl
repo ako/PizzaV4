@@ -1,0 +1,92 @@
+mdl 1;
+/**
+ * @test US-129 a queued order is cancelled and refunded in full
+ * @expect $Objection = ''
+ * @expect $Now/Status = Orders.OrderStatus.CANCELLED
+ * @expect $Now/PaymentStatus = Orders.PaymentStatus.REFUNDED
+ * @expect $Attempt/RefundId != empty
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test Person', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "AddressLine1" = '500 Howard Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "PaymentMethod" = "Sales"."PaymentMethod"."CARD", "TestCard" = "Sales"."TestCard"."VISA_4242");
+$Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+CALL MICROFLOW "Simulation"."SettlePayment" (Order = $Order);
+$Objection = CALL MICROFLOW "Orders"."RollbackByGuest" (StaleOrder = $Order);
+$Now = CALL JAVA ACTION "Orders"."LockOrder" (Order = $Order);
+RETRIEVE $Attempt FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order] SORT BY "AttemptNumber" DESC FIRST;
+/
+
+/**
+ * @test US-108 an unpaid order is cancelled without a refund
+ * @expect $Objection = ''
+ * @expect $Now/Status = Orders.OrderStatus.CANCELLED
+ * @expect $Now/PaymentStatus = Orders.PaymentStatus.UNPAID
+ * @expect $Attempt/RefundId = empty
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test Person', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "AddressLine1" = '500 Howard Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "PaymentMethod" = "Sales"."PaymentMethod"."CARD", "TestCard" = "Sales"."TestCard"."VISA_0002");
+$Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+CALL MICROFLOW "Simulation"."SettlePayment" (Order = $Order);
+$Objection = CALL MICROFLOW "Orders"."RollbackByGuest" (StaleOrder = $Order);
+$Now = CALL JAVA ACTION "Orders"."LockOrder" (Order = $Order);
+RETRIEVE $Attempt FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order] SORT BY "AttemptNumber" DESC FIRST;
+/
+
+/**
+ * @test US-285 the second rollback is refused and refunds nothing
+ * @expect $Second = 'This order is already ROLLED_BACK.'
+ * @expect $Count = 1
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test Person', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "AddressLine1" = '500 Howard Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "PaymentMethod" = "Sales"."PaymentMethod"."CARD", "TestCard" = "Sales"."TestCard"."VISA_4242");
+$Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+CALL MICROFLOW "Simulation"."SettlePayment" (Order = $Order);
+$First = CALL MICROFLOW "Orders"."RollbackByGuest" (StaleOrder = $Order);
+$Second = CALL MICROFLOW "Orders"."RollbackByGuest" (StaleOrder = $Order);
+RETRIEVE $Rows FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order];
+$Count = COUNT $Rows;
+/
+
+/**
+ * @test US-130 no rollback in BAKING
+ * @expect $Message = 'ROLLBACK REJECTED — your order is already in the oven.'
+ */
+$Message = CALL MICROFLOW "Orders"."GetRollbackObjection" (Status = "Orders"."OrderStatus"."BAKING");
+/
+
+/**
+ * @test US-130 no rollback in READY_FOR_DISPATCH
+ * @expect $Message = 'ROLLBACK REJECTED — your order is already packed.'
+ */
+$Message = CALL MICROFLOW "Orders"."GetRollbackObjection" (Status = "Orders"."OrderStatus"."READY_FOR_DISPATCH");
+/
+
+/**
+ * @test US-130 no rollback in OUT_FOR_DELIVERY
+ * @expect $Message = 'ROLLBACK REJECTED — your order is already on its way.'
+ */
+$Message = CALL MICROFLOW "Orders"."GetRollbackObjection" (Status = "Orders"."OrderStatus"."OUT_FOR_DELIVERY");
+/
