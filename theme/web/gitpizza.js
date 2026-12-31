@@ -109,6 +109,14 @@
       }
     });
   }
+  /* The list of the platform between a tab list and its tabs means nothing to a screen reader. */
+  function plainLists() {
+    document.querySelectorAll("[role=tablist] :is(ul, li):not([role])").forEach(function (element) {
+      element.setAttribute("role", "none");
+      element.removeAttribute("tabindex");
+    });
+  }
+  new MutationObserver(plainLists).observe(document.documentElement, { childList: true, subtree: true });
   new MutationObserver(linkMessages).observe(document.documentElement, { childList: true, subtree: true });
 
   /* A message in the summary of a form leads to its field. */

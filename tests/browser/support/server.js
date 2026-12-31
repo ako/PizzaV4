@@ -13,10 +13,11 @@ function simulationLog(from = 0) {
     .filter(Boolean)
     .map((match) => ({ time: Date.parse(match[1].replace(' ', 'T')), text: match[2] }));
 }
+const sinceReset = () => { const lines = simulationLog(); return lines.slice(lines.findLastIndex(({ text }) => text.startsWith('RESET end')) + 1); };
 const logPosition = () => fs.readFileSync(logFile, 'utf8').length;
 
-/** What the log tells about one order: a line for every change of status. */
-const orderLog = (number) => simulationLog().filter(({ text }) => text.startsWith(`ORDER ${number} `));
+/** What the log tells about one order since the last reset (which gives numbers out again): a line for every change of status. */
+const orderLog = (number) => sinceReset().filter(({ text }) => text.startsWith(`ORDER ${number} `));
 
 /** Rows of an OQL query as objects. */
 function query(oql) {
