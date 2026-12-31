@@ -1,0 +1,42 @@
+mdl 1;
+/**
+ * @test US-133 number with prefix
+ * @expect $Order/OrderNumber = 1014
+ */
+$Order = CALL MICROFLOW "Web"."FindOrderByNumber" (NumberText = 'MX-1014', Email = 'jordan.lee@example.com');
+/
+
+/**
+ * @test US-133 lower case, spaces and capitals
+ * @expect $Order/OrderNumber = 1014
+ */
+$Order = CALL MICROFLOW "Web"."FindOrderByNumber" (NumberText = '  mx-1014 ', Email = ' Jordan.Lee@Example.com ');
+/
+
+/**
+ * @test US-133 number only
+ * @expect $Order/OrderNumber = 1014
+ */
+$Order = CALL MICROFLOW "Web"."FindOrderByNumber" (NumberText = '1014', Email = 'jordan.lee@example.com');
+/
+
+/**
+ * @test US-133 wrong email
+ * @expect $Order = empty
+ */
+$Order = CALL MICROFLOW "Web"."FindOrderByNumber" (NumberText = 'MX-1014', Email = 'someone@example.com');
+/
+
+/**
+ * @test US-133 unknown number
+ * @expect $Order = empty
+ */
+$Order = CALL MICROFLOW "Web"."FindOrderByNumber" (NumberText = 'MX-9999', Email = 'jordan.lee@example.com');
+/
+
+/**
+ * @test US-133 no number
+ * @expect $Order = empty
+ */
+$Order = CALL MICROFLOW "Web"."FindOrderByNumber" (NumberText = 'abc', Email = 'jordan.lee@example.com');
+/
