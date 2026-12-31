@@ -51,7 +51,7 @@ The skipped tests need normal speed or the app to themselves; they are in the th
 The failed test (US-247) expected a trip of 172 / 10 seconds to be rounded to 17; the specification rounds up, to 18, and so does the app. With the right number it passed six times in a row. The whole run was not repeated after that.
 The nine microflows not reached build the demo data. They run from Java when the app starts, which the report cannot see.
 
-The pictures are compared pixel by pixel. A picture passes when at most 0.025 % of its pixels differ, and both have the same size. Order numbers, hashes and times get fixed values first; live figures are hidden or get a fixed height.
+The pictures are compared pixel by pixel. A picture passes when at most 0.025 % of its pixels differ visibly. A shift of one pixel and a small colour difference (60 in total over red, green and blue) do not count, because the edges of letters are smoothed differently. The size of the pictures is not checked by itself. Order numbers, hashes and times get fixed values first; live figures are hidden or get a fixed height.
 
 `mxcli verify` passes with 19 accepted lint findings (5 warnings, 14 info; `verify-baseline/lint.json`).
 
