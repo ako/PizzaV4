@@ -140,13 +140,13 @@ open CREATE OR MODIFY SNIPPET "Web"."Configurator" FOLDER 'Configurator' (Params
     pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.OnConfigurationMissing})
 
 open CREATE OR MODIFY PAGE "Web"."Configure" (Title: 'Pizza configurator — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'configure/{ModuleKey}', Params: ($ModuleKey: String))
-  main#main.content(tabindex="-1")
+  main#main.content.scr-03(tabindex="-1")
     div.page
       data(src={MICROFLOW Web.GetConfiguration(ModuleKey=$ModuleKey)})
         +Web.Configurator(View={$currentObject})
 
 open CREATE OR MODIFY PAGE "Web"."EditLine" (Title: 'Pizza configurator — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'edit/{LineNumber}', Params: ($LineNumber: Integer))
-  main#main.content(tabindex="-1")
+  main#main.content.scr-03(tabindex="-1")
     div.page
       data(src={MICROFLOW Web.GetLineConfiguration(LineNumber=$LineNumber)})
         +Web.Configurator(View={$currentObject})

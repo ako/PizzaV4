@@ -43,7 +43,7 @@ open CREATE OR MODIFY SNIPPET "Web"."ContactFields" FOLDER 'Checkout' (Params: (
           span.ms.sm(aria-hidden="true") error
           | {$Form/EmailError}
       div.field.s3(:class={if $Form/PhoneError != empty and $Form/PhoneError != '' then 'invalid' else ''})
-        % TEXTBOX $NAME (Label: 'CONTACT_PHONE', Attribute: ContactPhone, SubmitBehaviour: WhileEditing, SubmitOnInputDelay: 300, OnChange: CALL NANOFLOW Web.OnTypeCheckout(View=$View, Form=$Form, IsZip=false), Class: 'gp-field gp-prompt', Placeholder: '(415) 555-0128', Autocomplete: true, AutocompletePurpose: TelephoneNumber, AriaRequired: true)
+        % TEXTBOX $NAME (Label: 'CONTACT_PHONE', Attribute: ContactPhone, SubmitBehaviour: WhileEditing, SubmitOnInputDelay: 300, OnChange: CALL NANOFLOW Web.OnTypeCheckout(View=$View, Form=$Form, IsZip=false), Class: 'gp-field gp-prompt', Placeholder: '(415) 555-0128', Autocomplete: true, AutocompletePurpose: TelephoneNumber, AriaRequired: true, OnLeave: CALL MICROFLOW Web.FormatContact(Form=$Form))
         div.field-error(:if={$Form/PhoneError != empty and $Form/PhoneError != ''} role="alert")
           span.ms.sm(aria-hidden="true") error
           | {$Form/PhoneError}
@@ -77,9 +77,9 @@ open CREATE OR MODIFY SNIPPET "Web"."CheckoutDestination" FOLDER 'Checkout' (Par
       span.ms(aria-hidden="true") wrong_location
       div
         strong {$View/ZoneText}
-        |  We deliver to {$View/ServedZips}. Choose another address or switch to pickup.
-        div.mt-8
-          button.btn.btn-ghost.btn-sm(@click={CALL NANOFLOW Web.OnChooseOrderType(View=$View, Cart=$Cart, OrderType=Sales.OrderType.PICKUP)}) Switch to pickup
+        |  We deliver to {$View/ServedZips}. Choose another address or~
+        button.linklike(@click={CALL NANOFLOW Web.OnChooseOrderType(View=$View, Cart=$Cart, OrderType=Sales.OrderType.PICKUP)}) switch to pickup
+        | .
     div.notice.warn.mt-16(:if={$Cart/MissingForDelivery > 0})
       span.ms(aria-hidden="true") warning
       div Delivery requires a subtotal of $15.00. Add {$Cart/MissingForDeliveryText} more or choose pickup.
@@ -175,7 +175,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CheckoutSummary" FOLDER 'Checkout' (Params:
           span.q {toString($currentObject/Quantity)}×
           div(style="flex:1;min-width:0")
             div {$currentObject/ProductName}
-            div.t-micro.c-muted {$currentObject/ModsInline}
+            div.t-micro.c-muted {replaceAll($currentObject/ModsInline, ', ', ' · ')}
           span {$currentObject/LineTotalText}
     div.t-small.mt-8(:if={$Cart/CouponCode != empty and $Cart/CouponCode != ''} :class={if $Cart/CouponState = Sales.CouponState.APPLIED then 'c-green' else 'c-warn'}) $ coupon --apply {$Cart/CouponCode} → {$Cart/CouponMessage}
     div.mt-16
@@ -267,7 +267,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CheckoutLoader" FOLDER 'Checkout' (Params: 
     +Web.CheckoutCart(View={$View} Form={$currentObject})
 
 open CREATE OR MODIFY PAGE "Web"."Checkout" (Title: 'Checkout — Git Pizza MxDev', Layout: "Web"."AreaCheckout", Url: 'checkout')
-  main#main.content(tabindex="-1")
+  main#main.content.scr-06(tabindex="-1")
     div.page
       data(src={MICROFLOW Web.GetCheckout()})
         +Web.CheckoutLoader(View={$currentObject})

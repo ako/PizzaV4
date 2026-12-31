@@ -110,7 +110,7 @@ CREATE OR MODIFY SNIPPET "Web"."ContactFields" FOLDER 'Checkout' (Params: ($View
         }
         htmlelement divField_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'field s3', DynamicClasses: if $Form/PhoneError != empty and $Form/PhoneError != '' then 'invalid' else '') {
           tagcontentcontainer c {
-            TEXTBOX w_3 (Label: 'CONTACT_PHONE', Attribute: ContactPhone, SubmitBehaviour: WhileEditing, SubmitOnInputDelay: 300, OnChange: CALL NANOFLOW Web.OnTypeCheckout(View=$View, Form=$Form, IsZip=false), Class: 'gp-field gp-prompt', Placeholder: '(415) 555-0128', Autocomplete: true, AutocompletePurpose: TelephoneNumber, AriaRequired: true)
+            TEXTBOX w_3 (Label: 'CONTACT_PHONE', Attribute: ContactPhone, SubmitBehaviour: WhileEditing, SubmitOnInputDelay: 300, OnChange: CALL NANOFLOW Web.OnTypeCheckout(View=$View, Form=$Form, IsZip=false), Class: 'gp-field gp-prompt', Placeholder: '(415) 555-0128', Autocomplete: true, AutocompletePurpose: TelephoneNumber, AriaRequired: true, OnLeave: CALL MICROFLOW Web.FormatContact(Form=$Form))
             htmlelement divFieldError_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'field-error', Visible: $Form/PhoneError != empty and $Form/PhoneError != '') {
               attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
               tagcontentcontainer c {
@@ -208,15 +208,12 @@ CREATE OR MODIFY SNIPPET "Web"."CheckoutDestination" FOLDER 'Checkout' (Params: 
                   DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $View/ZoneText))
                 }
               }
-              DYNAMICTEXT text_3 (Content: ' We deliver to {1}. Choose another address or switch to pickup.', ContentParams: ({1} = $View/ServedZips))
-              htmlelement divMt8_1 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'mt-8') {
-                tagcontentcontainer c {
-                  htmlelement buttonBtn (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Switch to pickup', Class: 'btn btn-ghost btn-sm') {
-                    attribute a1 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
-                    event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnChooseOrderType(View=$View, Cart=$Cart, OrderType=Sales.OrderType.PICKUP), eventStopPropagation: true, eventPreventDefault: true)
-                  }
-                }
+              DYNAMICTEXT text_3 (Content: ' We deliver to {1}. Choose another address or ', ContentParams: ({1} = $View/ServedZips))
+              htmlelement buttonLinklike (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'switch to pickup', Class: 'linklike') {
+                attribute a1 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+                event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnChooseOrderType(View=$View, Cart=$Cart, OrderType=Sales.OrderType.PICKUP), eventStopPropagation: true, eventPreventDefault: true)
               }
+              DYNAMICTEXT text_4 (Content: '.')
             }
           }
         }
@@ -228,7 +225,7 @@ CREATE OR MODIFY SNIPPET "Web"."CheckoutDestination" FOLDER 'Checkout' (Params: 
           }
           htmlelement div_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
             tagcontentcontainer c {
-              DYNAMICTEXT text_4 (Content: 'Delivery requires a subtotal of $15.00. Add {1} more or choose pickup.', ContentParams: ({1} = $Cart/MissingForDeliveryText))
+              DYNAMICTEXT text_5 (Content: 'Delivery requires a subtotal of $15.00. Add {1} more or choose pickup.', ContentParams: ({1} = $Cart/MissingForDeliveryText))
             }
           }
         }
@@ -244,7 +241,7 @@ CREATE OR MODIFY SNIPPET "Web"."CheckoutDestination" FOLDER 'Checkout' (Params: 
       htmlelement pTSmall (tagName: 'p', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-muted') {
         attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'margin-bottom:0')
         tagcontentcontainer c {
-          DYNAMICTEXT text_5 (Content: '{1}', ContentParams: ({1} = $View/ReadyText))
+          DYNAMICTEXT text_6 (Content: '{1}', ContentParams: ({1} = $View/ReadyText))
         }
       }
     }
@@ -488,7 +485,7 @@ CREATE OR MODIFY SNIPPET "Web"."CheckoutSummary" FOLDER 'Checkout' (Params: ($Vi
                     }
                     htmlelement divTMicro (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-muted') {
                       tagcontentcontainer c {
-                        DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $currentObject/ModsInline))
+                        DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = replaceAll($currentObject/ModsInline, ', ', ' · ')))
                       }
                     }
                   }
@@ -753,7 +750,7 @@ CREATE OR MODIFY SNIPPET "Web"."CheckoutLoader" FOLDER 'Checkout' (Params: ($Vie
   }
 };
 CREATE OR MODIFY PAGE "Web"."Checkout" (Title: 'Checkout — Git Pizza MxDev', Layout: "Web"."AreaCheckout", Url: 'checkout') {
-  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content') {
+  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-06') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
     attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
     tagcontentcontainer c {

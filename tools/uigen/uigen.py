@@ -11,7 +11,7 @@ Syntax (one node per line, children indented by two spaces):
     mdl <text>                    literal MDL at top level (grants, statements)
     open <text>                   literal MDL header, the indented body becomes `{ ... }`
     tag.cls#id(k="lit" k={expr} @click={action} :if={cond} :class={expr} :each={datasource}) text
-    | text                        text node; a closing ~ keeps a space at the end
+    | text                        text node; a closing ~ keeps a space at the end, also after an element
     +Module.Snippet(P={$x})       snippet call
     data(src={$Obj})              data view (transparent wrapper)
     dialog(...) / pulse(...)      the two GitPizza widgets
@@ -119,6 +119,8 @@ def parse_line(s, line):
     if i < len(s) and s[i] == "(":
         n.attrs, i = parse_attrs(s, i + 1)
     n.text = s[i:].strip()
+    if n.text.endswith("~"):
+        n.text = n.text[:-1] + " "
     links = [v for k, _, v in n.attrs if k == "go"]
     if links:
         url, page = GO[links[0]]

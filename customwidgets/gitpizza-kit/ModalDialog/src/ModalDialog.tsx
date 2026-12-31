@@ -17,6 +17,7 @@ export function ModalDialog(props: ModalDialogContainerProps): ReactElement | nu
 function OpenDialog(props: ModalDialogContainerProps): ReactElement {
     const ref = useRef<HTMLElement>(null);
     const { initialFocus } = props;
+    const dismissRef = useRef<() => void>(() => undefined);
 
     useEffect(() => {
         const opener = document.activeElement as HTMLElement | null;
@@ -28,8 +29,18 @@ function OpenDialog(props: ModalDialogContainerProps): ReactElement {
             }
         }, 30);
         document.body.classList.add("dialog-open");
+        // Escape also closes the topmost dialog when the focus is not (yet) inside it.
+        const onEscape = (event: globalThis.KeyboardEvent): void => {
+            const dialogs = document.querySelectorAll("[data-gp-dialog]");
+            const isOutside = !(event.target instanceof Element && event.target.closest("[data-gp-dialog]"));
+            if (event.key === "Escape" && isOutside && dialogs[dialogs.length - 1] === ref.current) {
+                dismissRef.current();
+            }
+        };
+        document.addEventListener("keydown", onEscape);
         return () => {
             window.clearTimeout(timer);
+            document.removeEventListener("keydown", onEscape);
             if (!document.querySelector("[data-gp-dialog]")) {
                 document.body.classList.remove("dialog-open");
             }
@@ -39,11 +50,26 @@ function OpenDialog(props: ModalDialogContainerProps): ReactElement {
         };
     }, [initialFocus]);
 
+    // The action cannot run while the one that opened the dialog is still busy: it is kept until it can.
+    const isDismissWanted = useRef(false);
     const dismiss = (): void => {
-        if (props.dismissable.value && props.onDismiss?.canExecute) {
-            props.onDismiss.execute();
+        if (props.dismissable.status === "loading") {
+            isDismissWanted.current = true;
+        } else if (props.dismissable.value && props.onDismiss) {
+            isDismissWanted.current = !props.onDismiss.canExecute;
+            if (props.onDismiss.canExecute) {
+                props.onDismiss.execute();
+            }
+        } else {
+            isDismissWanted.current = false;
         }
     };
+    useEffect(() => {
+        if (isDismissWanted.current && props.onDismiss?.canExecute) {
+            dismissRef.current();
+        }
+    });
+    dismissRef.current = dismiss;
     const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
         if (event.key === "Escape") {
             event.stopPropagation();

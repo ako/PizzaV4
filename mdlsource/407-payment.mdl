@@ -80,13 +80,13 @@ CREATE OR MODIFY SNIPPET "Web"."PaymentChoices" FOLDER 'Payment' (Params: ($View
         attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
         attribute a2 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpression: if $View/Method = Sales.PaymentMethod.APPLE_PAY then 'true' else 'false')
         attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
-        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.APPLE_PAY, TestCard=empty), eventStopPropagation: true, eventPreventDefault: true)
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.APPLE_PAY, TestCard=Sales.TestCard.VISA_4242), eventStopPropagation: true, eventPreventDefault: true)
       }
       htmlelement buttonOpt_2 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms c-primary" aria-hidden="true">account_balance_wallet</span><span class="o-title" style="flex:1">Google Pay</span><span class="badge st-deployed">Approves</span>', Class: 'opt') {
         attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
         attribute a2 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpression: if $View/Method = Sales.PaymentMethod.GOOGLE_PAY then 'true' else 'false')
         attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
-        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.GOOGLE_PAY, TestCard=empty), eventStopPropagation: true, eventPreventDefault: true)
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.GOOGLE_PAY, TestCard=Sales.TestCard.VISA_4242), eventStopPropagation: true, eventPreventDefault: true)
       }
       htmlelement buttonOpt_3 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms c-primary" aria-hidden="true">credit_card</span><span class="o-title" style="flex:1">Visa •••• 4242</span><span class="badge st-deployed">Approves</span>', Class: 'opt') {
         attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
@@ -487,7 +487,7 @@ CREATE OR MODIFY SNIPPET "Web"."ConfirmationBody" FOLDER 'Payment' (Params: ($Vi
             }
           }
           SNIPPETCALL snConfirmationTiles (Snippet: Web.ConfirmationTiles, Params: (View = $View, OrderView = $OrderView))
-          htmlelement divTerm (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div class="term-bar"><span class="ms sm c-green" aria-hidden="true">terminal</span><span>PIPELINE_STREAMS // STDOUT</span><span style="margin-left:auto" class="c-green"><span class="live-dot" aria-hidden="true"></span> LIVE</span></div><div class="term-body">{1}</div>', tagContentHTMLParams: ({1} = $OrderView/LogHtml), Class: 'term') {
+          htmlelement divTerm (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div class="term-bar"><span class="ms sm c-green" aria-hidden="true">terminal</span><span>PIPELINE_STREAMS // STDOUT</span><span style="margin-left:auto" class="c-green"><span class="live-dot" aria-hidden="true"></span> LIVE</span></div><div class="term-body">{1}</div>', tagContentHTMLParams: ({1} = $View/LogHtml), Class: 'term') {
           }
           htmlelement divPanel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad') {
             tagcontentcontainer c {

@@ -131,11 +131,19 @@ END;
 CREATE OR MODIFY NANOFLOW "Web"."OnApplyCoupon" ($Shell: "Web"."ShellView") FOLDER 'Cart'
 BEGIN
   $Result = CALL MICROFLOW "Web"."ApplyCouponCode" (Code = $Shell/"CouponInput");
-  CHANGE $Shell ("CouponError" = if $Result/"IsAttached" then '' else $Result/"Message", "CouponInput" = if $Result/"IsAttached" then '' else $Shell/"CouponInput") REFRESH;
+  CHANGE $Shell ("CouponError" = if $Result/"IsAttached" then '' else $Result/"Message", "CouponInput" = if $Result/"IsAttached" then '' else $Shell/"CouponInput", "IsCouponOpen" = $Shell/"IsCouponOpen" and not($Result/"IsAttached")) REFRESH;
   IF not($Result/"IsAttached") THEN
     CALL JAVASCRIPT ACTION "Web"."FocusElement" (Selector = '.coupon input');
   END IF;
 END;
+
+/** Shows or hides the field for another code while a coupon is attached (US-068). */
+CREATE OR MODIFY NANOFLOW "Web"."ToggleCouponField" ($Shell: "Web"."ShellView") FOLDER 'Cart'
+BEGIN
+  CHANGE $Shell ("IsCouponOpen" = not($Shell/"IsCouponOpen"), "CouponError" = '') REFRESH;
+  CALL JAVASCRIPT ACTION "Web"."FocusElement" (Selector = '.coupon input');
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."ToggleCouponField" TO "Web"."Guest";
 
 CREATE OR MODIFY NANOFLOW "Web"."OnRemoveCoupon" ($Cart: "Sales"."Cart") FOLDER 'Cart'
 BEGIN

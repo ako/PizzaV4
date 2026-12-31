@@ -472,7 +472,7 @@ CREATE OR MODIFY SNIPPET "Web"."Configurator" FOLDER 'Configurator' (Params: ($V
   }
 };
 CREATE OR MODIFY PAGE "Web"."Configure" (Title: 'Pizza configurator — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'configure/{ModuleKey}', Params: ($ModuleKey: String)) {
-  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content') {
+  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-03') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
     attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
     tagcontentcontainer c {
@@ -487,7 +487,7 @@ CREATE OR MODIFY PAGE "Web"."Configure" (Title: 'Pizza configurator — Git Pizz
   }
 };
 CREATE OR MODIFY PAGE "Web"."EditLine" (Title: 'Pizza configurator — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'edit/{LineNumber}', Params: ($LineNumber: Integer)) {
-  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content') {
+  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-03') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
     attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
     tagcontentcontainer c {

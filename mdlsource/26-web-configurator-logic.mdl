@@ -455,12 +455,19 @@ BEGIN
   CALL MICROFLOW "Web"."UpdateConfiguration" (View = $View);
 END;
 
-/** Build & Deploy: saves and returns to the page the configurator was opened from. */
+/** Build & Deploy: saves and returns to the page the configurator was opened from, or to the menu when it was opened by its address. */
 CREATE OR MODIFY NANOFLOW "Web"."OnSaveConfiguration" ($View: "Web"."ConfigView") FOLDER 'Configurator'
 BEGIN
   $Result = CALL MICROFLOW "Web"."SaveConfiguration" (View = $View);
   CALL NANOFLOW "Web"."TellImported" (Result = $Result);
-  IF $Result/"IsSuccess" THEN
+  IF not($Result/"IsSuccess") THEN
+    RETURN;
+  END IF;
+  @caption 'Opened by its address?'
+  $IsFirstPage = CALL JAVASCRIPT ACTION "Web"."IsFirstPage" ();
+  IF $IsFirstPage THEN
+    SHOW PAGE "Web"."Menu" ();
+  ELSE
     CLOSE PAGE;
   END IF;
 END;

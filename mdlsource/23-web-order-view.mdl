@@ -143,7 +143,7 @@ BEGIN
     IF $Limit = 0 or $Position > $Count - $Limit THEN
       $Class = CALL MICROFLOW "Web"."GetTagClass" (Entry = $Entry);
       $Message = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Entry/"Message");
-      SET $Html = $Html + '<div class="log-line"><span class="ts">[' + formatDateTime($Entry/"LoggedAt", 'HH:mm:ss') + ']</span><span class="tag ' + $Class + '">[' + $Entry/"Tag" + ']</span><span>' + $Message + '</span></div>';
+      SET $Html = $Html + '<div class="log-line"><span class="ts">[' + formatDateTime($Entry/"LoggedAt", 'HH:mm:ss') + ']</span> <span class="tag ' + $Class + '">[' + $Entry/"Tag" + ']</span> <span>' + $Message + '</span></div>';
     END IF;
   END LOOP;
   RETURN $Html;

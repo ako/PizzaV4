@@ -120,8 +120,13 @@ CREATE OR MODIFY SNIPPET "Web"."CartCoupon" FOLDER 'Cart' (Params: ($Shell: "Web
         tagcontentcontainer c {
           htmlelement divBetween (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'between') {
             tagcontentcontainer c {
-              htmlelement spanCPrimary (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-primary') {
+              htmlelement buttonLinklike (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'container', Class: 'linklike c-primary') {
                 attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'font-weight:700')
+                attribute a2 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Replace this coupon')
+                attribute a3 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Replace coupon {1}', attributeValueTemplateParams: ({1} = $Cart/CouponCode))
+                attribute a4 (attributeName: 'aria-expanded', attributeValueType: 'expression', attributeValueExpression: if $Shell/IsCouponOpen then 'true' else 'false')
+                attribute a5 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+                event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.ToggleCouponField(Shell=$Shell), eventStopPropagation: true, eventPreventDefault: true)
                 tagcontentcontainer c {
                   DYNAMICTEXT text (Content: '{1}', ContentParams: ({1} = $Cart/CouponCode))
                 }
@@ -161,7 +166,7 @@ CREATE OR MODIFY SNIPPET "Web"."CartCoupon" FOLDER 'Cart' (Params: ($Shell: "Web
           }
         }
       }
-      htmlelement divCouponForm (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'coupon-form') {
+      htmlelement divCouponForm (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'coupon-form', DynamicClasses: if $Cart/CouponState = Sales.CouponState.NONE then '' else 'mt-8', Visible: $Cart/CouponState = Sales.CouponState.NONE or $Shell/IsCouponOpen) {
         tagcontentcontainer c {
           DATAVIEW data (DataSource: $Shell, Class: 'gp-c') {
             TEXTBOX w (Label: 'Coupon code', Attribute: CouponInput, Placeholder: 'CODE', Class: 'gp-field gp-sr-label', Autocomplete: false, SubmitBehaviour: WhileEditing, OnEnterKeyPress: CALL NANOFLOW Web.OnApplyCoupon(Shell=$Shell))
@@ -209,7 +214,7 @@ CREATE OR MODIFY SNIPPET "Web"."CartNotices" FOLDER 'Cart' (Params: ($Cart: "Sal
   htmlelement divNotice_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">local_shipping</span><div><span class="gp-c"><code>FREE_DISPATCH</code> unlocked: delivery is free for this order.</span></div>', Class: 'notice success', Visible: $Cart/MissingForFreeDelivery <= 0) {
   }
 };
-CREATE OR MODIFY SNIPPET "Web"."CartTotals" FOLDER 'Cart' (Params: ($Cart: "Sales"."Cart")) {
+CREATE OR MODIFY SNIPPET "Web"."CartTotals" FOLDER 'Cart' (Params: ($Shell: "Web"."ShellView", $Cart: "Sales"."Cart")) {
   htmlelement divSumRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'sum-row') {
     tagcontentcontainer c {
       htmlelement spanLbl (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Dependencies Subtotal', Class: 'lbl') {
@@ -251,9 +256,9 @@ CREATE OR MODIFY SNIPPET "Web"."CartTotals" FOLDER 'Cart' (Params: ($Cart: "Sale
     }
   }
   htmlelement aBtn (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">rocket_launch</span>PROCEED TO ./checkout.yml', Class: 'btn btn-primary btn-block btn-lg mt-16', Visible: not($Cart/HasUnavailableLines or $Cart/IsDrinksOnly)) {
-    attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Go to checkout')
-    attribute a2 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/checkout')
-    event e1 (eventName: 'onClick', eventAction: SHOW PAGE Web.Checkout, eventStopPropagation: true, eventPreventDefault: true)
+    attribute a1 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/checkout')
+    attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Go to checkout')
+    event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnCartToCheckout(Shell=$Shell), eventStopPropagation: true, eventPreventDefault: true)
   }
   htmlelement aBtn_2 (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">rocket_launch</span>PROCEED TO ./checkout.yml', Class: 'btn btn-primary btn-block btn-lg mt-16 is-disabled', Visible: $Cart/HasUnavailableLines or $Cart/IsDrinksOnly) {
     attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'link')
@@ -315,7 +320,7 @@ CREATE OR MODIFY SNIPPET "Web"."CartDrawer" FOLDER 'Cart' (Params: ($Shell: "Web
         tagcontentcontainer c {
           htmlelement aBtn (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">terminal</span>git checkout menu', Class: 'btn btn-primary btn-block btn-lg') {
             attribute a1 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/menu')
-            event e1 (eventName: 'onClick', eventAction: SHOW PAGE Web.Menu, eventStopPropagation: true, eventPreventDefault: true)
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnCartToMenu(Shell=$Shell), eventStopPropagation: true, eventPreventDefault: true)
           }
         }
       }
@@ -336,7 +341,7 @@ CREATE OR MODIFY SNIPPET "Web"."CartDrawer" FOLDER 'Cart' (Params: ($Shell: "Web
       }
       htmlelement divDrawerFoot_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'drawer-foot', Visible: $Cart/ItemCount > 0) {
         tagcontentcontainer c {
-          SNIPPETCALL snCartTotals (Snippet: Web.CartTotals, Params: (Cart = $Cart))
+          SNIPPETCALL snCartTotals (Snippet: Web.CartTotals, Params: (Shell = $Shell, Cart = $Cart))
         }
       }
     }
@@ -525,7 +530,7 @@ CREATE OR MODIFY SNIPPET "Web"."SidebarContent" FOLDER 'Shell' (Params: ($Shell:
           }
           htmlelement a_4 (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">rocket_launch</span>Active_Deployments', DynamicClasses: if $Shell/Area = 'track' then 'active' else '', Visible: $Shell/HasOrder) {
             attribute a1 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Shell/TrackUrl))
-            attribute a2 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'My last order')
+            attribute a2 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Shell/OrderText))
             event e1 (eventName: 'onClick', eventAction: CALL MICROFLOW Web.OpenTrackLog, eventStopPropagation: true, eventPreventDefault: true)
           }
         }

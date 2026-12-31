@@ -180,10 +180,10 @@ BEGIN
 <span class="p">};</span>';
 END;
 
-/** The recipe ingredients of a product in recipe order. */
+/** The recipe ingredients a product is made with today, in recipe order: what is out of stock is left out. */
 CREATE OR MODIFY MICROFLOW "Catalog"."GetRecipeIngredients" ($Product: "Catalog"."Product") RETURNS List of "Catalog"."Ingredient" AS $Ingredients FOLDER 'Menu rules'
 BEGIN
-  RETRIEVE $Items FROM "Catalog"."RecipeItem" WHERE ["Catalog"."RecipeItem_Product" = $Product] SORT BY "SortOrder" ASC;
+  RETRIEVE $Items FROM "Catalog"."RecipeItem" WHERE ["Catalog"."RecipeItem_Product" = $Product and "Catalog"."RecipeItem_Ingredient"/"Catalog"."Ingredient"/"IsInStock" = true()] SORT BY "SortOrder" ASC;
   $Ingredients = CREATE LIST OF "Catalog"."Ingredient";
   LOOP $Item IN $Items BEGIN
     RETRIEVE $Ingredient FROM $Item/"Catalog"."RecipeItem_Ingredient";

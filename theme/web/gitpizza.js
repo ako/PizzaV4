@@ -152,5 +152,5 @@
     if (more) more.closest(".trace").classList.remove("collapsed");
   });
 
-  window.gitPizza = { toast: toast, reportRefresh: reportRefresh, firstPath: location.pathname };
+  window.gitPizza = { toast: toast, reportRefresh: reportRefresh, firstPath: location.pathname, firstLength: history.length };
 })();

@@ -231,6 +231,14 @@ BEGIN
   CHANGE $Form ("TestCard" = $TestCard, "PaymentError" = '') REFRESH;
 END;
 
+/** Writes a complete phone number as (415) 555-0199 when the guest leaves the field (US-085). */
+CREATE OR MODIFY MICROFLOW "Web"."FormatContact" ($Form: "Orders"."CheckoutForm") FOLDER 'Checkout'
+BEGIN
+  $Phone = CALL MICROFLOW "Orders"."FormatPhone" (Phone = $Form/"ContactPhone");
+  CHANGE $Form ("ContactPhone" = $Phone) REFRESH;
+END;
+GRANT EXECUTE ON MICROFLOW "Web"."FormatContact" TO "Web"."Guest";
+
 /** The ZIP code decides the zone at once; other fields only matter after the first attempt to place the order. */
 CREATE OR MODIFY NANOFLOW "Web"."OnTypeCheckout" ($View: "Web"."CheckoutView", $Form: "Orders"."CheckoutForm", $IsZip: Boolean) FOLDER 'Checkout'
 BEGIN

@@ -35,7 +35,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CartCoupon" FOLDER 'Cart' (Params: ($Shell:
     div.field-label(style="margin-bottom:8px") $ coupon --apply
     div.gp-c(:if={$Cart/CouponState != Sales.CouponState.NONE})
       div.between
-        span.c-primary(style="font-weight:700") {$Cart/CouponCode}
+        button.linklike.c-primary(style="font-weight:700" title="Replace this coupon" aria-label="Replace coupon {$Cart/CouponCode}" aria-expanded={if $Shell/IsCouponOpen then 'true' else 'false'} @click={CALL NANOFLOW Web.ToggleCouponField(Shell=$Shell)}) {$Cart/CouponCode}
         span.badge.st-deployed(:if={$Cart/CouponState = Sales.CouponState.APPLIED and $Cart/DiscountAmount > 0})
           span.ms.sm(aria-hidden="true") verified
           | VALIDATED ({$Cart/DiscountText})
@@ -47,7 +47,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CartCoupon" FOLDER 'Cart' (Params: ($Shell:
       div.t-small.mt-8.c-warn(role="status" :if={$Cart/CouponState = Sales.CouponState.NOT_APPLIED}) {$Cart/CouponMessage}
       div.t-micro.c-muted.mt-8(:if={$Cart/CouponState = Sales.CouponState.NOT_APPLIED}) The code stays attached and applies automatically once the condition is met. It does not block your order.
       button.btn.btn-ghost.btn-sm.mt-8(aria-label="Remove coupon {$Cart/CouponCode}" @click={CALL NANOFLOW Web.OnRemoveCoupon(Cart=$Cart)}) rm coupon
-    div.coupon-form
+    div.coupon-form(:if={$Cart/CouponState = Sales.CouponState.NONE or $Shell/IsCouponOpen} :class={if $Cart/CouponState = Sales.CouponState.NONE then '' else 'mt-8'})
       data(src={$Shell})
         % TEXTBOX $NAME (Label: 'Coupon code', Attribute: CouponInput, Placeholder: 'CODE', Class: 'gp-field gp-sr-label', Autocomplete: false, SubmitBehaviour: WhileEditing, OnEnterKeyPress: CALL NANOFLOW Web.OnApplyCoupon(Shell=$Shell))
       button.btn.btn-secondary(aria-label="Apply coupon" @click={CALL NANOFLOW Web.OnApplyCoupon(Shell=$Shell)}) APPLY
@@ -74,7 +74,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CartNotices" FOLDER 'Cart' (Params: ($Cart:
     div
       span.gp-c <code>FREE_DISPATCH</code> unlocked: delivery is free for this order.
 
-open CREATE OR MODIFY SNIPPET "Web"."CartTotals" FOLDER 'Cart' (Params: ($Cart: "Sales"."Cart"))
+open CREATE OR MODIFY SNIPPET "Web"."CartTotals" FOLDER 'Cart' (Params: ($Shell: "Web"."ShellView", $Cart: "Sales"."Cart"))
   div.sum-row
     span.lbl Dependencies Subtotal
     span {$Cart/SubtotalText}
@@ -92,7 +92,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CartTotals" FOLDER 'Cart' (Params: ($Cart: 
       div.t-label EXEC_TOTAL_OUTPUT
       div.t-micro.c-muted.mt-8 before delivery fee, tax and tip
     div.t-price-lg.c-primary {$Cart/DiscountedText}
-  a.btn.btn-primary.btn-block.btn-lg.mt-16(:if={not($Cart/HasUnavailableLines or $Cart/IsDrinksOnly)} go=checkout aria-label="Go to checkout")
+  a.btn.btn-primary.btn-block.btn-lg.mt-16(:if={not($Cart/HasUnavailableLines or $Cart/IsDrinksOnly)} href="/p/checkout" @click={CALL NANOFLOW Web.OnCartToCheckout(Shell=$Shell)} aria-label="Go to checkout")
     span.ms(aria-hidden="true") rocket_launch
     | PROCEED TO ./checkout.yml
   a.btn.btn-primary.btn-block.btn-lg.mt-16.is-disabled(:if={$Cart/HasUnavailableLines or $Cart/IsDrinksOnly} role="link" aria-disabled="true" aria-label="Go to checkout")
@@ -121,7 +121,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CartDrawer" FOLDER 'Cart' (Params: ($Shell:
       p.t-small.c-muted
         span.cm // No dependencies installed. Import a module from the menu to start a build.
     div.drawer-foot(:if={$Cart/ItemCount = 0})
-      a.btn.btn-primary.btn-block.btn-lg(go=menu)
+      a.btn.btn-primary.btn-block.btn-lg(href="/p/menu" @click={CALL NANOFLOW Web.OnCartToMenu(Shell=$Shell)})
         span.ms(aria-hidden="true") terminal
         | git checkout menu
     div.drawer-body(:if={$Cart/ItemCount > 0})
@@ -133,7 +133,7 @@ open CREATE OR MODIFY SNIPPET "Web"."CartDrawer" FOLDER 'Cart' (Params: ($Shell:
         span.ms.sm(aria-hidden="true") delete_sweep
         | CLEAR (rm -rf)
     div.drawer-foot(:if={$Cart/ItemCount > 0})
-      +Web.CartTotals(Cart={$Cart})
+      +Web.CartTotals(Shell={$Shell} Cart={$Cart})
   dialog.modal.dialog(open={$Shell/IsClearCartOpen} alert=true scrim="scrim" label="rm -rf MANIFEST.LOCK?" focus=".btn-danger-strong" @dismiss={CALL NANOFLOW Web.ToggleClearCart(Shell=$Shell, IsOpen=false)})
     div.modal-head
       span.ms.c-error(aria-hidden="true") delete_sweep
@@ -202,7 +202,7 @@ open CREATE OR MODIFY SNIPPET "Web"."SidebarContent" FOLDER 'Shell' (Params: ($S
         | Categories
       div.sub
         a(:each={DATABASE Catalog.Category SORT BY SortOrder ASC} href="/p/menu/{FileName}" title="{DisplayName}" @click={CALL NANOFLOW Web.OnOpenCategory(Category=$currentObject)}) {FileName}
-      a(:if={$Shell/HasOrder} href="{$Shell/TrackUrl}" title="My last order" :class={if $Shell/Area = 'track' then 'active' else ''} @click={CALL MICROFLOW Web.OpenTrackLog})
+      a(:if={$Shell/HasOrder} href="{$Shell/TrackUrl}" title="{$Shell/OrderText}" :class={if $Shell/Area = 'track' then 'active' else ''} @click={CALL MICROFLOW Web.OpenTrackLog})
         span.ms.md(aria-hidden="true") rocket_launch
         | Active_Deployments
     div.sb-foot

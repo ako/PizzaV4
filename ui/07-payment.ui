@@ -30,11 +30,11 @@ open CREATE OR MODIFY SNIPPET "Web"."PaymentProcessing" FOLDER 'Payment' (Params
 
 open CREATE OR MODIFY SNIPPET "Web"."PaymentChoices" FOLDER 'Payment' (Params: ($View: "Web"."PaymentView"))
   div.pay-opts.mt-8(role="radiogroup" aria-labelledby="m-l")
-    button.opt(role="radio" aria-checked={if $View/Method = Sales.PaymentMethod.APPLE_PAY then 'true' else 'false'} @click={CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.APPLE_PAY, TestCard=empty)})
+    button.opt(role="radio" aria-checked={if $View/Method = Sales.PaymentMethod.APPLE_PAY then 'true' else 'false'} @click={CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.APPLE_PAY, TestCard=Sales.TestCard.VISA_4242)})
       span.ms.c-primary(aria-hidden="true") phone_iphone
       span.o-title(style="flex:1") Apple Pay
       span.badge.st-deployed Approves
-    button.opt(role="radio" aria-checked={if $View/Method = Sales.PaymentMethod.GOOGLE_PAY then 'true' else 'false'} @click={CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.GOOGLE_PAY, TestCard=empty)})
+    button.opt(role="radio" aria-checked={if $View/Method = Sales.PaymentMethod.GOOGLE_PAY then 'true' else 'false'} @click={CALL NANOFLOW Web.OnChooseRetry(View=$View, Method=Sales.PaymentMethod.GOOGLE_PAY, TestCard=Sales.TestCard.VISA_4242)})
       span.ms.c-primary(aria-hidden="true") account_balance_wallet
       span.o-title(style="flex:1") Google Pay
       span.badge.st-deployed Approves
@@ -184,7 +184,7 @@ open CREATE OR MODIFY SNIPPET "Web"."ConfirmationBody" FOLDER 'Payment' (Params:
       +Web.ConfirmationTiles(View={$View} OrderView={$OrderView})
       div.term
         div.term-bar <span class="ms sm c-green" aria-hidden="true">terminal</span><span>PIPELINE_STREAMS // STDOUT</span><span style="margin-left:auto" class="c-green"><span class="live-dot" aria-hidden="true"></span> LIVE</span>
-        div.term-body {!$OrderView/LogHtml}
+        div.term-body {!$View/LogHtml}
       div.panel.panel-pad
         div.section-label <span class="ms" aria-hidden="true">link</span>TRACKING_LINK
         p.t-small.c-secondary(style="margin-top:0")

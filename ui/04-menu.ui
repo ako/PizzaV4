@@ -4,8 +4,8 @@ open CREATE OR MODIFY SNIPPET "Web"."MenuCard" FOLDER 'Menu' (Params: ($Product:
   article.pcard(:class={if $Product/IsOrderable then '' else 'sold-out'})
     div.pcard-head
       span.ms.sm.c-orange(aria-hidden="true") {if $Product/Kind = Catalog.ProductKind.PIZZA then 'data_object' else 'description'}
-      span.fname {$Product/ModulePath}
-      span.t-micro.c-green(:if={$Product/VersionTag != empty and $Product/VersionTag != ''}) {$Product/VersionTag}
+      span.fname(title="{$Product/ModulePath}") {$Product/ModuleKey}{if $Product/Kind = Catalog.ProductKind.PIZZA then '.ts' else if $Product/Kind = Catalog.ProductKind.SIDE then '.yml' else if $Product/Kind = Catalog.ProductKind.DRINK then '.env' else '.md'}
+      span.t-micro.c-green(:if={$Product/Kind = Catalog.ProductKind.PIZZA}) {$Product/VersionTag}
     div.card-photo(style="position:relative" @click={CALL NANOFLOW Web.OnOpenCard(Product=$Product, View=$View)})
       span.chip.tag-sold.sold-ribbon(:if={not($Product/IsOrderable)} title="Sold out today") 404: OUT_OF_STOCK
       div.img-frame
@@ -41,12 +41,17 @@ open CREATE OR MODIFY SNIPPET "Web"."MenuResults" FOLDER 'Menu' (Params: ($View:
       +Web.MenuCard(Product={$currentObject} View={$View})
     div.panel.panel-pad.menu-empty(:if={$View/MatchCount = 0 and $View/Query != ''} style="grid-column:1/-1;text-align:center")
       div(style="max-width:320px;margin:0 auto;aspect-ratio:4/3;position:relative")
-        img(src="/img/illustrations/no-results.png" alt="" style="width:100%;height:100%;object-fit:cover")
+        div.img-ph
+          span.ms(aria-hidden="true") search_off
+          span.cap IMAGE_PENDING // illustrations/no-results.png
       h2.t-h3.mt-16 grep: no matches for '{$View/Query}'
       p.t-small.c-muted Try a pizza name, a dish (e.g. "margherita") or an ingredient (e.g. "jalapeños").
       button.btn.btn-secondary.mt-8(@click={CALL NANOFLOW Web.OnClearSearch(View=$View)}) Clear search
     div.panel.panel-pad.menu-empty(:if={$View/MatchCount = 0 and $View/Query = ''} style="grid-column:1/-1;text-align:center")
-      p.t-small.c-muted No module in <code>{$View/FileName}</code> matches these filters.
+      p.t-small.c-muted
+        span No module in~
+        code {$View/FileName}~
+        span matches these filters.
       button.btn.btn-secondary.mt-8(@click={CALL NANOFLOW Web.OnSetFilters(View=$View, IsVegetarian=false, IsVegan=false, IsSpicy=false)}) Show all
 
 open CREATE OR MODIFY SNIPPET "Web"."CartDebugger" FOLDER 'Menu' (Params: ($View: "Web"."MenuView", $Cart: "Sales"."Cart"))
@@ -57,7 +62,10 @@ open CREATE OR MODIFY SNIPPET "Web"."CartDebugger" FOLDER 'Menu' (Params: ($View
       div.gp-c(:if={$Cart/ItemCount > 0})
         div.tag-success [INFO] {toString($Cart/ItemCount)}{if $Cart/ItemCount = 1 then ' dependency' else ' dependencies'} installed.
         % LISTVIEW $NAME (DataSource: DATABASE FROM $Cart/"Sales"."CartLine_Cart"/"Sales"."CartLine" SORT BY "SortOrder" ASC, PageSize: 8, Class: 'gp-list')
-          div.mt-8 <span class="c-green">[OK]</span> {toString($currentObject/Quantity)}× {$currentObject/ProductName}{$currentObject/SizeSuffix} <span class="c-green">{$currentObject/LineTotalText}</span>
+          div.mt-8
+            span.c-green [OK]~
+            | {toString($currentObject/Quantity)}× {$currentObject/ProductName}{$currentObject/SizeSuffix}~
+            span.c-green {$currentObject/LineTotalText}
         div.c-muted.mt-8(:if={$Cart/LineCount > 8}) … {toString($Cart/LineCount - 8)} more
     div.dbg-foot
       div.between
@@ -123,7 +131,9 @@ open CREATE OR MODIFY SNIPPET "Web"."ItemInfoBody" FOLDER 'Menu' (Params: ($Info
       button(aria-label="Decrease quantity" :disabled={$Info/Quantity <= 1 or not($Product/IsOrderable)} @click={CALL NANOFLOW Web.OnStepInfoQuantity(Info=$Info, Step=-1)}) −
       span.val(aria-live="polite") {toString($Info/Quantity)}
       button(aria-label="Increase quantity" :disabled={$Info/Quantity >= 10 or not($Product/IsOrderable)} @click={CALL NANOFLOW Web.OnStepInfoQuantity(Info=$Info, Step=1)}) +
-    button.btn.btn-primary(:disabled={not($Product/IsOrderable)} aria-label="Add to cart" @click={CALL NANOFLOW Web.OnImportFromInfo(Info=$Info, View=$View, Product=$Product)}) <span class="ms md" aria-hidden="true">add_box</span>{if $Product/IsOrderable then '+ import' else 'SOLD_OUT'}
+    button.btn.btn-primary(:disabled={not($Product/IsOrderable)} aria-label="Add to cart" @click={CALL NANOFLOW Web.OnImportFromInfo(Info=$Info, View=$View, Product=$Product)})
+      span.ms.md(aria-hidden="true") add_box
+      | {if $Product/IsOrderable then '+ import' else 'SOLD_OUT'}
 
 open CREATE OR MODIFY SNIPPET "Web"."ItemInfoDialog" FOLDER 'Menu' (Params: ($Info: "Web"."ItemInfo", $View: "Web"."MenuView"))
   data(src={$Info/Web.ItemInfo_Product})
@@ -156,19 +166,19 @@ open CREATE OR MODIFY SNIPPET "Web"."MenuLoading" FOLDER 'Menu'
   div.menu-loading(aria-hidden="true") <div class="menu-main"><div class="file-tabs"></div><div class="inner"><div class="t-display">Build Your Instance</div><p class="t-small mt-8">&gt; fetchInventory('production')…</p><div class="search-row"><div class="grep"></div></div><div class="cards mt-16"><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div></div></div></div>
 
 open CREATE OR MODIFY PAGE "Web"."Menu" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'menu')
-  main#main.content(tabindex="-1")
+  main#main.content.scr-02(tabindex="-1")
     +Web.MenuLoading
     data(src={MICROFLOW Web.GetWholeMenu})
       +Web.MenuContent(View={$currentObject})
 
 open CREATE OR MODIFY PAGE "Web"."MenuCategory" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'menu/{FileName}', Params: ($FileName: String))
-  main#main.content(tabindex="-1")
+  main#main.content.scr-02(tabindex="-1")
     +Web.MenuLoading
     data(src={MICROFLOW Web.GetMenuOfCategory(FileName=$FileName)})
       +Web.MenuContent(View={$currentObject})
 
 open CREATE OR MODIFY PAGE "Web"."MenuSearch" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'search/{Text}', Params: ($Text: String))
-  main#main.content(tabindex="-1")
+  main#main.content.scr-02(tabindex="-1")
     +Web.MenuLoading
     data(src={MICROFLOW Web.GetMenuOfSearch(Text=$Text)})
       +Web.MenuContent(View={$currentObject})

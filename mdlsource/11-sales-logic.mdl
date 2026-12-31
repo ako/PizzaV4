@@ -88,7 +88,7 @@ BEGIN
     "SizeSuffix" = if $Product/"Kind" = "Catalog"."ProductKind"."PIZZA" then ' (' + getCaption($Size/"SizeCode") + ')' else '',
     "UnitPriceText" = $UnitText,
     "LineTotalText" = $TotalText,
-    "AllergenText" = $AllergenText,
+    "AllergenText" = if $AllergenText = '' then 'No major allergens' else $AllergenText,
     "ModsInline" = replaceAll($ModsText, '
 ', ', '),
     "ProductName" = $Product/"Name",
@@ -311,14 +311,26 @@ BEGIN
     $SoldOut = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = $NewLine/"UnavailableReason");
     RETURN $SoldOut;
   END IF;
+  $Settings = CALL MICROFLOW "Store"."GetStoreSettings" ();
   DECLARE $Place Integer = $OldLine/"SortOrder";
+  @caption 'Refused? Then the old line stays'
+  IF $Cart/"ItemCount" - $OldLine/"Quantity" + $NewLine/"Quantity" > $Settings/"MaxItemsPerOrder" THEN
+    $Full = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = 'Maximum ' + toString($Settings/"MaxItemsPerOrder") + ' items per order.');
+    RETURN $Full;
+  END IF;
+  RETRIEVE $Twin FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart and "ConfigurationKey" = $NewLine/"ConfigurationKey" and "SortOrder" != $Place] FIRST;
+  IF $Twin != empty and $Twin/"Quantity" >= $Settings/"MaxQuantityPerLine" THEN
+    $TooMany = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = 'Max ' + toString($Settings/"MaxQuantityPerLine") + ' instances per line.');
+    RETURN $TooMany;
+  END IF;
   DELETE $OldLine REFRESH;
   $Remaining = CALL MICROFLOW "Sales"."CountItems" (Cart = $Cart);
   CHANGE $Cart ("ItemCount" = $Remaining);
   $Result = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $NewLine);
-  RETRIEVE $NewCart FROM $NewLine/"Sales"."CartLine_Cart";
-  IF $NewCart != empty THEN
-    CHANGE $NewLine ("SortOrder" = $Place) COMMIT REFRESH;
+  @caption 'Not merged with an equal line? Then it takes the old place'
+  IF $Twin = empty THEN
+    RETRIEVE $Placed FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart and "ConfigurationKey" = $NewLine/"ConfigurationKey"] FIRST;
+    CHANGE $Placed ("SortOrder" = $Place) COMMIT REFRESH;
   END IF;
   RETURN $Result;
 END;

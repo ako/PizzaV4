@@ -12,11 +12,12 @@ CREATE OR MODIFY SNIPPET "Web"."MenuCard" FOLDER 'Menu' (Params: ($Product: "Cat
             }
           }
           htmlelement spanFname (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'fname') {
+            attribute a1 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Product/ModulePath))
             tagcontentcontainer c {
-              DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $Product/ModulePath))
+              DYNAMICTEXT text_2 (Content: '{1}{2}', ContentParams: ({1} = $Product/ModuleKey, {2} = if $Product/Kind = Catalog.ProductKind.PIZZA then '.ts' else if $Product/Kind = Catalog.ProductKind.SIDE then '.yml' else if $Product/Kind = Catalog.ProductKind.DRINK then '.env' else '.md'))
             }
           }
-          htmlelement spanTMicro (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-green', Visible: $Product/VersionTag != empty and $Product/VersionTag != '') {
+          htmlelement spanTMicro (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-green', Visible: $Product/Kind = Catalog.ProductKind.PIZZA) {
             tagcontentcontainer c {
               DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $Product/VersionTag))
             }
@@ -165,7 +166,7 @@ CREATE OR MODIFY SNIPPET "Web"."MenuResults" FOLDER 'Menu' (Params: ($View: "Web
       htmlelement divPanel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad menu-empty', Visible: $View/MatchCount = 0 and $View/Query != '') {
         attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'grid-column:1/-1;text-align:center')
         tagcontentcontainer c {
-          htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<img src="/img/illustrations/no-results.png" alt="" style="width:100%;height:100%;object-fit:cover">') {
+          htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div class="img-ph"><span class="ms" aria-hidden="true">search_off</span><span class="cap">IMAGE_PENDING // illustrations/no-results.png</span></div>') {
             attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'max-width:320px;margin:0 auto;aspect-ratio:4/3;position:relative')
           }
           htmlelement h2TH3_1 (tagName: 'h2', tagUseRepeat: false, tagContentMode: 'container', Class: 't-h3 mt-16') {
@@ -186,7 +187,15 @@ CREATE OR MODIFY SNIPPET "Web"."MenuResults" FOLDER 'Menu' (Params: ($View: "Web
         tagcontentcontainer c {
           htmlelement pTSmall_2 (tagName: 'p', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-muted') {
             tagcontentcontainer c {
-              DYNAMICTEXT text_3 (Content: 'No module in <code>{1}</code> matches these filters.', ContentParams: ({1} = $View/FileName))
+              htmlelement span (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'No module in ') {
+              }
+              htmlelement code (tagName: '__customTag__', tagNameCustom: 'code', tagUseRepeat: false, tagContentMode: 'container') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_3 (Content: '{1} ', ContentParams: ({1} = $View/FileName))
+                }
+              }
+              htmlelement span_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'matches these filters.') {
+              }
             }
           }
           htmlelement buttonBtn_2 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Show all', Class: 'btn btn-secondary mt-8') {
@@ -218,13 +227,20 @@ CREATE OR MODIFY SNIPPET "Web"."CartDebugger" FOLDER 'Menu' (Params: ($View: "We
               LISTVIEW w (DataSource: DATABASE FROM $Cart/"Sales"."CartLine_Cart"/"Sales"."CartLine" SORT BY "SortOrder" ASC, PageSize: 8, Class: 'gp-list') {
                 htmlelement divMt8_1 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'mt-8') {
                   tagcontentcontainer c {
-                    DYNAMICTEXT text_2 (Content: '<span class="c-green">[OK]</span> {1}× {2}{3} <span class="c-green">{4}</span>', ContentParams: ({1} = toString($currentObject/Quantity), {2} = $currentObject/ProductName, {3} = $currentObject/SizeSuffix, {4} = $currentObject/LineTotalText))
+                    htmlelement spanCGreen (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '[OK] ', Class: 'c-green') {
+                    }
+                    DYNAMICTEXT text_2 (Content: '{1}× {2}{3} ', ContentParams: ({1} = toString($currentObject/Quantity), {2} = $currentObject/ProductName, {3} = $currentObject/SizeSuffix))
+                    htmlelement spanCGreen_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-green') {
+                      tagcontentcontainer c {
+                        DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $currentObject/LineTotalText))
+                      }
+                    }
                   }
                 }
               }
               htmlelement divCMuted (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-muted mt-8', Visible: $Cart/LineCount > 8) {
                 tagcontentcontainer c {
-                  DYNAMICTEXT text_3 (Content: '… {1} more', ContentParams: ({1} = toString($Cart/LineCount - 8)))
+                  DYNAMICTEXT text_4 (Content: '… {1} more', ContentParams: ({1} = toString($Cart/LineCount - 8)))
                 }
               }
             }
@@ -239,7 +255,7 @@ CREATE OR MODIFY SNIPPET "Web"."CartDebugger" FOLDER 'Menu' (Params: ($View: "We
               }
               htmlelement spanPrice (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'price') {
                 tagcontentcontainer c {
-                  DYNAMICTEXT text_4 (Content: '{1}', ContentParams: ({1} = $Cart/DiscountedText))
+                  DYNAMICTEXT text_5 (Content: '{1}', ContentParams: ({1} = $Cart/DiscountedText))
                 }
               }
             }
@@ -264,7 +280,7 @@ CREATE OR MODIFY SNIPPET "Web"."CartDebugger" FOLDER 'Menu' (Params: ($View: "We
           htmlelement divTMicro (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-muted') {
             attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'text-align:center')
             tagcontentcontainer c {
-              DYNAMICTEXT text_5 (Content: 'build: mission-kitchen · {1} modules in production', ContentParams: ({1} = toString($View/PublishedCount)))
+              DYNAMICTEXT text_6 (Content: 'build: mission-kitchen · {1} modules in production', ContentParams: ({1} = toString($View/PublishedCount)))
             }
           }
         }
@@ -485,7 +501,10 @@ CREATE OR MODIFY SNIPPET "Web"."ItemInfoBody" FOLDER 'Menu' (Params: ($Info: "We
         attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
         event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnImportFromInfo(Info=$Info, View=$View, Product=$Product), eventStopPropagation: true, eventPreventDefault: true)
         tagcontentcontainer c {
-          DYNAMICTEXT text_13 (Content: '<span class="ms md" aria-hidden="true">add_box</span>{1}', ContentParams: ({1} = if $Product/IsOrderable then '+ import' else 'SOLD_OUT'))
+          htmlelement spanMs_3 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'add_box', Class: 'ms md') {
+            attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+          }
+          DYNAMICTEXT text_13 (Content: '{1}', ContentParams: ({1} = if $Product/IsOrderable then '+ import' else 'SOLD_OUT'))
         }
       }
     }
@@ -571,7 +590,7 @@ CREATE OR MODIFY SNIPPET "Web"."MenuLoading" FOLDER 'Menu' {
   }
 };
 CREATE OR MODIFY PAGE "Web"."Menu" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'menu') {
-  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content') {
+  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-02') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
     attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
     tagcontentcontainer c {
@@ -583,7 +602,7 @@ CREATE OR MODIFY PAGE "Web"."Menu" (Title: 'Menu — Git Pizza MxDev', Layout: "
   }
 };
 CREATE OR MODIFY PAGE "Web"."MenuCategory" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'menu/{FileName}', Params: ($FileName: String)) {
-  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content') {
+  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-02') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
     attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
     tagcontentcontainer c {
@@ -595,7 +614,7 @@ CREATE OR MODIFY PAGE "Web"."MenuCategory" (Title: 'Menu — Git Pizza MxDev', L
   }
 };
 CREATE OR MODIFY PAGE "Web"."MenuSearch" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'search/{Text}', Params: ($Text: String)) {
-  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content') {
+  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-02') {
     attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
     attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
     tagcontentcontainer c {

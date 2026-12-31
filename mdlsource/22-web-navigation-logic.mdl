@@ -37,8 +37,25 @@ END;
 
 CREATE OR MODIFY NANOFLOW "Web"."OnEditLine" ($Line: "Sales"."CartLine") FOLDER 'Cart'
 BEGIN
+  CALL JAVASCRIPT ACTION "Web"."PressElement" (Selector = '.drawer #close');
   SHOW PAGE "Web"."EditLine" (LineNumber = $Line/"SortOrder");
 END;
+
+/** From the empty cart to the menu. The drawer is part of the page frame, which stays when the page changes. */
+CREATE OR MODIFY NANOFLOW "Web"."OnCartToMenu" ($Shell: "Web"."ShellView") FOLDER 'Cart'
+BEGIN
+  CALL NANOFLOW "Web"."ToggleCart" (Shell = $Shell, IsOpen = false);
+  SHOW PAGE "Web"."Menu" ();
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."OnCartToMenu" TO "Web"."Guest";
+
+/** From the cart to the checkout. */
+CREATE OR MODIFY NANOFLOW "Web"."OnCartToCheckout" ($Shell: "Web"."ShellView") FOLDER 'Cart'
+BEGIN
+  CALL NANOFLOW "Web"."ToggleCart" (Shell = $Shell, IsOpen = false);
+  SHOW PAGE "Web"."Checkout" ();
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."OnCartToCheckout" TO "Web"."Guest";
 GRANT EXECUTE ON NANOFLOW "Web"."OnOpenCategory" TO "Web"."Guest";
 GRANT EXECUTE ON NANOFLOW "Web"."OnConfigure" TO "Web"."Guest";
 GRANT EXECUTE ON NANOFLOW "Web"."OnEditLine" TO "Web"."Guest";

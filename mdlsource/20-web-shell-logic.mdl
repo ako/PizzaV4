@@ -10,11 +10,13 @@ CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."ShellView" (
   "SearchText": String(100),
   "CouponInput": String(60),
   "CouponError": String(200),
+  "IsCouponOpen": Boolean DEFAULT false,
   "IsCartOpen": Boolean DEFAULT false,
   "IsClearCartOpen": Boolean DEFAULT false,
   "IsAllergensOpen": Boolean DEFAULT false,
   "HasOrder": Boolean DEFAULT false,
   "TrackUrl": String(100),
+  "OrderText": String(100),
   "LastResetAt": DateTime
 );
 
@@ -60,13 +62,19 @@ CREATE OR MODIFY JAVASCRIPT ACTION "Web"."RestartVisit" FOLDER 'Browser' (Messag
     return true;
 $$;
 
-/** Returns the message that was kept for after a reload, once. */
+/** Is this the page the visitor came in on, so that there is no page to return to? */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."IsFirstPage" FOLDER 'Browser' () RETURNS Boolean PLATFORM Web AS $$
+    return history.length <= window.gitPizza.firstLength;
+$$;
+
+/** Was the cart asked for before the page was loaded? */
 CREATE OR MODIFY JAVASCRIPT ACTION "Web"."TakeCartRequest" FOLDER 'Browser' () RETURNS Boolean PLATFORM Web AS $$
     const isRequested = sessionStorage.getItem("gp-open-cart") === "1";
     sessionStorage.removeItem("gp-open-cart");
     return isRequested;
 $$;
 
+/** Returns the message that was kept for after a reload, once. */
 CREATE OR MODIFY JAVASCRIPT ACTION "Web"."TakeNotice" FOLDER 'Browser' () RETURNS String PLATFORM Web AS $$
     const notice = sessionStorage.getItem("gp-notice");
     sessionStorage.removeItem("gp-notice");
@@ -79,7 +87,7 @@ CREATE OR MODIFY JAVASCRIPT ACTION "Web"."ReadSearchFromAddress" FOLDER 'Browser
     return match ? decodeURIComponent(match[1]) : "";
 $$;
 
-/** The order this session placed last: the newest that is still running, else the newest (US-135). */
+/** The order this session placed last, in any status (US-135). */
 CREATE OR MODIFY MICROFLOW "Web"."GetLatestOrder" () RETURNS "Orders"."CustomerOrder" AS $Order FOLDER 'Shell'
 BEGIN
   RETRIEVE $Last FROM "Orders"."CustomerOrder" WHERE ["Orders"."CustomerOrder_Holder" = '[%CurrentUser%]'] SORT BY "OrderNumber" DESC FIRST;
@@ -99,6 +107,9 @@ BEGIN
     "TrackUrl" = if $Order = empty then '/p/lookup' else '/p/track/' + $Order/"TrackingToken",
     "LastResetAt" = $Simulation/"LastResetAt"
   );
+  IF $Order != empty THEN
+    CHANGE $Shell ("OrderText" = 'My last order: ' + 'MX-' + toString($Order/"OrderNumber") + ' ' + (if $Order/"Status" = "Orders"."OrderStatus"."PAYMENT_PENDING" then 'STAGED' else getKey($Order/"Status")));
+  END IF;
   RETURN $Shell;
 END;
 
@@ -110,7 +121,7 @@ BEGIN
 END;
 GRANT EXECUTE ON MICROFLOW "Web"."GetShell" TO "Web"."Guest";
 GRANT EXECUTE ON MICROFLOW "Web"."GetLastResetAt" TO "Web"."Guest";
-GRANT READ *, WRITE ("SearchText", "CouponInput", "CouponError", "IsCartOpen", "IsClearCartOpen", "IsAllergensOpen", "LastResetAt") ON ENTITY "Web"."ShellView" TO "Web"."Guest";
+GRANT READ *, WRITE ("SearchText", "CouponInput", "CouponError", "IsCouponOpen", "IsCartOpen", "IsClearCartOpen", "IsAllergensOpen", "LastResetAt") ON ENTITY "Web"."ShellView" TO "Web"."Guest";
 
 /** Every 10 seconds: has the demo been reset since this page was loaded? Then the visit starts again. */
 CREATE OR MODIFY NANOFLOW "Web"."WatchReset" ($Shell: "Web"."ShellView") FOLDER 'Shell'
@@ -135,9 +146,22 @@ BEGIN
   CHANGE $Shell ("SearchText" = $SearchText, "IsCartOpen" = $IsCartOpen) REFRESH;
 END;
 
+/** Works the cart of this session out again, so that lines that can no longer be made are marked (US-071). */
+CREATE OR MODIFY MICROFLOW "Web"."CheckCart" () FOLDER 'Cart'
+BEGIN
+  $Cart = CALL MICROFLOW "Sales"."OpenSessionCart" ();
+  IF $Cart/"ItemCount" > 0 THEN
+    CALL MICROFLOW "Sales"."RecalculateCart" (Cart = $Cart);
+  END IF;
+END;
+GRANT EXECUTE ON MICROFLOW "Web"."CheckCart" TO "Web"."Guest";
+
 CREATE OR MODIFY NANOFLOW "Web"."ToggleCart" ($Shell: "Web"."ShellView", $IsOpen: Boolean) FOLDER 'Cart'
 BEGIN
-  CHANGE $Shell ("IsCartOpen" = $IsOpen, "IsClearCartOpen" = false) REFRESH;
+  IF $IsOpen THEN
+    CALL MICROFLOW "Web"."CheckCart" ();
+  END IF;
+  CHANGE $Shell ("IsCartOpen" = $IsOpen, "IsClearCartOpen" = false, "IsCouponOpen" = false) REFRESH;
 END;
 
 CREATE OR MODIFY NANOFLOW "Web"."ToggleClearCart" ($Shell: "Web"."ShellView", $IsOpen: Boolean) FOLDER 'Cart'

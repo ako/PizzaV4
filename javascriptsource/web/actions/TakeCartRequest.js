@@ -11,7 +11,7 @@ import { Big } from "big.js";
 // END EXTRA CODE
 
 /**
- * Returns the message that was kept for after a reload, once.
+ * Was the cart asked for before the page was loaded?
  * @returns {Promise.<boolean>}
  */
 export async function TakeCartRequest() {

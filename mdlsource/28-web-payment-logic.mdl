@@ -32,6 +32,7 @@ CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."ConfirmationView" (
   "TransactionId": String(24),
   "ContactEmail": String(254),
   "KitchenText": String(80),
+  "LogHtml": String(unlimited),
   "TrackingUrl": String(300)
 );
 CREATE OR MODIFY ASSOCIATION "Web"."ConfirmationView_OrderView" FROM "Web"."ConfirmationView" TO "Web"."OrderView";
@@ -177,7 +178,10 @@ BEGIN
   RETRIEVE $QueuedLine FROM "Orders"."OrderLogEntry" WHERE ["Orders"."OrderLogEntry_CustomerOrder" = $Order and starts-with("Message", 'Order queued at position ')] FIRST;
   $Locked = CALL JAVA ACTION "Orders"."LockOrder" (Order = $Order);
   CHANGE $Locked ("ConfirmationShown" = true) COMMIT;
+  @caption 'The payment is done: without its first line, and with a cursor'
+  DECLARE $Log String = replaceAll($OrderView/"LogHtml", '<div class="log-line"><span class="ts">[^<]*</span> <span class="tag [a-z-]*">[^<]*</span> <span>Handshake with payment gateway [^<]*</span></div>', '');
   CHANGE $View (
+    "LogHtml" = replaceAll($Log, '</span></div>$', '<span class="cursor"></span></span></div>'),
     "IsShown" = true,
     "PositionText" = if $QueuedLine = empty then '1' else replaceAll($QueuedLine/"Message", '[^0-9]', ''),
     "TransactionId" = if $Paid = empty then '' else $Paid/"TransactionId",
@@ -245,10 +249,10 @@ BEGIN
   END ERROR;
 END;
 
-/** Chooses the way to pay for the next attempt. */
+/** Chooses the way to pay for the next attempt. The test card only counts for a card; it has a value because an empty argument disables the button. */
 CREATE OR MODIFY NANOFLOW "Web"."OnChooseRetry" ($View: "Web"."PaymentView", $Method: Enumeration("Sales"."PaymentMethod"), $TestCard: Enumeration("Sales"."TestCard")) FOLDER 'Payment'
 BEGIN
-  CHANGE $View ("Method" = $Method, "TestCard" = $TestCard) REFRESH;
+  CHANGE $View ("Method" = $Method, "TestCard" = if $Method = "Sales"."PaymentMethod"."CARD" then $TestCard else empty) REFRESH;
 END;
 
 CREATE OR MODIFY NANOFLOW "Web"."OnRetryPayment" ($View: "Web"."PaymentView") FOLDER 'Payment'
