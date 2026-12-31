@@ -1,0 +1,66 @@
+mdl 1;
+/**
+ * @test US-086 tip NONE
+ * @expect $Cart/TipAmount = 0
+ * @expect $Cart/Total = 60.29
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."NONE") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'inferno-payload');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+RETRIEVE $Size1 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product1 and "SizeCode" = 'LARGE'] FIRST;
+CHANGE $Line1 ("Quantity" = 1, "Sales"."CartLine_ProductSize" = $Size1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'binary-bbq');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+RETRIEVE $Size2 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product2 and "SizeCode" = 'LARGE'] FIRST;
+CHANGE $Line2 ("Quantity" = 1, "Sales"."CartLine_ProductSize" = $Size2);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Product3 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'mate-compiler-tonic');
+$Line3 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product3);
+CHANGE $Line3 ("Quantity" = 2);
+$Result3 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line3);
+/
+
+/**
+ * @test US-086 tip TEN
+ * @expect $Cart/TipAmount = 5.55
+ * @expect $Cart/Total = 65.84
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."TEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'inferno-payload');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+RETRIEVE $Size1 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product1 and "SizeCode" = 'LARGE'] FIRST;
+CHANGE $Line1 ("Quantity" = 1, "Sales"."CartLine_ProductSize" = $Size1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'binary-bbq');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+RETRIEVE $Size2 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product2 and "SizeCode" = 'LARGE'] FIRST;
+CHANGE $Line2 ("Quantity" = 1, "Sales"."CartLine_ProductSize" = $Size2);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Product3 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'mate-compiler-tonic');
+$Line3 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product3);
+CHANGE $Line3 ("Quantity" = 2);
+$Result3 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line3);
+/
+
+/**
+ * @test US-086 tip TWENTY
+ * @expect $Cart/TipAmount = 11.1
+ * @expect $Cart/Total = 71.39
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."TWENTY") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'inferno-payload');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+RETRIEVE $Size1 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product1 and "SizeCode" = 'LARGE'] FIRST;
+CHANGE $Line1 ("Quantity" = 1, "Sales"."CartLine_ProductSize" = $Size1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'binary-bbq');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+RETRIEVE $Size2 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product2 and "SizeCode" = 'LARGE'] FIRST;
+CHANGE $Line2 ("Quantity" = 1, "Sales"."CartLine_ProductSize" = $Size2);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Product3 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'mate-compiler-tonic');
+$Line3 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product3);
+CHANGE $Line3 ("Quantity" = 2);
+$Result3 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line3);
+/

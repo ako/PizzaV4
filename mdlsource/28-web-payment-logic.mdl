@@ -1,0 +1,349 @@
+mdl 1;
+-- The simulated payment of an order: progress, failure with retry, roll back, and the confirmation after success.
+
+/** The payment sheet: what is charged, how, and how far the attempt is. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."PaymentView" (
+  /** PROCESSING, FAILED, ROLLED_BACK, PAID or NONE. */
+  "State": String(20),
+  "Token": String(32),
+  "Number": String(12),
+  "CommitHash": String(7),
+  "TotalText": String(20),
+  "MethodText": String(40),
+  "AttemptNumber": Integer DEFAULT 1,
+  "AttemptsHtml": String(300),
+  "ProgressStyle": String(100),
+  "FailureText": String(100),
+  "FailureHint": String(200),
+  "AttemptText": String(200),
+  "CancelReason": String(200),
+  "LogHtml": String(unlimited),
+  /** The way to pay for the next attempt, for example CARD VISA_4242 or APPLE_PAY. */
+  "Method": Enumeration("Sales"."PaymentMethod"),
+  "TestCard": Enumeration("Sales"."TestCard"),
+  "IsBusy": Boolean DEFAULT false,
+  "IsCancelOpen": Boolean DEFAULT false,
+  "Message": String(200)
+);
+
+/** What the confirmation shows besides the order. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."ConfirmationView" (
+  "IsShown": Boolean DEFAULT false,
+  "PositionText": String(10),
+  "TransactionId": String(24),
+  "ContactEmail": String(254),
+  "KitchenText": String(80),
+  "LogHtml": String(unlimited),
+  "TrackingUrl": String(300)
+);
+CREATE OR MODIFY ASSOCIATION "Web"."ConfirmationView_OrderView" FROM "Web"."ConfirmationView" TO "Web"."OrderView";
+
+/** Three bars: one for each payment attempt. */
+CREATE OR MODIFY MICROFLOW "Web"."WriteAttemptsHtml" ($Attempts: List of "Orders"."PaymentAttempt") RETURNS String AS $Html FOLDER 'Payment'
+BEGIN
+  DECLARE $Html String = '';
+  DECLARE $Index Integer = 1;
+  WHILE $Index <= 3 BEGIN
+    DECLARE $Number Integer = $Index;
+    $Attempt = FIND $Attempts BY "AttemptNumber" = $Number;
+    SET $Html = $Html + '<i class="' + (if $Attempt = empty then '' else if $Attempt/"Status" = "Orders"."PaymentAttemptStatus"."FAILED" then 'f' else if $Attempt/"Status" = "Orders"."PaymentAttemptStatus"."PROCESSING" then 'r' else 's') + '"></i>';
+    SET $Index = $Index + 1;
+  END WHILE;
+  RETURN $Html;
+END;
+
+/** Why a payment failed, for the guest. */
+CREATE OR MODIFY MICROFLOW "Web"."DescribeFailure" ($FailureCode: Enumeration("Orders"."PaymentFailureCode")) RETURNS String AS $Hint FOLDER 'Payment'
+BEGIN
+  CASE $FailureCode
+    WHEN DECLINED THEN
+      RETURN 'Your card issuer declined the payment.';
+    WHEN INSUFFICIENT_FUNDS THEN
+      RETURN 'The card has insufficient funds.';
+    WHEN GATEWAY_TIMEOUT THEN
+      RETURN 'The payment gateway did not answer in time. You were not charged.';
+    WHEN VOIDED, (empty) THEN
+      RETURN '';
+  END CASE;
+END;
+
+/** The last attempt: how it is paid, how far it is and why it failed. */
+CREATE OR MODIFY MICROFLOW "Web"."FillAttempt" ($View: "Web"."PaymentView", $Order: "Orders"."CustomerOrder", $Attempt: "Orders"."PaymentAttempt") FOLDER 'Payment'
+BEGIN
+  $Settings = CALL MICROFLOW "Simulation"."GetSettings" ();
+  $Duration = CALL MICROFLOW "Simulation"."GetStatusSeconds" (Order = $Order, Settings = $Settings);
+  $Hint = CALL MICROFLOW "Web"."DescribeFailure" (FailureCode = $Attempt/"FailureCode");
+  DECLARE $Left Integer = 3 - $Attempt/"AttemptNumber";
+  DECLARE $Elapsed Integer = round(secondsBetween($Attempt/"StartedAt", [%CurrentDateTime%]));
+  CHANGE $View (
+    "MethodText" = if $Attempt/"TestCard" != empty then getCaption($Attempt/"TestCard") else getCaption($Attempt/"Method"),
+    "AttemptNumber" = $Attempt/"AttemptNumber",
+    "ProgressStyle" = if $View/"AttemptNumber" = $Attempt/"AttemptNumber" and $View/"ProgressStyle" != empty then $View/"ProgressStyle" else 'animation-duration:' + toString(max(1, $Duration)) + 's;animation-delay:-' + toString(max(0, $Elapsed)) + 's',
+    "FailureText" = if $Attempt/"FailureCode" = empty then '' else getCaption($Attempt/"FailureCode"),
+    "FailureHint" = $Hint,
+    "AttemptText" = 'Attempt ' + toString($Attempt/"AttemptNumber") + ' of 3 failed · ' + toString($Left) + (if $Left = 1 then ' attempt' else ' attempts') + ' left · same total ' + $View/"TotalText",
+    "Method" = if $View/"Method" = empty then $Attempt/"Method" else $View/"Method",
+    "TestCard" = if $View/"TestCard" = empty then $Attempt/"TestCard" else $View/"TestCard"
+  );
+END;
+
+/** Brings the payment view up to date with the order. */
+CREATE OR MODIFY MICROFLOW "Web"."FillPaymentView" ($View: "Web"."PaymentView", $Order: "Orders"."CustomerOrder") FOLDER 'Payment'
+BEGIN
+  RETRIEVE $Attempts FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order] SORT BY "AttemptNumber" DESC;
+  $Attempt = HEAD $Attempts;
+  $Total = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Order/"Total");
+  $Bars = CALL MICROFLOW "Web"."WriteAttemptsHtml" (Attempts = $Attempts);
+  $Log = CALL MICROFLOW "Web"."WriteLogHtml" (Order = $Order, Limit = 0);
+  DECLARE $Status Enumeration("Orders"."OrderStatus") = $Order/"Status";
+  CHANGE $View (
+    "State" = if $Status = "Orders"."OrderStatus"."PAYMENT_PENDING" then 'PROCESSING' else if $Status = "Orders"."OrderStatus"."PAYMENT_FAILED" then 'FAILED' else if $Status = "Orders"."OrderStatus"."CANCELLED" then 'ROLLED_BACK' else 'PAID',
+    "Token" = $Order/"TrackingToken", "Number" = 'MX-' + toString($Order/"OrderNumber"), "CommitHash" = $Order/"CommitHash", "TotalText" = $Total,
+    "AttemptsHtml" = $Bars, "LogHtml" = $Log, "CancelReason" = $Order/"CancelReason"
+  );
+  CALL MICROFLOW "Web"."FillAttempt" (View = $View, Order = $Order, Attempt = $Attempt);
+END;
+
+/** The payment of the order behind a tracking token. */
+CREATE OR MODIFY MICROFLOW "Web"."GetPayment" ($Token: String) RETURNS "Web"."PaymentView" AS $View FOLDER 'Payment'
+BEGIN
+  $View = CREATE "Web"."PaymentView" ("State" = 'NONE');
+  $Order = CALL MICROFLOW "Web"."FindOrderByToken" (Token = $Token);
+  IF $Order != empty THEN
+    CALL MICROFLOW "Web"."FillPaymentView" (View = $View, Order = $Order);
+  END IF;
+  RETURN $View;
+END;
+
+/** Looks whether the payment has been decided. */
+CREATE OR MODIFY MICROFLOW "Web"."RefreshPayment" ($View: "Web"."PaymentView") FOLDER 'Payment'
+BEGIN
+  $Order = CALL MICROFLOW "Web"."FindOrderByToken" (Token = $View/"Token");
+  IF $Order = empty THEN
+    CHANGE $View ("State" = 'NONE') REFRESH;
+    RETURN;
+  END IF;
+  CALL MICROFLOW "Web"."FillPaymentView" (View = $View, Order = $Order);
+  CHANGE $View () REFRESH;
+END;
+
+/** Pays again with the chosen method (US-106). Message says why that was not possible. */
+CREATE OR MODIFY MICROFLOW "Web"."RetryPayment" ($View: "Web"."PaymentView") FOLDER 'Payment'
+BEGIN
+  $Order = CALL MICROFLOW "Web"."FindOrderByToken" (Token = $View/"Token");
+  $IsResetting = CALL JAVA ACTION "Simulation"."IsResetting" ();
+  @caption 'Not possible now?'
+  IF $Order = empty or $IsResetting THEN
+    CHANGE $View ("Message" = 'Demo data is being reset. Try again in a few seconds.');
+    RETURN;
+  END IF;
+  $IsStarted = CALL MICROFLOW "Orders"."RetryPayment" (StaleOrder = $Order, Method = $View/"Method", TestCard = $View/"TestCard", IsGuest = true);
+  $Current = CALL JAVA ACTION "Orders"."LockOrder" (Order = $Order);
+  CHANGE $View ("Message" = if $IsStarted then '' else if $Current/"Status" = "Orders"."OrderStatus"."PAYMENT_PENDING" then 'A payment attempt is already processing.' else 'This order no longer waits for a payment.', "ProgressStyle" = '');
+  CALL MICROFLOW "Web"."FillPaymentView" (View = $View, Order = $Current);
+  CHANGE $View () REFRESH;
+END;
+
+/** Cancels an order whose payment failed (US-108). Returns why not; empty when it is cancelled. */
+CREATE OR MODIFY MICROFLOW "Web"."CancelUnpaidOrder" ($Token: String) RETURNS String AS $Objection FOLDER 'Payment'
+BEGIN
+  $Order = CALL MICROFLOW "Web"."FindOrderByToken" (Token = $Token);
+  IF $Order = empty THEN
+    RETURN 'This order no longer exists.';
+  END IF;
+  @caption 'Not waiting for a retry?'
+  IF $Order/"Status" != "Orders"."OrderStatus"."PAYMENT_FAILED" THEN
+    $Objection = CALL MICROFLOW "Orders"."GetRollbackObjection" (Status = $Order/"Status");
+    RETURN if $Objection = '' then 'This order no longer waits for a payment.' else $Objection;
+  END IF;
+  $Message = CALL MICROFLOW "Orders"."RollbackByGuest" (StaleOrder = $Order);
+  RETURN $Message;
+END;
+
+/** The confirmation of a paid order. It is shown once; after that the tracking page takes over (US-110). */
+CREATE OR MODIFY MICROFLOW "Web"."GetConfirmation" ($Token: String) RETURNS "Web"."ConfirmationView" AS $View FOLDER 'Payment'
+BEGIN
+  $OrderView = CALL MICROFLOW "Web"."GetOrderView" (Token = $Token);
+  $View = CREATE "Web"."ConfirmationView" ("Web"."ConfirmationView_OrderView" = $OrderView);
+  $Order = CALL MICROFLOW "Web"."FindOrderByToken" (Token = $Token);
+  @caption 'Not paid?'
+  IF $Order = empty or $Order/"PaidAt" = empty THEN
+    RETURN $View;
+  END IF;
+  IF $Order/"ConfirmationShown" THEN
+    RETURN $View;
+  END IF;
+  $Kpi = CALL MICROFLOW "Simulation"."GetKitchenKpi" ();
+  RETRIEVE $Ovens FROM "Orders"."Oven";
+  $OvenCount = COUNT $Ovens;
+  $Online = FILTER $Ovens BY "Status" = "Orders"."OvenStatus"."ONLINE";
+  $OnlineCount = COUNT $Online;
+  RETRIEVE $Paid FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order and "TransactionId" != empty] SORT BY "AttemptNumber" DESC FIRST;
+  RETRIEVE $QueuedLine FROM "Orders"."OrderLogEntry" WHERE ["Orders"."OrderLogEntry_CustomerOrder" = $Order and starts-with("Message", 'Order queued at position ')] FIRST;
+  $Locked = CALL JAVA ACTION "Orders"."LockOrder" (Order = $Order);
+  CHANGE $Locked ("ConfirmationShown" = true) COMMIT;
+  @caption 'The payment is done: without its first line, and with a cursor'
+  DECLARE $Log String = replaceAll($OrderView/"LogHtml", '<div class="log-line"><span class="ts">[^<]*</span> <span class="tag [a-z-]*">[^<]*</span> <span>Handshake with payment gateway [^<]*</span></div>', '');
+  CHANGE $View (
+    "LogHtml" = replaceAll($Log, '</span></div>$', '<span class="cursor"></span></span></div>'),
+    "IsShown" = true,
+    "PositionText" = if $QueuedLine = empty then '1' else replaceAll($QueuedLine/"Message", '[^0-9]', ''),
+    "TransactionId" = if $Paid = empty then '' else $Paid/"TransactionId",
+    "ContactEmail" = $Order/"ContactEmail",
+    "KitchenText" = '● ' + toString($OnlineCount) + '/' + toString($OvenCount) + ' ovens online · thermal load ' + toString($Kpi/"LoadPercent") + '%',
+    "TrackingUrl" = '/p/track/' + $Token
+  );
+  RETURN $View;
+END;
+GRANT READ *, WRITE ("IsBusy", "Method", "TestCard", "IsCancelOpen", "Message") ON ENTITY "Web"."PaymentView" TO "Web"."Guest";
+GRANT READ *, WRITE ("TrackingUrl") ON ENTITY "Web"."ConfirmationView" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."GetPayment" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."RefreshPayment" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."RetryPayment" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."CancelUnpaidOrder" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."GetConfirmation" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."GetOrderView" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."RefreshOrderView" TO "Web"."Guest";
+
+/** Copies a text; without access to the clipboard nothing is said to be copied. */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."CopyText" FOLDER 'Browser' (Content: String NOT NULL) RETURNS Boolean PLATFORM Web AS $$
+    try {
+        await navigator.clipboard.writeText(content);
+        return true;
+    } catch (error) {
+        const field = document.createElement("textarea");
+        field.value = content;
+        (document.querySelector("[role=dialog]") || document.body).appendChild(field);
+        field.select();
+        const copied = document.execCommand("copy");
+        field.remove();
+        return copied;
+    }
+$$;
+
+/** The address of this site as the guest sees it, for example https://pizza.example.com. */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."GetOrigin" FOLDER 'Browser' () RETURNS String PLATFORM Web AS $$
+    return location.origin;
+$$;
+
+/** Asks the next page to open with the cart. */
+CREATE OR MODIFY JAVASCRIPT ACTION "Web"."RequestCart" FOLDER 'Browser' () RETURNS Boolean PLATFORM Web AS $$
+    sessionStorage.setItem("gp-open-cart", "1");
+    return true;
+$$;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnCopy" ($Content: String) FOLDER 'Browser'
+BEGIN
+  $IsCopied = CALL JAVASCRIPT ACTION "Web"."CopyText" (Content = $Content);
+  CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = if $IsCopied then 'Copied to clipboard.' else 'Could not copy. Select the text and copy it.', Kind = if $IsCopied then 'info' else 'error', LinkText = empty);
+END;
+
+/** Every second while a payment is processed. */
+CREATE OR MODIFY NANOFLOW "Web"."OnRefreshPayment" ($View: "Web"."PaymentView") FOLDER 'Payment'
+BEGIN
+  IF $View/"State" = 'PAID' THEN
+    SHOW PAGE "Web"."Confirmation" (Token = $View/"Token");
+    RETURN;
+  END IF;
+  IF $View/"State" != 'PROCESSING' THEN
+    RETURN;
+  END IF;
+  CALL MICROFLOW "Web"."RefreshPayment" (View = $View) ON ERROR WITHOUT ROLLBACK BEGIN
+    RETURN;
+  END ERROR;
+END;
+
+/** Chooses the way to pay for the next attempt. The test card only counts for a card; it has a value because an empty argument disables the button. */
+CREATE OR MODIFY NANOFLOW "Web"."OnChooseRetry" ($View: "Web"."PaymentView", $Method: Enumeration("Sales"."PaymentMethod"), $TestCard: Enumeration("Sales"."TestCard")) FOLDER 'Payment'
+BEGIN
+  CHANGE $View ("Method" = $Method, "TestCard" = if $Method = "Sales"."PaymentMethod"."CARD" then $TestCard else empty) REFRESH;
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnRetryPayment" ($View: "Web"."PaymentView") FOLDER 'Payment'
+BEGIN
+  CHANGE $View ("IsBusy" = true) REFRESH;
+  CALL MICROFLOW "Web"."RetryPayment" (View = $View) ON ERROR WITHOUT ROLLBACK BEGIN
+    CHANGE $View ("IsBusy" = false) REFRESH;
+    CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = 'Could not reach the server. Check your connection and try again.', Kind = 'error', LinkText = empty);
+    RETURN;
+  END ERROR;
+  CHANGE $View ("IsBusy" = false) REFRESH;
+  CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = $View/"Message", Kind = 'info', LinkText = empty);
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."ToggleCancelPayment" ($View: "Web"."PaymentView", $IsOpen: Boolean) FOLDER 'Payment'
+BEGIN
+  CHANGE $View ("IsCancelOpen" = $IsOpen) REFRESH;
+END;
+
+/** Leaves the payment for the menu with the cart open: the cart is unchanged. */
+CREATE OR MODIFY NANOFLOW "Web"."OnBackToManifest" () FOLDER 'Payment'
+BEGIN
+  CALL JAVASCRIPT ACTION "Web"."RequestCart" ();
+  SHOW PAGE "Web"."Menu" ();
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnCancelPayment" ($View: "Web"."PaymentView") FOLDER 'Payment'
+BEGIN
+  CHANGE $View ("IsBusy" = true) REFRESH;
+  $Objection = CALL MICROFLOW "Web"."CancelUnpaidOrder" (Token = $View/"Token") ON ERROR WITHOUT ROLLBACK BEGIN
+    CHANGE $View ("IsBusy" = false) REFRESH;
+    CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = 'Could not reach the server. Check your connection and try again.', Kind = 'error', LinkText = empty);
+    RETURN;
+  END ERROR;
+  CHANGE $View ("IsCancelOpen" = false, "IsBusy" = false) REFRESH;
+  IF $Objection != '' THEN
+    CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = $Objection, Kind = 'error', LinkText = empty);
+    CALL MICROFLOW "Web"."RefreshPayment" (View = $View);
+    RETURN;
+  END IF;
+  CALL NANOFLOW "Web"."OnBackToManifest" ();
+  CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = 'Order ' + $View/"Number" + ' cancelled. Nothing was charged.', Kind = 'info', LinkText = empty);
+END;
+
+/** Closing is possible once the payment has failed; the order then waits on its tracking page. While it is processed nothing happens. */
+CREATE OR MODIFY NANOFLOW "Web"."OnLeavePayment" ($View: "Web"."PaymentView") FOLDER 'Payment'
+BEGIN
+  IF $View/"State" = 'FAILED' or $View/"State" = 'ROLLED_BACK' THEN
+    SHOW PAGE "Web"."Track" (Token = $View/"Token");
+  END IF;
+END;
+
+/** After the confirmation is shown: the full address of the tracking page. A confirmation that was shown before gives way to the tracking page. */
+CREATE OR MODIFY NANOFLOW "Web"."StartConfirmation" ($View: "Web"."ConfirmationView", $OrderView: "Web"."OrderView") FOLDER 'Payment'
+BEGIN
+  IF not($View/"IsShown") THEN
+    SHOW PAGE "Web"."Track" (Token = $OrderView/"RequestedKey");
+    RETURN;
+  END IF;
+  $Origin = CALL JAVASCRIPT ACTION "Web"."GetOrigin" ();
+  CHANGE $View ("TrackingUrl" = $Origin + $View/"TrackingUrl") REFRESH;
+END;
+
+/** Counts down one second between two refreshes. */
+CREATE OR MODIFY NANOFLOW "Web"."OnTick" ($View: "Web"."OrderView") FOLDER 'Order view'
+BEGIN
+  IF not($View/"IsCountingDown") or $View/"SecondsLeft" <= 0 THEN
+    RETURN;
+  END IF;
+  DECLARE $Seconds Integer = $View/"SecondsLeft" - 1;
+  DECLARE $Minutes Integer = floor($Seconds div 60);
+  DECLARE $Rest Integer = $Seconds - $Minutes * 60;
+  CHANGE $View ("SecondsLeft" = $Seconds, "CountdownText" = (if $Minutes < 10 then '0' else '') + toString($Minutes) + ':' + (if $Rest < 10 then '0' else '') + toString($Rest)) REFRESH;
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnShowReceipt" ($View: "Web"."OrderView") FOLDER 'Order view'
+BEGIN
+  SHOW PAGE "Web"."Receipt" (Token = $View/"Token");
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."OnCopy" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnRefreshPayment" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnChooseRetry" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnRetryPayment" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."ToggleCancelPayment" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnBackToManifest" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnCancelPayment" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnLeavePayment" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."StartConfirmation" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnTick" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnShowReceipt" TO "Web"."Guest";

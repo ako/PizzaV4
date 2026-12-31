@@ -1,0 +1,161 @@
+// SCR-03 Pizza configurator
+
+mdl /** One size, crust, sauce or cheese to choose. */
+open CREATE OR MODIFY SNIPPET "Web"."OptionButton" FOLDER 'Configurator' (Params: ($Choice: "Web"."ChoiceView", $View: "Web"."ConfigView"))
+  button.opt(role="radio" aria-checked={if $Choice/IsSelected then 'true' else 'false'} :disabled={$Choice/IsDisabled} title="{$Choice/Hint}" @click={CALL NANOFLOW Web.OnChooseOption(View=$View, Choice=$Choice)})
+    span.o-title {$Choice/Title}
+    span.o-sub {$Choice/SubText}
+
+mdl /** An ingredient of the recipe that can be left out. */
+open CREATE OR MODIFY SNIPPET "Web"."IngredientRow" FOLDER 'Configurator' (Params: ($Choice: "Web"."ChoiceView", $View: "Web"."ConfigView"))
+  div.ing(:class={if $Choice/IsSelected then '' else 'removed'})
+    span.ms.sm(aria-hidden="true" :class={if $Choice/IsSelected then 'c-green' else 'c-disabled'}) {if $Choice/IsSelected then 'link' else 'link_off'}
+    span.nm {$Choice/Title}
+    span.t-micro.c-muted {$Choice/SubText}
+    span(style="margin-left:auto")
+      span.chip(:if={$Choice/IsFixed} title="Signature ingredient, cannot be removed") <span class="ms sm" aria-hidden="true">lock</span>fixed
+      span.chip.tag-spice(:if={not($Choice/IsFixed) and $Choice/IsDisabled}) unavailable today
+      button.btn.btn-sm(:if={not($Choice/IsFixed) and not($Choice/IsDisabled)} :class={if $Choice/IsSelected then 'btn-ghost' else 'btn-secondary'} aria-pressed={if $Choice/IsSelected then 'false' else 'true'} aria-label="{if $Choice/IsSelected then 'Remove ' else 'Add back '}{$Choice/Title}" @click={CALL NANOFLOW Web.OnToggleIngredient(View=$View, Choice=$Choice)}) {if $Choice/IsSelected then 'unlink' else 'relink'}
+
+mdl /** An extra of the configurator with its price. */
+open CREATE OR MODIFY SNIPPET "Web"."ExtraRow" FOLDER 'Configurator' (Params: ($Choice: "Web"."ChoiceView", $View: "Web"."ConfigView"))
+  label.xopt(:class={if $Choice/IsSelected then 'on' else if $Choice/IsDisabled then 'dis' else ''})
+    input(type="checkbox" checked={if $Choice/IsSelected then 'true' else ''} :disabled={$Choice/IsDisabled} @change={CALL NANOFLOW Web.OnToggleExtra(View=$View, Choice=$Choice)})
+    span
+      span.nm {$Choice/Title}
+      br
+      span.vt {$Choice/SubText}
+    span.pr {$Choice/PriceText}
+
+mdl /** The sections of the configurator: size, crust, sauce, cheese and extras. */
+open CREATE OR MODIFY SNIPPET "Web"."ConfigChoices" FOLDER 'Configurator' (Params: ($View: "Web"."ConfigView", $Product: "Catalog"."Product"))
+  div.group
+    h2.section-label <span class="ms" aria-hidden="true">straighten</span>scale_factor <span class="c-muted" style="text-transform:none;font-weight:500">// size</span>
+    div.seg(role="radiogroup" aria-label="Size")
+      % LISTVIEW $NAME (DataSource: $View/"Web"."Size_ConfigView", PageSize: 10, Class: 'gp-list')
+        button.opt(role="radio" aria-checked={if $currentObject/IsSelected then 'true' else 'false'} @click={CALL NANOFLOW Web.OnChooseSize(View=$View, Choice=$currentObject)})
+          span.o-title {$currentObject/Title}
+          span.o-sub {$currentObject/SubText}
+    div.notice.warn.mt-8(:if={$View/SizeNotice != empty and $View/SizeNotice != ''} role="status")
+      span.ms(aria-hidden="true") warning
+      div {$View/SizeNotice}
+  div.group(role="radiogroup" aria-label="crust")
+    div.group-head
+      h2.section-label(style="margin:0") <span class="ms" aria-hidden="true">layers</span>core_kernel <span class="c-muted" style="text-transform:none;font-weight:500">// crust</span>
+    div.notice.info(:if={not($Product/CrustSelectable)}) <span class="ms" aria-hidden="true">lock</span><div>Crust is fixed for this module: <strong>Neapolitan Core</strong>. A calzone is folded from our Neapolitan dough.</div>
+    div.opts(:if={$Product/CrustSelectable})
+      % LISTVIEW $NAME (DataSource: $View/"Web"."Crust_ConfigView", PageSize: 20, Class: 'gp-list')
+        +Web.OptionButton(Choice={$currentObject} View={$View})
+  div.group(role="radiogroup" aria-label="sauce")
+    div.group-head
+      h2.section-label(style="margin:0") <span class="ms" aria-hidden="true">water_drop</span>base_layer <span class="c-muted" style="text-transform:none;font-weight:500">// sauce</span>
+    div.opts
+      % LISTVIEW $NAME (DataSource: $View/"Web"."Sauce_ConfigView", PageSize: 20, Class: 'gp-list')
+        +Web.OptionButton(Choice={$currentObject} View={$View})
+  div.group(role="radiogroup" aria-label="cheese")
+    div.group-head
+      h2.section-label(style="margin:0") <span class="ms" aria-hidden="true">egg_alt</span>cheese_driver <span class="c-muted" style="text-transform:none;font-weight:500">// cheese</span>
+    div.opts
+      % LISTVIEW $NAME (DataSource: $View/"Web"."Cheese_ConfigView", PageSize: 20, Class: 'gp-list')
+        +Web.OptionButton(Choice={$currentObject} View={$View})
+  div.group
+    h2.section-label <span class="ms" aria-hidden="true">account_tree</span>default_recipe <span class="c-muted" style="text-transform:none;font-weight:500">// Default ingredients</span>
+    div.panel
+      % LISTVIEW $NAME (DataSource: $View/"Web"."Ingredient_ConfigView", PageSize: 30, Class: 'gp-list')
+        +Web.IngredientRow(Choice={$currentObject} View={$View})
+  div.group
+    div.group-head
+      h2.section-label(style="margin:0") <span class="ms" aria-hidden="true">extension</span>dependencies <span class="c-muted" style="text-transform:none;font-weight:500">// Extra toppings</span>
+      span.t-small(:class={if $View/IsFull then 'c-warn' else 'c-green'} aria-live="polite") {$View/ExtrasText}
+    div.notice.warn(:if={$View/IsFull} role="status" style="margin-bottom:8px")
+      span.ms(aria-hidden="true") warning
+      div Maximum of {toString($View/MaxExtras)} extra toppings reached. Remove one to add another.
+    div.t-micro.c-muted(style="margin-bottom:8px") {$View/ExtraPricesText}
+    div.extras
+      % LISTVIEW $NAME (DataSource: $View/"Web"."Extra_ConfigView", PageSize: 50, Class: 'gp-list')
+        +Web.ExtraRow(Choice={$currentObject} View={$View})
+
+mdl /** manifest.json: the preview of the configured pizza. */
+open CREATE OR MODIFY SNIPPET "Web"."ConfigSummary" FOLDER 'Configurator' (Params: ($View: "Web"."ConfigView", $Product: "Catalog"."Product"))
+  div.grid-2.group
+    div.panel.panel-pad
+      h2.section-label <span class="ms" aria-hidden="true">health_and_safety</span>allergens
+      div.t-small(aria-live="polite") {$View/AllergenText}
+      div.row.mt-8(style="gap:6px")
+        span.chip(:class={if $View/IsVegetarian then 'tag-badge' else ''}) {if $View/IsVegetarian then '✓ Vegetarian' else '✗ Vegetarian'}
+        span.chip(:class={if $View/IsVegan then 'tag-badge' else ''}) {if $View/IsVegan then '✓ Vegan' else '✗ Vegan'}
+      div.t-micro.c-muted.mt-8 Recalculated for this configuration. Cross-contact possible, see allergen notice on the menu.
+    div.panel.panel-pad
+      h2.section-label <span class="ms" aria-hidden="true">receipt_long</span>unit price
+      div.gp-c {!$View/PriceRowsHtml}
+      hr.div(style="margin:8px 0")
+      div.sum-row
+        span.lbl Unit price
+        span.price {$View/UnitPriceText}
+      div.t-micro.c-muted Removing ingredients is free. Prices exclude sales tax.
+  div.ctabar
+    div.between
+      div.stepper(role="group" aria-label="Quantity")
+        span.lbl.hide-phone instances:
+        button(aria-label="Decrease quantity" :disabled={$View/Quantity <= 1} @click={CALL NANOFLOW Web.OnStepConfigQuantity(View=$View, Step=-1)}) −
+        span.val(aria-live="polite") {toString($View/Quantity)}
+        button(aria-label="Increase quantity" :disabled={$View/Quantity >= 10} @click={CALL NANOFLOW Web.OnStepConfigQuantity(View=$View, Step=1)}) +
+      div(style="text-align:right")
+        div.t-micro.c-muted line total
+        div.t-price-lg.c-primary {$View/LineTotalText}
+    button.btn.btn-primary.btn-lg.btn-block.mt-16(:disabled={not($Product/IsOrderable)} aria-label={if $View/IsEditing then 'Update this line in the cart' else 'Add to cart'} @click={CALL NANOFLOW Web.OnSaveConfiguration(View=$View)})
+      span.ms(aria-hidden="true") rocket_launch
+      | {if not($Product/IsOrderable) then 'SOLD_OUT' else if $View/IsEditing then 'Commit to manifest' else 'Build & Deploy'}
+
+mdl /** Gets the data of the configurator and offers a choice between form and preview on a phone. */
+open CREATE OR MODIFY SNIPPET "Web"."ConfigContent" FOLDER 'Configurator' (Params: ($View: "Web"."ConfigView", $Product: "Catalog"."Product"))
+  div.between
+    span.crumb <span class="ms sm" aria-hidden="true">folder_open</span>src › modules › <b>configure_module.ts</b>
+    a.t-small(go=menu) ← back to ./menu.ts
+  div.notice.info.mt-16(:if={$View/IsEditing}) <span class="ms" aria-hidden="true">edit</span><div>Editing a manifest line. Committing replaces it in your cart.</div>
+  div.notice.error.mt-16(:if={not($Product/IsOrderable)})
+    span.ms(aria-hidden="true") block
+    div <strong>404: OUT_OF_STOCK.</strong> {$Product/Name} is sold out today. Choose another module from the menu.
+  div.conf
+    div.conf-left
+      div(style="position:relative")
+        div.img-frame
+          img(src="{$Product/ImageFile}" alt="{$Product/ImageAlt}" loading="lazy")
+        span.live-tag
+          span.live-dot(aria-hidden="true")
+          | LIVE_RENDER: {$Product/ModuleKey}@{$Product/VersionTag}
+      div.term
+        div.term-bar <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>manifest.json</span><span style="margin-left:auto" class="c-green">preview</span>
+        pre.code(style="border:0;border-radius:0;margin:0" aria-label="Live summary of this pizza as JSON") {!$View/ManifestHtml}
+    div
+      div.t-micro.c-muted {$Product/ModulePath} · {$Product/Code}
+      h1.t-h1.mt-8 {$Product/Name}
+      div.c-secondary.t-small {$Product/RealWorldName}
+      p.t-body-long(style="margin:12px 0 0") {$Product/Description}
+      div.row.mt-16(style="gap:6px")
+        span.chip.tag-badge(:if={$View/IsVegan} title="Vegan: no animal products") &lt;Vegan /&gt;
+        span.chip.tag-badge(:if={$View/IsVegetarian and not($View/IsVegan)} title="Vegetarian") &lt;Vegetarian /&gt;
+        +Web.ProductTags(Product={$Product})
+      +Web.ConfigChoices(View={$View} Product={$Product})
+      +Web.ConfigSummary(View={$View} Product={$Product})
+
+mdl /** The configurator with its price bar. */
+open CREATE OR MODIFY SNIPPET "Web"."Configurator" FOLDER 'Configurator' (Params: ($View: "Web"."ConfigView"))
+  data(:if={$View/IsFound} src={$View/Web.ConfigView_Product})
+    +Web.ConfigContent(View={$View} Product={$currentObject})
+  div.gp-c(:if={not($View/IsFound)})
+    pulse(ms=86400000 onload=true @pulse={CALL NANOFLOW Web.OnConfigurationMissing})
+
+mdl /** SCR-03 Configurator for a new pizza. */
+open CREATE OR MODIFY PAGE "Web"."Configure" (Title: 'Pizza configurator — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'configure/{ModuleKey}', Params: ($ModuleKey: String))
+  main#main.content.scr-03(tabindex="-1")
+    div.page
+      data(src={MICROFLOW Web.GetConfiguration(ModuleKey=$ModuleKey)})
+        +Web.Configurator(View={$currentObject})
+
+mdl /** SCR-03 Configurator for a pizza that is in the cart already. */
+open CREATE OR MODIFY PAGE "Web"."EditLine" (Title: 'Pizza configurator — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'edit/{LineNumber}', Params: ($LineNumber: Integer))
+  main#main.content.scr-03(tabindex="-1")
+    div.page
+      data(src={MICROFLOW Web.GetLineConfiguration(LineNumber=$LineNumber)})
+        +Web.Configurator(View={$currentObject})

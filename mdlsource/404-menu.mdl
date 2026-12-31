@@ -1,0 +1,638 @@
+mdl 1;
+-- Generated from ui/04-menu.ui by tools/uigen/uigen.py. Edit that file, not this one.
+/** A product on the menu. */
+CREATE OR MODIFY SNIPPET "Web"."MenuCard" FOLDER 'Menu' (Params: ($Product: "Catalog"."Product", $View: "Web"."MenuView")) {
+  htmlelement articlePcard (tagName: '__customTag__', tagNameCustom: 'article', tagUseRepeat: false, tagContentMode: 'container', Class: 'pcard', DynamicClasses: if $Product/IsOrderable then '' else 'sold-out') {
+    tagcontentcontainer c {
+      htmlelement divPcardHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'pcard-head') {
+        tagcontentcontainer c {
+          htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'ms sm c-orange') {
+            attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+            tagcontentcontainer c {
+              DYNAMICTEXT text (Content: '{1}', ContentParams: ({1} = if $Product/Kind = Catalog.ProductKind.PIZZA then 'data_object' else 'description'))
+            }
+          }
+          htmlelement spanFname (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'fname') {
+            attribute a1 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Product/ModulePath))
+            tagcontentcontainer c {
+              DYNAMICTEXT text_2 (Content: '{1}{2}', ContentParams: ({1} = $Product/ModuleKey, {2} = if $Product/Kind = Catalog.ProductKind.PIZZA then '.ts' else if $Product/Kind = Catalog.ProductKind.SIDE then '.yml' else if $Product/Kind = Catalog.ProductKind.DRINK then '.env' else '.md'))
+            }
+          }
+          htmlelement spanTMicro (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-green', Visible: $Product/Kind = Catalog.ProductKind.PIZZA) {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $Product/VersionTag))
+            }
+          }
+        }
+      }
+      htmlelement divCardPhoto (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'card-photo') {
+        attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'position:relative')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnOpenCard(Product=$Product, View=$View), eventStopPropagation: true, eventPreventDefault: true)
+        tagcontentcontainer c {
+          htmlelement spanChip (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '404: OUT_OF_STOCK', Class: 'chip tag-sold sold-ribbon', Visible: not($Product/IsOrderable)) {
+            attribute a1 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Sold out today')
+          }
+          htmlelement divImgFrame (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'img-frame') {
+            tagcontentcontainer c {
+              htmlelement img (tagName: 'img', tagUseRepeat: false, tagContentMode: 'container') {
+                attribute a1 (attributeName: 'src', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Product/ImageFile))
+                attribute a2 (attributeName: 'alt', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Product/ImageAlt))
+                attribute a3 (attributeName: 'loading', attributeValueType: 'template', attributeValueTemplate: 'lazy')
+              }
+            }
+          }
+        }
+      }
+      htmlelement divPcardBody (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'pcard-body') {
+        tagcontentcontainer c {
+          htmlelement divPcardTitle (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'pcard-title') {
+            tagcontentcontainer c {
+              htmlelement h3TH3_1 (tagName: 'h3', tagUseRepeat: false, tagContentMode: 'container', Class: 't-h3') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_4 (Content: '{1}', ContentParams: ({1} = $Product/Name))
+                }
+              }
+              htmlelement spanPrice (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'price') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_5 (Content: '{1}{2}', ContentParams: ({1} = $Product/PriceText, {2} = if $Product/Kind = Catalog.ProductKind.PIZZA then ' · ' + $Product/CardSize else ''))
+                }
+              }
+            }
+          }
+          htmlelement divReal (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'real') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_6 (Content: '{1}{2}', ContentParams: ({1} = $Product/RealWorldName, {2} = if $Product/Kind = Catalog.ProductKind.PIZZA then '' else ' · ' + $Product/ServingDescription))
+            }
+          }
+          htmlelement preCode (tagName: '__customTag__', tagNameCustom: 'pre', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}', tagContentHTMLParams: ({1} = $Product/CodeHtml), Class: 'code') {
+            attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Ingredients')
+          }
+          htmlelement divRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'row') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'gap:6px')
+            tagcontentcontainer c {
+              SNIPPETCALL snProductBadges (Snippet: Web.ProductBadges, Params: (Product = $Product))
+            }
+          }
+        }
+      }
+      htmlelement divPcardFoot (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'pcard-foot') {
+        tagcontentcontainer c {
+          htmlelement buttonBtn (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">add_box</span>+ import', Class: 'btn btn-primary', Visible: $Product/IsOrderable) {
+            attribute a1 (attributeName: 'aria-label', attributeValueType: 'expression', attributeValueExpression: 'Add ' + $Product/Name + (if $Product/Kind = Catalog.ProductKind.PIZZA then ', Medium 12",' else '') + ' to cart')
+            attribute a2 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnImport(Product=$Product), eventStopPropagation: true, eventPreventDefault: true)
+          }
+          htmlelement buttonBtn_2 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'SOLD_OUT', Class: 'btn btn-primary', Visible: not($Product/IsOrderable)) {
+            attribute a1 (attributeName: 'disabled', attributeValueType: 'template', attributeValueTemplate: 'disabled')
+            attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: '{1} is sold out today', attributeValueTemplateParams: ({1} = $Product/Name))
+            attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+          }
+          htmlelement aBtn (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md">tune</span>', Class: 'btn btn-ghost', Visible: $Product/Kind = Catalog.ProductKind.PIZZA) {
+            attribute a1 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/configure/{1}', attributeValueTemplateParams: ({1} = $Product/ModuleKey))
+            attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Configure {1}', attributeValueTemplateParams: ({1} = $Product/Name))
+            attribute a3 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Configure')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnConfigure(Product=$Product), eventStopPropagation: true, eventPreventDefault: true)
+          }
+          htmlelement aBtn_2 (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md">info</span>', Class: 'btn btn-ghost') {
+            attribute a1 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '#info')
+            attribute a2 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'button')
+            attribute a3 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Details, allergens and nutrition of {1}', attributeValueTemplateParams: ({1} = $Product/Name))
+            attribute a4 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'module.info')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnOpenInfo(Product=$Product, View=$View), eventStopPropagation: true, eventPreventDefault: true)
+          }
+        }
+      }
+    }
+  }
+};
+/** The cards that fit the tab, the search and the filters. */
+CREATE OR MODIFY SNIPPET "Web"."MenuResults" FOLDER 'Menu' (Params: ($View: "Web"."MenuView")) {
+  htmlelement divSearchRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'search-row') {
+    tagcontentcontainer c {
+      htmlelement divGrep (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'grep') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'search')
+        tagcontentcontainer c {
+          htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'search', Class: 'ms md c-muted') {
+            attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+          }
+          DATAVIEW data (DataSource: $View, Class: 'gp-c') {
+            TEXTBOX w (Label: 'Search the menu by name, dish or ingredient', Attribute: SearchText, Placeholder: 'grep -i --scope=menu ''...''', SubmitBehaviour: WhileEditing, SubmitOnInputDelay: 300, OnChange: CALL NANOFLOW Web.OnFilterMenu(View=$currentObject), Class: 'gp-sr-label')
+          }
+          htmlelement buttonFilterToggle (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">tune</span>', Class: 'filter-toggle') {
+            attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Dietary filters')
+            attribute a2 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Dietary filters')
+            attribute a3 (attributeName: 'aria-expanded', attributeValueType: 'expression', attributeValueExpression: if $View/IsFilterOpen then 'true' else 'false')
+            attribute a4 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnToggleFilters(View=$View), eventStopPropagation: true, eventPreventDefault: true)
+          }
+        }
+      }
+      htmlelement spanTSmall (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-muted') {
+        attribute a1 (attributeName: 'aria-live', attributeValueType: 'template', attributeValueTemplate: 'polite')
+        tagcontentcontainer c {
+          DYNAMICTEXT text (Content: '{1}', ContentParams: ({1} = $View/ResultText))
+        }
+      }
+      htmlelement divFilters (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'filters', Visible: $View/IsFilterOpen) {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'group')
+        attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Dietary filters')
+        tagcontentcontainer c {
+          htmlelement buttonFilterChip (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '--vegetarian', Class: 'filter-chip', DynamicClasses: if $View/IsVegetarianOnly then 'on' else '') {
+            attribute a1 (attributeName: 'aria-pressed', attributeValueType: 'expression', attributeValueExpression: if $View/IsVegetarianOnly then 'true' else 'false')
+            attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Show only vegetarian items')
+            attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnSetFilters(View=$View, IsVegetarian=not($View/IsVegetarianOnly), IsVegan=$View/IsVeganOnly, IsSpicy=$View/IsSpicyOnly), eventStopPropagation: true, eventPreventDefault: true)
+          }
+          htmlelement buttonFilterChip_2 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '--vegan', Class: 'filter-chip', DynamicClasses: if $View/IsVeganOnly then 'on' else '') {
+            attribute a1 (attributeName: 'aria-pressed', attributeValueType: 'expression', attributeValueExpression: if $View/IsVeganOnly then 'true' else 'false')
+            attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Show only vegan items')
+            attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnSetFilters(View=$View, IsVegetarian=$View/IsVegetarianOnly, IsVegan=not($View/IsVeganOnly), IsSpicy=$View/IsSpicyOnly), eventStopPropagation: true, eventPreventDefault: true)
+          }
+          htmlelement buttonFilterChip_3 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '--spicy', Class: 'filter-chip', DynamicClasses: if $View/IsSpicyOnly then 'on' else '') {
+            attribute a1 (attributeName: 'aria-pressed', attributeValueType: 'expression', attributeValueExpression: if $View/IsSpicyOnly then 'true' else 'false')
+            attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Show only spicy items')
+            attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnSetFilters(View=$View, IsVegetarian=$View/IsVegetarianOnly, IsVegan=$View/IsVeganOnly, IsSpicy=not($View/IsSpicyOnly)), eventStopPropagation: true, eventPreventDefault: true)
+          }
+        }
+      }
+    }
+  }
+  htmlelement divCards (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'cards mt-16') {
+    attribute a1 (attributeName: 'aria-live', attributeValueType: 'template', attributeValueTemplate: 'polite')
+    tagcontentcontainer c {
+      LISTVIEW w_2 (DataSource: MICROFLOW Web.FindModules(View=$View), PageSize: 100, Class: 'gp-list') {
+        SNIPPETCALL snMenuCard (Snippet: Web.MenuCard, Params: (Product = $currentObject, View = $View))
+      }
+      htmlelement divPanel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad menu-empty', Visible: $View/MatchCount = 0 and $View/Query != '') {
+        attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'grid-column:1/-1;text-align:center')
+        tagcontentcontainer c {
+          htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div class="img-ph"><span class="ms" aria-hidden="true">search_off</span><span class="cap">IMAGE_PENDING // illustrations/no-results.png</span></div>') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'max-width:320px;margin:0 auto;aspect-ratio:4/3;position:relative')
+          }
+          htmlelement h2TH3_1 (tagName: 'h2', tagUseRepeat: false, tagContentMode: 'container', Class: 't-h3 mt-16') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_2 (Content: 'grep: no matches for ''{1}''', ContentParams: ({1} = $View/Query))
+            }
+          }
+          htmlelement pTSmall (tagName: 'p', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Try a pizza name, a dish (e.g. "margherita") or an ingredient (e.g. "jalapeños").', Class: 't-small c-muted') {
+          }
+          htmlelement buttonBtn (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Clear search', Class: 'btn btn-secondary mt-8') {
+            attribute a1 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnClearSearch(View=$View), eventStopPropagation: true, eventPreventDefault: true)
+          }
+        }
+      }
+      htmlelement divPanel_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad menu-empty', Visible: $View/MatchCount = 0 and $View/Query = '') {
+        attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'grid-column:1/-1;text-align:center')
+        tagcontentcontainer c {
+          htmlelement pTSmall_2 (tagName: 'p', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-muted') {
+            tagcontentcontainer c {
+              htmlelement span (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'No module in ') {
+              }
+              htmlelement code (tagName: '__customTag__', tagNameCustom: 'code', tagUseRepeat: false, tagContentMode: 'container') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_3 (Content: '{1} ', ContentParams: ({1} = $View/FileName))
+                }
+              }
+              htmlelement span_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'matches these filters.') {
+              }
+            }
+          }
+          htmlelement buttonBtn_2 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Show all', Class: 'btn btn-secondary mt-8') {
+            attribute a1 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnSetFilters(View=$View, IsVegetarian=false, IsVegan=false, IsSpicy=false), eventStopPropagation: true, eventPreventDefault: true)
+          }
+        }
+      }
+    }
+  }
+};
+/** The Terminal Debugger next to the menu: a live summary of the cart. */
+CREATE OR MODIFY SNIPPET "Web"."CartDebugger" FOLDER 'Menu' (Params: ($View: "Web"."MenuView", $Cart: "Sales"."Cart")) {
+  htmlelement asideDebugger (tagName: '__customTag__', tagNameCustom: 'aside', tagUseRepeat: false, tagContentMode: 'container', Class: 'debugger') {
+    attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Terminal Debugger — live cart summary')
+    tagcontentcontainer c {
+      htmlelement divDbgHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span><strong>Terminal Debugger</strong> · session: <span class="c-green">active_order</span></span><span class="ms md c-green" aria-hidden="true">sensors</span>', Class: 'dbg-head') {
+      }
+      htmlelement divDbgBody (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'dbg-body') {
+        tagcontentcontainer c {
+          htmlelement divGpC (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div class="tag-success">[INFO] Initializing cart module...</div><div class="tag-success">[INFO] Waiting for input...<span class="cursor"></span></div><div class="cm mt-16">// Memory address empty</div>', Class: 'gp-c', Visible: $Cart/ItemCount = 0) {
+          }
+          htmlelement divGpC_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'gp-c', Visible: $Cart/ItemCount > 0) {
+            tagcontentcontainer c {
+              htmlelement divTagSuccess (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'tag-success') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text (Content: '[INFO] {1}{2} installed.', ContentParams: ({1} = toString($Cart/ItemCount), {2} = if $Cart/ItemCount = 1 then ' dependency' else ' dependencies'))
+                }
+              }
+              LISTVIEW w (DataSource: DATABASE FROM $Cart/"Sales"."CartLine_Cart"/"Sales"."CartLine" SORT BY "SortOrder" ASC, PageSize: 8, Class: 'gp-list') {
+                htmlelement divMt8_1 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'mt-8') {
+                  tagcontentcontainer c {
+                    htmlelement spanCGreen (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '[OK] ', Class: 'c-green') {
+                    }
+                    DYNAMICTEXT text_2 (Content: '{1}× {2}{3} ', ContentParams: ({1} = toString($currentObject/Quantity), {2} = $currentObject/ProductName, {3} = $currentObject/SizeSuffix))
+                    htmlelement spanCGreen_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-green') {
+                      tagcontentcontainer c {
+                        DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $currentObject/LineTotalText))
+                      }
+                    }
+                  }
+                }
+              }
+              htmlelement divCMuted (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-muted mt-8', Visible: $Cart/LineCount > 8) {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_4 (Content: '… {1} more', ContentParams: ({1} = toString($Cart/LineCount - 8)))
+                }
+              }
+            }
+          }
+        }
+      }
+      htmlelement divDbgFoot (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'dbg-foot') {
+        tagcontentcontainer c {
+          htmlelement divBetween (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'between') {
+            tagcontentcontainer c {
+              htmlelement spanCSecondary (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Total Output:', Class: 'c-secondary') {
+              }
+              htmlelement spanPrice (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'price') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_5 (Content: '{1}', ContentParams: ({1} = $Cart/DiscountedText))
+                }
+              }
+            }
+          }
+          htmlelement aBtn (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">terminal</span>EXECUTE ORDER', Class: 'btn btn-success btn-block', Visible: $Cart/ItemCount > 0) {
+            attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Go to checkout')
+            attribute a2 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/checkout')
+            event e1 (eventName: 'onClick', eventAction: SHOW PAGE Web.Checkout, eventStopPropagation: true, eventPreventDefault: true)
+          }
+          htmlelement aBtn_2 (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">terminal</span>EXECUTE ORDER', Class: 'btn btn-success btn-block is-disabled', Visible: $Cart/ItemCount = 0) {
+            attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'link')
+            attribute a2 (attributeName: 'aria-disabled', attributeValueType: 'template', attributeValueTemplate: 'true')
+            attribute a3 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Your manifest is empty. Import a module first.')
+            attribute a4 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Go to checkout')
+          }
+          htmlelement aBtn_3 (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'cat MANIFEST.LOCK', Class: 'btn btn-ghost btn-block mt-8') {
+            attribute a1 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '#cart')
+            attribute a2 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'button')
+            attribute a3 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Open cart')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnShowCart, eventStopPropagation: true, eventPreventDefault: true)
+          }
+          htmlelement divTMicro (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-muted') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'text-align:center')
+            tagcontentcontainer c {
+              DYNAMICTEXT text_6 (Content: 'build: mission-kitchen · {1} modules in production', ContentParams: ({1} = toString($View/PublishedCount)))
+            }
+          }
+        }
+      }
+    }
+  }
+};
+/** The bar with the total below the menu on a phone. */
+CREATE OR MODIFY SNIPPET "Web"."PhoneCartBar" FOLDER 'Menu' (Params: ($Cart: "Sales"."Cart")) {
+  htmlelement divPhoneCartbar (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'phone-cartbar', Visible: $Cart/ItemCount > 0) {
+    tagcontentcontainer c {
+      htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'inventory_2', Class: 'ms c-primary') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+      }
+      htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+        attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'flex:1;min-width:0')
+        tagcontentcontainer c {
+          htmlelement divTMicro (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-secondary') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text (Content: 'PACKAGE_RESOLVED ({1})', ContentParams: ({1} = toString($Cart/ItemCount)))
+            }
+          }
+          htmlelement divPrice (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'price') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $Cart/SubtotalText))
+            }
+          }
+        }
+      }
+      htmlelement aBtn (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'deploy &gt;', Class: 'btn btn-primary') {
+        attribute a1 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '#cart')
+        attribute a2 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'button')
+        attribute a3 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Open cart')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnShowCart, eventStopPropagation: true, eventPreventDefault: true)
+      }
+    }
+  }
+};
+/** The facts of a product: ingredients, allergens and nutrition. */
+CREATE OR MODIFY SNIPPET "Web"."ItemInfoBody" FOLDER 'Menu' (Params: ($Info: "Web"."ItemInfo", $Product: "Catalog"."Product", $View: "Web"."MenuView")) {
+  htmlelement divModalHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-head') {
+    tagcontentcontainer c {
+      htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'info', Class: 'ms c-primary') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+      }
+      htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+        attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'flex:1;min-width:0')
+        tagcontentcontainer c {
+          htmlelement divTMicro (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'module.info', Class: 't-micro c-muted') {
+          }
+          htmlelement h2TH3_1 (tagName: 'h2', tagUseRepeat: false, tagContentMode: 'container', Class: 't-h3') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text (Content: '{1}', ContentParams: ({1} = $Info/KeyText))
+            }
+          }
+        }
+      }
+      htmlelement aIconBtn (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms">close</span>', Class: 'icon-btn') {
+        attribute a1 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '#menu')
+        attribute a2 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'button')
+        attribute a3 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Close item details')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnCloseInfo(View=$View), eventStopPropagation: true, eventPreventDefault: true)
+      }
+    }
+  }
+  htmlelement divModalBody (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-body') {
+    tagcontentcontainer c {
+      htmlelement divInfoGrid (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'info-grid') {
+        tagcontentcontainer c {
+          htmlelement div_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+            tagcontentcontainer c {
+              htmlelement divImgFrame (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'img-frame') {
+                tagcontentcontainer c {
+                  htmlelement img (tagName: 'img', tagUseRepeat: false, tagContentMode: 'container') {
+                    attribute a1 (attributeName: 'src', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Product/ImageFile))
+                    attribute a2 (attributeName: 'alt', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $Product/ImageAlt))
+                    attribute a3 (attributeName: 'loading', attributeValueType: 'template', attributeValueTemplate: 'lazy')
+                  }
+                }
+              }
+            }
+          }
+          htmlelement div_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+            tagcontentcontainer c {
+              htmlelement divNotice (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">block</span><div><strong>404: OUT_OF_STOCK.</strong> Sold out today.</div>', Class: 'notice error', Visible: not($Product/IsOrderable)) {
+                attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'margin-bottom:12px')
+              }
+              htmlelement h3TH2_1 (tagName: 'h3', tagUseRepeat: false, tagContentMode: 'container', Class: 't-h2 c-primary') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $Product/Name))
+                }
+              }
+              htmlelement divCSecondary (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-secondary t-small') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $Product/RealWorldName))
+                }
+              }
+              htmlelement divRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'row mt-8') {
+                attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'gap:6px')
+                tagcontentcontainer c {
+                  SNIPPETCALL snProductBadges (Snippet: Web.ProductBadges, Params: (Product = $Product))
+                }
+              }
+              htmlelement pTBodyLong (tagName: 'p', tagUseRepeat: false, tagContentMode: 'container', Class: 't-body-long') {
+                attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'margin:12px 0 0')
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_4 (Content: '{1}', ContentParams: ({1} = $Product/Description))
+                }
+              }
+              htmlelement dlFacts (tagName: '__customTag__', tagNameCustom: 'dl', tagUseRepeat: false, tagContentMode: 'container', Class: 'facts') {
+                tagcontentcontainer c {
+                  htmlelement dt (tagName: '__customTag__', tagNameCustom: 'dt', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Serving') {
+                  }
+                  htmlelement dd (tagName: '__customTag__', tagNameCustom: 'dd', tagUseRepeat: false, tagContentMode: 'container') {
+                    tagcontentcontainer c {
+                      DYNAMICTEXT text_5 (Content: '{1}', ContentParams: ({1} = $Info/ServingText))
+                    }
+                  }
+                  htmlelement dt_2 (tagName: '__customTag__', tagNameCustom: 'dt', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Price') {
+                  }
+                  htmlelement ddPrice (tagName: '__customTag__', tagNameCustom: 'dd', tagUseRepeat: false, tagContentMode: 'container', Class: 'price') {
+                    tagcontentcontainer c {
+                      DYNAMICTEXT text_6 (Content: '{1}{2}', ContentParams: ({1} = $Product/PriceText, {2} = $Info/OtherPrices))
+                    }
+                  }
+                  htmlelement dt_3 (tagName: '__customTag__', tagNameCustom: 'dt', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Calories') {
+                  }
+                  htmlelement dd_2 (tagName: '__customTag__', tagNameCustom: 'dd', tagUseRepeat: false, tagContentMode: 'container') {
+                    tagcontentcontainer c {
+                      DYNAMICTEXT text_7 (Content: '{1}', ContentParams: ({1} = $Info/CaloriesText))
+                    }
+                  }
+                  htmlelement dt_4 (tagName: '__customTag__', tagNameCustom: 'dt', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Caffeine', Visible: $Product/CaffeineMg != empty and $Product/CaffeineMg > 0) {
+                  }
+                  htmlelement dd_3 (tagName: '__customTag__', tagNameCustom: 'dd', tagUseRepeat: false, tagContentMode: 'container', Visible: $Product/CaffeineMg != empty and $Product/CaffeineMg > 0) {
+                    tagcontentcontainer c {
+                      DYNAMICTEXT text_8 (Content: '{1} mg', ContentParams: ({1} = toString($Product/CaffeineMg)))
+                    }
+                  }
+                  htmlelement dt_5 (tagName: '__customTag__', tagNameCustom: 'dt', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Diet') {
+                  }
+                  htmlelement dd_4 (tagName: '__customTag__', tagNameCustom: 'dd', tagUseRepeat: false, tagContentMode: 'container') {
+                    tagcontentcontainer c {
+                      DYNAMICTEXT text_9 (Content: '{1}', ContentParams: ({1} = $Info/DietText))
+                    }
+                  }
+                  htmlelement dt_6 (tagName: '__customTag__', tagNameCustom: 'dt', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Spice') {
+                  }
+                  htmlelement dd_5 (tagName: '__customTag__', tagNameCustom: 'dd', tagUseRepeat: false, tagContentMode: 'container') {
+                    tagcontentcontainer c {
+                      DYNAMICTEXT text_10 (Content: '{1}', ContentParams: ({1} = $Info/SpiceText))
+                    }
+                  }
+                }
+              }
+              htmlelement preCode (tagName: '__customTag__', tagNameCustom: 'pre', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}', tagContentHTMLParams: ({1} = $Product/CodeHtml), Class: 'code mt-8', Visible: $Info/IsPizza) {
+                attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Default recipe')
+              }
+            }
+          }
+        }
+      }
+      htmlelement divPanel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad mt-16') {
+        tagcontentcontainer c {
+          htmlelement h3SectionLabel (tagName: 'h3', tagUseRepeat: false, tagContentMode: 'container', Class: 'section-label') {
+            tagcontentcontainer c {
+              htmlelement spanMs_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'health_and_safety', Class: 'ms') {
+                attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+              }
+              DYNAMICTEXT text_11 (Content: 'Allergens{1}', ContentParams: ({1} = if $Info/IsPizza then ' (default configuration)' else ''))
+            }
+          }
+          htmlelement divRow_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}', tagContentHTMLParams: ({1} = $Info/AllergensHtml), Class: 'row') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'gap:6px')
+          }
+          htmlelement pTMicro (tagName: 'p', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Default build. Changes in the configurator update allergens.', Class: 't-micro c-muted mt-8', Visible: $Info/IsPizza) {
+          }
+          htmlelement pTSmall (tagName: 'p', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'All items are prepared in a kitchen that handles gluten, milk, eggs, tree nuts, mustard, fish and other allergens. Cross-contact is possible. The Gluten-Free Fork crust is made without gluten ingredients but is not certified gluten-free.', Class: 't-small c-muted mt-8') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'margin-bottom:0')
+          }
+        }
+      }
+    }
+  }
+  htmlelement divModalFoot (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-foot') {
+    tagcontentcontainer c {
+      htmlelement aBtn (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">tune</span>Configure this module →', Class: 'btn btn-ghost', Visible: $Info/IsPizza) {
+        attribute a1 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/configure/{1}', attributeValueTemplateParams: ({1} = $Product/ModuleKey))
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnConfigure(Product=$Product), eventStopPropagation: true, eventPreventDefault: true)
+      }
+      htmlelement divStepper (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'stepper', Visible: not($Info/IsPizza)) {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'group')
+        attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Quantity')
+        tagcontentcontainer c {
+          htmlelement spanLbl (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'instances:', Class: 'lbl') {
+          }
+          htmlelement button (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '−') {
+            attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Decrease quantity')
+            attribute a2 (attributeName: 'disabled', attributeValueType: 'expression', attributeValueExpression: if $Info/Quantity <= 1 or not($Product/IsOrderable) then 'disabled' else '')
+            attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnStepInfoQuantity(Info=$Info, Step=-1), eventStopPropagation: true, eventPreventDefault: true)
+          }
+          htmlelement spanVal (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'val') {
+            attribute a1 (attributeName: 'aria-live', attributeValueType: 'template', attributeValueTemplate: 'polite')
+            tagcontentcontainer c {
+              DYNAMICTEXT text_12 (Content: '{1}', ContentParams: ({1} = toString($Info/Quantity)))
+            }
+          }
+          htmlelement button_2 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '+') {
+            attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Increase quantity')
+            attribute a2 (attributeName: 'disabled', attributeValueType: 'expression', attributeValueExpression: if $Info/Quantity >= 10 or not($Product/IsOrderable) then 'disabled' else '')
+            attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnStepInfoQuantity(Info=$Info, Step=1), eventStopPropagation: true, eventPreventDefault: true)
+          }
+        }
+      }
+      htmlelement buttonBtn (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'container', Class: 'btn btn-primary') {
+        attribute a1 (attributeName: 'disabled', attributeValueType: 'expression', attributeValueExpression: if not($Product/IsOrderable) then 'disabled' else '')
+        attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Add to cart')
+        attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+        event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnImportFromInfo(Info=$Info, View=$View, Product=$Product), eventStopPropagation: true, eventPreventDefault: true)
+        tagcontentcontainer c {
+          htmlelement spanMs_3 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'add_box', Class: 'ms md') {
+            attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+          }
+          DYNAMICTEXT text_13 (Content: '{1}', ContentParams: ({1} = if $Product/IsOrderable then '+ import' else 'SOLD_OUT'))
+        }
+      }
+    }
+  }
+};
+/** module.info: the details of a product. */
+CREATE OR MODIFY SNIPPET "Web"."ItemInfoDialog" FOLDER 'Menu' (Params: ($Info: "Web"."ItemInfo", $View: "Web"."MenuView")) {
+  DATAVIEW data (DataSource: $Info/Web.ItemInfo_Product, Class: 'gp-c') {
+    SNIPPETCALL snItemInfoBody (Snippet: Web.ItemInfoBody, Params: (Info = $Info, Product = $currentObject, View = $View))
+  }
+};
+/** The menu page with its tabs, filters and cart summary. */
+CREATE OR MODIFY SNIPPET "Web"."MenuContent" FOLDER 'Menu' (Params: ($View: "Web"."MenuView")) {
+  htmlelement divMenuWrap (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'menu-wrap') {
+    tagcontentcontainer c {
+      htmlelement divMenuMain (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'menu-main') {
+        tagcontentcontainer c {
+          htmlelement divFileTabs (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'file-tabs') {
+            attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'tablist')
+            attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Menu categories')
+            tagcontentcontainer c {
+              LISTVIEW w (DataSource: $View/"Web"."MenuTab_MenuView", PageSize: 20, Class: 'gp-list') {
+                htmlelement buttonFileTab (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'container', Class: 'file-tab') {
+                  attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'tab')
+                  attribute a2 (attributeName: 'aria-selected', attributeValueType: 'expression', attributeValueExpression: if $currentObject/IsActive then 'true' else 'false')
+                  attribute a3 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = $currentObject/DisplayName))
+                  attribute a4 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+                  event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnSelectTab(Tab=$currentObject, View=$View), eventStopPropagation: true, eventPreventDefault: true)
+                  tagcontentcontainer c {
+                    htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'ms sm') {
+                      attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+                      tagcontentcontainer c {
+                        DYNAMICTEXT text (Content: '{1}', ContentParams: ({1} = $currentObject/Icon))
+                      }
+                    }
+                    DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $currentObject/FileName))
+                    htmlelement spanCnt (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'cnt') {
+                      tagcontentcontainer c {
+                        DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = toString($currentObject/ProductCount)))
+                      }
+                    }
+                    htmlelement spanSrOnly (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'sr-only') {
+                      tagcontentcontainer c {
+                        DYNAMICTEXT text_4 (Content: '— {1}', ContentParams: ({1} = $currentObject/DisplayName))
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+          htmlelement divInner (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'inner') {
+            tagcontentcontainer c {
+              htmlelement h1TDisplay (tagName: 'h1', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Build Your Instance', Class: 't-display') {
+              }
+              htmlelement pTSmall (tagName: 'p', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="k">const</span> menu <span class="p">=</span> <span class="f">fetchInventory</span><span class="p">(</span><span class="s">''production''</span><span class="p">);</span> <span class="cm">// prices exclude 8.625 % sales tax</span>', Class: 't-small mt-8') {
+                attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'margin-bottom:0')
+              }
+              SNIPPETCALL snMenuResults (Snippet: Web.MenuResults, Params: (View = $View))
+              htmlelement divNotice (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">info</span><div><strong>Allergens.</strong> All items are prepared in a kitchen that handles gluten, milk, eggs, tree nuts, mustard, fish and other allergens. Cross-contact is possible. The Gluten-Free Fork crust is made without gluten ingredients but is not certified gluten-free. Open <span class="c-primary">module.info</span> on any item for its full allergen list.</div>', Class: 'notice info mt-40') {
+              }
+            }
+          }
+        }
+      }
+      DATAVIEW data (DataSource: MICROFLOW Sales.GetSessionCart, Class: 'gp-c') {
+        SNIPPETCALL snCartDebugger (Snippet: Web.CartDebugger, Params: (View = $View, Cart = $currentObject))
+      }
+    }
+  }
+  DATAVIEW data_2 (DataSource: MICROFLOW Sales.GetSessionCart, Class: 'gp-c') {
+    SNIPPETCALL snPhoneCartBar (Snippet: Web.PhoneCartBar, Params: (Cart = $currentObject))
+  }
+  modaldialog dialog (open: $View/Web.MenuView_ItemInfo != empty, tag: 'div', overlayClass: 'overlay', scrimClass: 'scrim', dialogClass: 'modal sheet', dialogId: '', alert: false, initialFocus: '', dismissable: true, onDismiss: CALL NANOFLOW Web.OnCloseInfo(View=$View), label: 'module.info') {
+    template content {
+      DATAVIEW data_3 (DataSource: $View/Web.MenuView_ItemInfo, Class: 'gp-c') {
+        SNIPPETCALL snItemInfoDialog (Snippet: Web.ItemInfoDialog, Params: (Info = $currentObject, View = $View))
+      }
+    }
+  }
+};
+/** What stands in place of the menu until its data has come. */
+CREATE OR MODIFY SNIPPET "Web"."MenuLoading" FOLDER 'Menu' {
+  htmlelement divMenuLoading (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<div class="menu-main"><div class="file-tabs"></div><div class="inner"><div class="t-display">Build Your Instance</div><p class="t-small mt-8">&gt; fetchInventory(''production'')…</p><div class="search-row"><div class="grep"></div></div><div class="cards mt-16"><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div></div></div></div>', Class: 'menu-loading') {
+    attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+  }
+};
+/** SCR-02 Menu, with the first tab open. */
+CREATE OR MODIFY PAGE "Web"."Menu" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'menu') {
+  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-02') {
+    attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
+    attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
+    tagcontentcontainer c {
+      SNIPPETCALL snMenuLoading (Snippet: Web.MenuLoading)
+      DATAVIEW data (DataSource: MICROFLOW Web.GetWholeMenu, Class: 'gp-c') {
+        SNIPPETCALL snMenuContent (Snippet: Web.MenuContent, Params: (View = $currentObject))
+      }
+    }
+  }
+};
+/** SCR-02 Menu, with the tab in the address open. */
+CREATE OR MODIFY PAGE "Web"."MenuCategory" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'menu/{FileName}', Params: ($FileName: String)) {
+  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-02') {
+    attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
+    attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
+    tagcontentcontainer c {
+      SNIPPETCALL snMenuLoading (Snippet: Web.MenuLoading)
+      DATAVIEW data (DataSource: MICROFLOW Web.GetMenuOfCategory(FileName=$FileName), Class: 'gp-c') {
+        SNIPPETCALL snMenuContent (Snippet: Web.MenuContent, Params: (View = $currentObject))
+      }
+    }
+  }
+};
+/** SCR-02 Menu, with the results of a search. */
+CREATE OR MODIFY PAGE "Web"."MenuSearch" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'search/{Text}', Params: ($Text: String)) {
+  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content scr-02') {
+    attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
+    attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
+    tagcontentcontainer c {
+      SNIPPETCALL snMenuLoading (Snippet: Web.MenuLoading)
+      DATAVIEW data (DataSource: MICROFLOW Web.GetMenuOfSearch(Text=$Text), Class: 'gp-c') {
+        SNIPPETCALL snMenuContent (Snippet: Web.MenuContent, Params: (View = $currentObject))
+      }
+    }
+  }
+};

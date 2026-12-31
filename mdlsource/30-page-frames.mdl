@@ -1,0 +1,35 @@
+mdl 1;
+-- The addresses of the app. Pages point at each other, so they exist empty first; the scripts from ui/ fill them.
+/** Stands in for the real layouts while the pages are created; see 30-page-frames.mdl. */
+CREATE OR MODIFY LAYOUT "Web"."EmptyLayout" (LayoutType: 'Responsive') {
+  PLACEHOLDER Main
+};
+CREATE PAGE IF NOT EXISTS "Web"."Home" (Title: 'Git Pizza MxDev — Architect Your Perfect Crust', Layout: "Web"."EmptyLayout") { };
+CREATE PAGE IF NOT EXISTS "Web"."Menu" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."EmptyLayout", Url: 'menu') { };
+CREATE PAGE IF NOT EXISTS "Web"."MenuCategory" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."EmptyLayout", Url: 'menu/{FileName}', Params: ($FileName: String)) { };
+CREATE PAGE IF NOT EXISTS "Web"."MenuSearch" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."EmptyLayout", Url: 'search/{Text}', Params: ($Text: String)) { };
+CREATE PAGE IF NOT EXISTS "Web"."Configure" (Title: 'Pizza configurator — Git Pizza MxDev', Layout: "Web"."EmptyLayout", Url: 'configure/{ModuleKey}', Params: ($ModuleKey: String)) { };
+CREATE PAGE IF NOT EXISTS "Web"."EditLine" (Title: 'Pizza configurator — Git Pizza MxDev', Layout: "Web"."EmptyLayout", Url: 'edit/{LineNumber}', Params: ($LineNumber: Integer)) { };
+CREATE PAGE IF NOT EXISTS "Web"."Checkout" (Title: 'Checkout — Git Pizza MxDev', Layout: "Web"."EmptyLayout", Url: 'checkout') { };
+CREATE PAGE IF NOT EXISTS "Web"."Confirmation" (Title: 'Order confirmed — Git Pizza MxDev', Layout: "Web"."EmptyLayout", Url: 'confirmed/{Token}', Params: ($Token: String)) { };
+CREATE PAGE IF NOT EXISTS "Web"."Track" (Title: 'Track order — Git Pizza MxDev', Layout: "Web"."EmptyLayout", Url: 'track/{Token}', Params: ($Token: String)) { };
+CREATE PAGE IF NOT EXISTS "Web"."Lookup" (Title: 'Find my order — Git Pizza MxDev', Layout: "Web"."EmptyLayout", Url: 'lookup') { };
+CREATE PAGE IF NOT EXISTS "Web"."Receipt" (Title: 'Order details — Git Pizza MxDev', Layout: "Web"."EmptyLayout", Url: 'order/{Token}', Params: ($Token: String)) { };
+CREATE PAGE IF NOT EXISTS "Web"."NotFound" (Title: 'Page not found — Git Pizza MxDev', Layout: "Web"."EmptyLayout", Url: 'not-found') { };
+CREATE PAGE IF NOT EXISTS "Web"."Failure" (Title: 'Unexpected error — Git Pizza MxDev', Layout: "Web"."EmptyLayout", Url: 'error/{IncidentId}', Params: ($IncidentId: String)) { };
+CREATE OR MODIFY NAVIGATION Responsive APP TITLE 'Git Pizza MxDev' HOME PAGE "Web"."Home" NOT FOUND PAGE "Web"."NotFound";
+GRANT VIEW ON PAGE "Web"."Home" TO "Web"."Guest";
+GRANT VIEW ON PAGE "Web"."Menu" TO "Web"."Guest";
+GRANT VIEW ON PAGE "Web"."MenuCategory" TO "Web"."Guest";
+GRANT VIEW ON PAGE "Web"."MenuSearch" TO "Web"."Guest";
+GRANT VIEW ON PAGE "Web"."Configure" TO "Web"."Guest";
+GRANT VIEW ON PAGE "Web"."EditLine" TO "Web"."Guest";
+GRANT VIEW ON PAGE "Web"."Checkout" TO "Web"."Guest";
+GRANT VIEW ON PAGE "Web"."Confirmation" TO "Web"."Guest";
+GRANT VIEW ON PAGE "Web"."Track" TO "Web"."Guest";
+GRANT VIEW ON PAGE "Web"."Lookup" TO "Web"."Guest";
+GRANT VIEW ON PAGE "Web"."Receipt" TO "Web"."Guest";
+GRANT VIEW ON PAGE "Web"."NotFound" TO "Web"."Guest";
+GRANT VIEW ON PAGE "Web"."Failure" TO "Web"."Guest";
+CREATE PAGE IF NOT EXISTS "Web"."Payment" (Title: 'Payment — Git Pizza MxDev', Layout: "Web"."EmptyLayout", Url: 'pay/{Token}', Params: ($Token: String)) { };
+GRANT VIEW ON PAGE "Web"."Payment" TO "Web"."Guest";

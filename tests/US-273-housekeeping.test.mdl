@@ -1,0 +1,78 @@
+mdl 1;
+/**
+ * @test US-273 an old finished simulated order is removed
+ * @expect $Count = 0
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test Person', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "AddressLine1" = '500 Howard Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "PaymentMethod" = "Sales"."PaymentMethod"."CARD", "TestCard" = "Sales"."TestCard"."VISA_4242");
+$Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+CHANGE $Order ("Source" = "Orders"."OrderSource"."SIMULATOR", "Status" = "Orders"."OrderStatus"."DELIVERED", "CompletedAt" = subtractHours([%CurrentDateTime%], 25)) COMMIT;
+CALL MICROFLOW "DemoData"."RemoveOldRecords" ();
+DECLARE $Number Integer = $Order/"OrderNumber";
+RETRIEVE $Rows FROM "Orders"."CustomerOrder" WHERE ["OrderNumber" = $Number];
+$Count = COUNT $Rows;
+/
+
+/**
+ * @test US-273 an old order of a guest stays
+ * @expect $Count = 1
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test Person', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "AddressLine1" = '500 Howard Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "PaymentMethod" = "Sales"."PaymentMethod"."CARD", "TestCard" = "Sales"."TestCard"."VISA_4242");
+$Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+CHANGE $Order ("Source" = "Orders"."OrderSource"."GUEST", "Status" = "Orders"."OrderStatus"."DELIVERED", "CompletedAt" = subtractHours([%CurrentDateTime%], 25)) COMMIT;
+CALL MICROFLOW "DemoData"."RemoveOldRecords" ();
+DECLARE $Number Integer = $Order/"OrderNumber";
+RETRIEVE $Rows FROM "Orders"."CustomerOrder" WHERE ["OrderNumber" = $Number];
+$Count = COUNT $Rows;
+/
+
+/**
+ * @test US-273 an open simulated order stays
+ * @expect $Count = 1
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test Person', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "AddressLine1" = '500 Howard Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "PaymentMethod" = "Sales"."PaymentMethod"."CARD", "TestCard" = "Sales"."TestCard"."VISA_4242");
+$Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+CHANGE $Order ("Source" = "Orders"."OrderSource"."SIMULATOR", "Status" = "Orders"."OrderStatus"."BAKING", "CompletedAt" = subtractHours([%CurrentDateTime%], 25)) COMMIT;
+CALL MICROFLOW "DemoData"."RemoveOldRecords" ();
+DECLARE $Number Integer = $Order/"OrderNumber";
+RETRIEVE $Rows FROM "Orders"."CustomerOrder" WHERE ["OrderNumber" = $Number];
+$Count = COUNT $Rows;
+/
+
+/**
+ * @test US-273 nothing to remove, nothing to report
+ * @expect $After = $Before
+ */
+CALL MICROFLOW "DemoData"."RemoveOldRecords" ();
+RETRIEVE $EventsBefore FROM "Simulation"."SimulationEvent" WHERE ["EventType" = 'HOUSEKEEPING'];
+$Before = COUNT $EventsBefore;
+CALL MICROFLOW "DemoData"."RemoveOldRecords" ();
+RETRIEVE $EventsAfter FROM "Simulation"."SimulationEvent" WHERE ["EventType" = 'HOUSEKEEPING'];
+$After = COUNT $EventsAfter;
+/

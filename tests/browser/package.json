@@ -1,0 +1,11 @@
+{
+  "name": "gitpizza-browser-tests",
+  "private": true,
+  "scripts": {
+    "test": "playwright test --trace off",
+    "capture": "node support/capture-prototype.js"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1"
+  }
+}

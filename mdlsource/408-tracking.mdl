@@ -1,0 +1,733 @@
+mdl 1;
+-- Generated from ui/08-tracking.ui by tools/uigen/uigen.py. Edit that file, not this one.
+/** Number, status and time of arrival on the tracking page. */
+CREATE OR MODIFY SNIPPET "Web"."TrackHead" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
+  htmlelement divTrkHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'trk-head') {
+    tagcontentcontainer c {
+      htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+        tagcontentcontainer c {
+          htmlelement divTMicro (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: './track.log', Class: 't-micro c-muted') {
+          }
+          htmlelement h1TDisplay (tagName: 'h1', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'DEPLOYMENT_STATUS', Class: 't-display c-primary') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'font-size:clamp(28px,5vw,48px)')
+          }
+          htmlelement divTSmall (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small mt-8') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text (Content: 'ORDER: ')
+              htmlelement spanCPrimary (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-primary') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $View/Number))
+                }
+              }
+              DYNAMICTEXT text_3 (Content: ' | COMMIT: ')
+              htmlelement spanCGreen (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-green') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_4 (Content: '#{1}', ContentParams: ({1} = $View/CommitHash))
+                }
+              }
+              DYNAMICTEXT text_5 (Content: ' | PLACED: {1} | {2}', ContentParams: ({1} = $View/PlacedText, {2} = if $View/IsDelivery then 'DELIVERY' else 'PICKUP'))
+            }
+          }
+        }
+      }
+      htmlelement divRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'row') {
+        tagcontentcontainer c {
+          SNIPPETCALL snStatusBadge (Snippet: Web.StatusBadge, Params: (Order = $View))
+          htmlelement spanTSmall (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-secondary') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_6 (Content: '{1}', ContentParams: ({1} = $View/StatusPlain))
+            }
+          }
+          htmlelement spanChip (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="live-dot" aria-hidden="true"></span>LIVE PIPELINE MONITORING', Class: 'chip tag-badge', Visible: not($View/IsFinal)) {
+          }
+        }
+      }
+    }
+  }
+};
+/** What a visitor must know about the order now: refused, cancelled, late. */
+CREATE OR MODIFY SNIPPET "Web"."TrackBanners" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
+  htmlelement divNotice (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">hourglass_top</span><div><strong>STAGED — Processing payment…</strong> The pipeline starts as soon as the simulated payment is confirmed.</div>', Class: 'notice warn mt-16', Visible: $View/IsPaymentPending) {
+    attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'status')
+  }
+  htmlelement divNotice_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'notice error mt-16', Visible: $View/IsPaymentFailed) {
+    attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+    tagcontentcontainer c {
+      htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'credit_card_off', Class: 'ms') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+      }
+      htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+        attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'flex:1')
+        tagcontentcontainer c {
+          htmlelement strong (tagName: '__customTag__', tagNameCustom: 'strong', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'PAYMENT_FAILED.') {
+          }
+          DYNAMICTEXT text (Content: ' {1}', ContentParams: ({1} = $View/FailureText))
+          htmlelement divRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'row mt-8') {
+            tagcontentcontainer c {
+              htmlelement buttonBtn (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Retry payment', Class: 'btn btn-primary btn-sm') {
+                attribute a1 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+                event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnOpenPayment(View=$View), eventStopPropagation: true, eventPreventDefault: true)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  htmlelement divNotice_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'notice error mt-16', Visible: $View/IsCancelled) {
+    attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'status')
+    tagcontentcontainer c {
+      htmlelement spanMs_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'undo', Class: 'ms') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+      }
+      htmlelement div_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+        tagcontentcontainer c {
+          htmlelement strong_2 (tagName: '__customTag__', tagNameCustom: 'strong', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'ROLLED_BACK — This order was rolled back.') {
+          }
+          DYNAMICTEXT text_2 (Content: ' {1}', ContentParams: ({1} = $View/CancelText))
+        }
+      }
+    }
+  }
+};
+/** The five stages of the order. */
+CREATE OR MODIFY SNIPPET "Web"."TrackPipeline" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
+  htmlelement sectionPanel (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad') {
+    attribute a1 (attributeName: 'aria-labelledby', attributeValueType: 'template', attributeValueTemplate: 'pw-t')
+    tagcontentcontainer c {
+      htmlelement pwT (tagName: 'h2', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'PIPELINE WORKFLOW', Class: 't-label c-secondary') {
+        attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'pw-t')
+        attribute a2 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'margin:0 0 24px')
+      }
+      htmlelement divPipeline (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}', tagContentHTMLParams: ({1} = $View/PipelineHtml), Class: 'pipeline') {
+        attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'list')
+        attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Order pipeline')
+      }
+      htmlelement divStageDetail (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'stage-detail', Visible: $View/StageText != '') {
+        attribute a1 (attributeName: 'aria-live', attributeValueType: 'template', attributeValueTemplate: 'polite')
+        tagcontentcontainer c {
+          htmlelement spanTSmall (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small', DynamicClasses: $View/StageTextClass) {
+            tagcontentcontainer c {
+              DYNAMICTEXT text (Content: '{1}', ContentParams: ({1} = $View/StageText))
+            }
+          }
+          htmlelement divProgress (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'progress orange', Visible: $View/IsBaking) {
+            attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'progressbar')
+            attribute a2 (attributeName: 'aria-valuenow', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = toString($View/StagePercent)))
+            attribute a3 (attributeName: 'aria-valuemin', attributeValueType: 'template', attributeValueTemplate: '0')
+            attribute a4 (attributeName: 'aria-valuemax', attributeValueType: 'template', attributeValueTemplate: '100')
+            attribute a5 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Bake progress')
+            tagcontentcontainer c {
+              htmlelement i (tagName: '__customTag__', tagNameCustom: 'i', tagUseRepeat: false, tagContentMode: 'container') {
+                attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'width:{1}%', attributeValueTemplateParams: ({1} = toString($View/StagePercent)))
+              }
+            }
+          }
+          htmlelement divProgress_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'progress', Visible: $View/IsOnTheWay) {
+            attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'progressbar')
+            attribute a2 (attributeName: 'aria-valuenow', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = toString($View/StagePercent)))
+            attribute a3 (attributeName: 'aria-valuemin', attributeValueType: 'template', attributeValueTemplate: '0')
+            attribute a4 (attributeName: 'aria-valuemax', attributeValueType: 'template', attributeValueTemplate: '100')
+            attribute a5 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Route progress')
+            tagcontentcontainer c {
+              htmlelement i_2 (tagName: '__customTag__', tagNameCustom: 'i', tagUseRepeat: false, tagContentMode: 'container') {
+                attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'width:{1}%;background:var(--info)', attributeValueTemplateParams: ({1} = toString($View/StagePercent)))
+              }
+            }
+          }
+          htmlelement spanCInfo (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-info', Visible: $View/IsOnTheWay) {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'font-weight:700')
+            tagcontentcontainer c {
+              DYNAMICTEXT text_2 (Content: '{1}%', ContentParams: ({1} = toString($View/StagePercent)))
+            }
+          }
+        }
+      }
+    }
+  }
+};
+/** Live logs of the order. */
+CREATE OR MODIFY SNIPPET "Web"."TrackLog" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
+  htmlelement sectionTerm (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container', Class: 'term') {
+    attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Order log')
+    tagcontentcontainer c {
+      htmlelement divTermBar (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span style="margin-left:auto">bash — track.log</span>', Class: 'term-bar') {
+      }
+      htmlelement divTermBody (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'term-body logbox log-pinned') {
+        attribute a1 (attributeName: 'aria-live', attributeValueType: 'template', attributeValueTemplate: 'polite')
+        attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '0')
+        attribute a3 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'log')
+        attribute a4 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Order log lines')
+        tagcontentcontainer c {
+          htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+            tagcontentcontainer c {
+              htmlelement div_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}', tagContentHTMLParams: ({1} = $View/LogHtml)) {
+              }
+              htmlelement divCGreen (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'mxdev@pizza:~$ <span class="cursor"></span>', Class: 'c-green mt-8', Visible: not($View/IsFinal)) {
+                attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+};
+/** The schematic map with the courier on it. */
+CREATE OR MODIFY SNIPPET "Web"."TrackMap" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
+  htmlelement sectionPanel (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel') {
+    attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Simulated map')
+    tagcontentcontainer c {
+      htmlelement divBetween (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'between') {
+        attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'padding:12px 16px;border-bottom:1px solid var(--border)')
+        tagcontentcontainer c {
+          htmlelement spanTLabel (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'GEOLOCATION', Class: 't-label') {
+          }
+          htmlelement spanBadge (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="live-dot" aria-hidden="true"></span>LIVE', Class: 'badge st-deployed', Visible: $View/IsMapLive) {
+          }
+          htmlelement spanBadge_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'badge st-queued', Visible: not($View/IsMapLive)) {
+            tagcontentcontainer c {
+              DYNAMICTEXT text (Content: '{1}', ContentParams: ({1} = $View/MapState))
+            }
+          }
+        }
+      }
+      htmlelement divMapWell (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'map-well') {
+        attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'border-radius:0')
+        tagcontentcontainer c {
+          htmlelement imgMapBase (tagName: 'img', tagUseRepeat: false, tagContentMode: 'container', Class: 'map-base') {
+            attribute a1 (attributeName: 'src', attributeValueType: 'template', attributeValueTemplate: '/img/illustrations/map-sf-dark.jpg')
+            attribute a2 (attributeName: 'alt', attributeValueType: 'expression', attributeValueExpression: '')
+          }
+          htmlelement divMapPin (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="mk"><span class="ms md" aria-hidden="true">local_pizza</span></span><span class="nm">MISSION_KITCHEN</span>', Class: 'map-pin store') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'left:28%;top:66%')
+          }
+          htmlelement divMapPin_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'map-pin dest') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'left:78%;top:26%')
+            attribute a2 (attributeName: 'title', attributeValueType: 'expression', attributeValueExpression: $View/DestinationAddress)
+            tagcontentcontainer c {
+              htmlelement spanMk (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md">location_on</span>', Class: 'mk') {
+                attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+              }
+              htmlelement spanNm (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'nm') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $View/DestinationText))
+                }
+              }
+              htmlelement spanSrOnly (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'sr-only') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $View/DestinationAddress))
+                }
+              }
+            }
+          }
+          htmlelement divTMicro (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'The live map starts when the courier picks up your order.', Class: 't-micro c-muted map-hint', Visible: $View/HasMapHint) {
+          }
+          htmlelement divMapPin_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'map-pin courier', Visible: $View/HasCourierMarker) {
+            attribute a1 (attributeName: 'style', attributeValueType: 'expression', attributeValueExpression: $View/CourierMarkerStyle)
+            tagcontentcontainer c {
+              htmlelement spanMk_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'mk') {
+                attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+                tagcontentcontainer c {
+                  htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'ms md') {
+                    tagcontentcontainer c {
+                      DYNAMICTEXT text_4 (Content: '{1}', ContentParams: ({1} = $View/CourierIcon))
+                    }
+                  }
+                }
+              }
+              htmlelement spanNm_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'nm') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_5 (Content: '{1}', ContentParams: ({1} = $View/CourierHandle))
+                }
+              }
+            }
+          }
+        }
+      }
+      htmlelement divEtaRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'eta-row') {
+        tagcontentcontainer c {
+          htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+            tagcontentcontainer c {
+              htmlelement divTLabel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'ESTIMATED_ETA', Class: 't-label c-secondary') {
+              }
+              htmlelement divTPriceLg (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-price-lg c-green') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_6 (Content: '{1}', ContentParams: ({1} = $View/CountdownText))
+                }
+              }
+              htmlelement divTMicro_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-muted', Visible: $View/IsCountingDown) {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_7 (Content: '~{1} · demo time', ContentParams: ({1} = $View/ClockText))
+                }
+              }
+            }
+          }
+          htmlelement div_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'text-align:right')
+            tagcontentcontainer c {
+              htmlelement divTLabel_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'DISTANCE_REMAINING', Class: 't-label c-secondary') {
+              }
+              htmlelement div_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+                attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'font-weight:700')
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_8 (Content: '{1}', ContentParams: ({1} = $View/DistanceText))
+                }
+              }
+            }
+          }
+        }
+      }
+      htmlelement divCourier (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'courier', Visible: $View/HasCourier) {
+        tagcontentcontainer c {
+          htmlelement spanAv (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'av') {
+            attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+            tagcontentcontainer c {
+              htmlelement spanMs_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'ms') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_9 (Content: '{1}', ContentParams: ({1} = $View/CourierIcon))
+                }
+              }
+            }
+          }
+          htmlelement div_4 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+            tagcontentcontainer c {
+              htmlelement div_5 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+                attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'font-weight:700')
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_10 (Content: '{1}', ContentParams: ({1} = $View/CourierHandle))
+                }
+              }
+              htmlelement divTSmall (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-muted') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_11 (Content: '{1}', ContentParams: ({1} = $View/CourierDetails))
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+};
+/** Where to pick the order up. */
+CREATE OR MODIFY SNIPPET "Web"."TrackPickup" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
+  htmlelement sectionPanel (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad') {
+    tagcontentcontainer c {
+      htmlelement divSectionLabel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">storefront</span>PICKUP // MISSION_KITCHEN', Class: 'section-label') {
+      }
+      htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+        attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'font-weight:700')
+        tagcontentcontainer c {
+          DYNAMICTEXT text (Content: '{1}', ContentParams: ({1} = $View/PickupName))
+        }
+      }
+      htmlelement divTSmall (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-secondary') {
+        tagcontentcontainer c {
+          DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $View/PickupAddress))
+        }
+      }
+      htmlelement divMt16_1 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'mt-16') {
+        tagcontentcontainer c {
+          htmlelement divTLabel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-label c-secondary') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = if $View/StatusKey = 'READY_FOR_PICKUP' then 'READY_NOW' else if $View/IsCompleted then 'PULLED' else 'READY_FOR_PICKUP_AT'))
+            }
+          }
+          htmlelement divTPriceLg (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-price-lg c-green') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text_4 (Content: '{1}', ContentParams: ({1} = if $View/IsCountingDown then $View/ClockText + ' (' + $View/CountdownText + ')' else $View/CountdownText))
+            }
+          }
+        }
+      }
+    }
+  }
+};
+/** How the price of the configured pizza is made up. */
+CREATE OR MODIFY SNIPPET "Web"."CostBreakdown" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
+  htmlelement divSumRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'sum-row') {
+    tagcontentcontainer c {
+      htmlelement spanLbl (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Subtotal', Class: 'lbl') {
+      }
+      htmlelement span (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container') {
+        tagcontentcontainer c {
+          DYNAMICTEXT text (Content: '{1}', ContentParams: ({1} = $View/SubtotalText))
+        }
+      }
+    }
+  }
+  htmlelement divSumRow_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'sum-row discount', Visible: $View/DiscountLabel != '') {
+    tagcontentcontainer c {
+      htmlelement spanLbl_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'lbl') {
+        tagcontentcontainer c {
+          DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $View/DiscountLabel))
+        }
+      }
+      htmlelement span_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container') {
+        tagcontentcontainer c {
+          DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $View/DiscountText))
+        }
+      }
+    }
+  }
+  htmlelement divSumRow_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'sum-row', Visible: $View/IsDelivery) {
+    tagcontentcontainer c {
+      htmlelement spanLbl_3 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Delivery fee', Class: 'lbl') {
+      }
+      htmlelement span_3 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container') {
+        tagcontentcontainer c {
+          DYNAMICTEXT text_4 (Content: '{1}', ContentParams: ({1} = $View/FeeText))
+        }
+      }
+    }
+  }
+  htmlelement divSumRow_4 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'sum-row') {
+    tagcontentcontainer c {
+      htmlelement spanLbl_4 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Sales tax 8.625 %', Class: 'lbl') {
+      }
+      htmlelement span_4 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container') {
+        tagcontentcontainer c {
+          DYNAMICTEXT text_5 (Content: '{1}', ContentParams: ({1} = $View/TaxText))
+        }
+      }
+    }
+  }
+  htmlelement divSumRow_5 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'sum-row', Visible: $View/IsDelivery) {
+    tagcontentcontainer c {
+      htmlelement spanLbl_5 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'lbl') {
+        tagcontentcontainer c {
+          DYNAMICTEXT text_6 (Content: '{1}', ContentParams: ({1} = $View/TipLabel))
+        }
+      }
+      htmlelement span_5 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container') {
+        tagcontentcontainer c {
+          DYNAMICTEXT text_7 (Content: '{1}', ContentParams: ({1} = $View/TipText))
+        }
+      }
+    }
+  }
+};
+/** What was ordered, next to the pipeline. */
+CREATE OR MODIFY SNIPPET "Web"."TrackSummary" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
+  htmlelement sectionPanel (tagName: '__customTag__', tagNameCustom: 'section', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad') {
+    tagcontentcontainer c {
+      htmlelement divSectionLabel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">inventory_2</span>ORDER CONFIGURATION', Class: 'section-label') {
+      }
+      LISTVIEW w (DataSource: ASSOCIATION $View/"Web"."OrderLineView_OrderView", PageSize: 50, Class: 'gp-list') {
+        htmlelement divOrdLine (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'ord-line') {
+          tagcontentcontainer c {
+            htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+              tagcontentcontainer c {
+                htmlelement spanCGreen (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-green') {
+                  tagcontentcontainer c {
+                    DYNAMICTEXT text (Content: '{1}×', ContentParams: ({1} = toString($currentObject/Quantity)))
+                  }
+                }
+                DYNAMICTEXT text_2 (Content: '')
+                htmlelement spanCPrimary (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'c-primary') {
+                  tagcontentcontainer c {
+                    DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $currentObject/ProductName))
+                  }
+                }
+                htmlelement divTMicro (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-muted') {
+                  tagcontentcontainer c {
+                    DYNAMICTEXT text_4 (Content: '{1}', ContentParams: ({1} = $currentObject/ModsText))
+                  }
+                }
+              }
+            }
+            htmlelement span (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container') {
+              tagcontentcontainer c {
+                DYNAMICTEXT text_5 (Content: '{1}', ContentParams: ({1} = $currentObject/LineTotalText))
+              }
+            }
+          }
+        }
+      }
+      htmlelement detailsCost (tagName: '__customTag__', tagNameCustom: 'details', tagUseRepeat: false, tagContentMode: 'container', Class: 'cost') {
+        tagcontentcontainer c {
+          htmlelement summarySumTotal (tagName: '__customTag__', tagNameCustom: 'summary', tagUseRepeat: false, tagContentMode: 'container', Class: 'sum-total') {
+            attribute a1 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Show how the total is made up')
+            tagcontentcontainer c {
+              htmlelement spanTLabel (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'DEPLOYMENT_COST', Class: 't-label') {
+              }
+              htmlelement spanTPriceLg (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 't-price-lg c-primary') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_6 (Content: '{1}', ContentParams: ({1} = $View/TotalText))
+                }
+              }
+            }
+          }
+          htmlelement divMt16_1 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'mt-16') {
+            tagcontentcontainer c {
+              SNIPPETCALL snCostBreakdown (Snippet: Web.CostBreakdown, Params: (View = $View))
+              htmlelement pTMicro (tagName: 'p', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-muted mt-8') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_7 (Content: 'Paid with {1} (simulated). {2}{3}', ContentParams: ({1} = $View/PaymentText, {2} = if $View/IsDelivery then 'Delivered to ' else 'Pickup at ', {3} = $View/DestinationAddress))
+                }
+              }
+            }
+          }
+        }
+      }
+      htmlelement divRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'row mt-16') {
+        tagcontentcontainer c {
+          htmlelement buttonBtn (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms sm" aria-hidden="true">receipt_long</span>View receipt', Class: 'btn btn-ghost btn-sm') {
+            attribute a1 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnShowReceipt(View=$View), eventStopPropagation: true, eventPreventDefault: true)
+          }
+        }
+      }
+      htmlelement divGpC (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'gp-c', Visible: $View/CanRollback) {
+        tagcontentcontainer c {
+          htmlelement hrDiv (tagName: '__customTag__', tagNameCustom: 'hr', tagUseRepeat: false, tagContentMode: 'container', Class: 'div') {
+          }
+          htmlelement rollback (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">undo</span>Rollback order', Class: 'btn btn-danger btn-block') {
+            attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'rollback')
+            attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Cancel order')
+            attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.ToggleRollback(View=$View, IsOpen=true), eventStopPropagation: true, eventPreventDefault: true)
+          }
+          htmlelement pTMicro_2 (tagName: 'p', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-muted mt-8') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'margin-bottom:0')
+            tagcontentcontainer c {
+              DYNAMICTEXT text_8 (Content: '{1}', ContentParams: ({1} = $View/RollbackHint))
+            }
+          }
+        }
+      }
+      htmlelement divGpC_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'gp-c', Visible: $View/RollbackObjection != '') {
+        tagcontentcontainer c {
+          htmlelement hrDiv_2 (tagName: '__customTag__', tagNameCustom: 'hr', tagUseRepeat: false, tagContentMode: 'container', Class: 'div') {
+          }
+          htmlelement buttonBtn_2 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Rollback order', Class: 'btn btn-danger btn-block') {
+            attribute a1 (attributeName: 'disabled', attributeValueType: 'template', attributeValueTemplate: 'disabled')
+            attribute a2 (attributeName: 'aria-disabled', attributeValueType: 'template', attributeValueTemplate: 'true')
+            attribute a3 (attributeName: 'aria-describedby', attributeValueType: 'template', attributeValueTemplate: 'rb-msg')
+            attribute a4 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+          }
+          htmlelement rbMsg (tagName: 'p', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-error mt-8') {
+            attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'rb-msg')
+            attribute a2 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'margin-bottom:0')
+            tagcontentcontainer c {
+              DYNAMICTEXT text_9 (Content: '{1}', ContentParams: ({1} = $View/RollbackObjection))
+            }
+          }
+        }
+      }
+    }
+  }
+};
+/** Asks whether an order must really be cancelled. */
+CREATE OR MODIFY SNIPPET "Web"."RollbackDialog" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
+  modaldialog dialog (open: $View/IsRollbackOpen, tag: 'div', overlayClass: 'overlay', scrimClass: 'scrim', dialogClass: 'modal dialog', dialogId: '', alert: true, initialFocus: '.btn-ghost', dismissable: true, onDismiss: CALL NANOFLOW Web.ToggleRollback(View=$View, IsOpen=false), label: 'Rollback order') {
+    template content {
+      htmlelement divModalHead (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-head') {
+        tagcontentcontainer c {
+          htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'undo', Class: 'ms c-error') {
+            attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+          }
+          htmlelement h2TH3_1 (tagName: 'h2', tagUseRepeat: false, tagContentMode: 'container', Class: 't-h3') {
+            tagcontentcontainer c {
+              DYNAMICTEXT text (Content: 'Rollback order {1}?', ContentParams: ({1} = $View/Number))
+            }
+          }
+        }
+      }
+      htmlelement divModalBody (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-body t-small c-secondary') {
+        tagcontentcontainer c {
+          DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $View/RollbackQuestion))
+        }
+      }
+      htmlelement divModalFoot (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'modal-foot') {
+        tagcontentcontainer c {
+          htmlelement buttonBtn (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Keep order', Class: 'btn btn-ghost') {
+            attribute a1 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.ToggleRollback(View=$View, IsOpen=false), eventStopPropagation: true, eventPreventDefault: true)
+          }
+          htmlelement buttonBtn_2 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Rollback order', Class: 'btn btn-danger-strong') {
+            attribute a1 (attributeName: 'disabled', attributeValueType: 'expression', attributeValueExpression: if $View/IsBusy then 'disabled' else '')
+            attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Cancel order')
+            attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+            event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnRollback(View=$View), eventStopPropagation: true, eventPreventDefault: true)
+          }
+        }
+      }
+    }
+  }
+};
+/** The tracking page for a link that does not exist. */
+CREATE OR MODIFY SNIPPET "Web"."TrackInvalid" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
+  htmlelement divPanel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad') {
+    attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'max-width:640px;margin:40px auto')
+    tagcontentcontainer c {
+      htmlelement h1TH2_1 (tagName: 'h1', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'ERROR 404 // DEPLOYMENT_NOT_FOUND', Class: 't-h2 c-error') {
+      }
+      htmlelement pTBodyLong (tagName: 'p', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'This tracking link is invalid, or the order no longer exists (the demo may have been reset).', Class: 't-body-long mt-8') {
+      }
+      htmlelement preCode (tagName: '__customTag__', tagNameCustom: 'pre', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="c-muted">$</span> git log --grep=<span class="s">"MX-????"</span><br><span class="c-error">fatal: bad revision</span>', Class: 'code') {
+      }
+      htmlelement divRow (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'row mt-16') {
+        tagcontentcontainer c {
+          htmlelement aBtn (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'git log --grep', Class: 'btn btn-primary') {
+            attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Find my order')
+            attribute a2 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/lookup')
+            event e1 (eventName: 'onClick', eventAction: SHOW PAGE Web.Lookup, eventStopPropagation: true, eventPreventDefault: true)
+          }
+          htmlelement aBtn_2 (tagName: 'a', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'RETURN_TO_MAIN', Class: 'btn btn-ghost') {
+            attribute a1 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Go to the home page')
+            attribute a2 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/')
+            event e1 (eventName: 'onClick', eventAction: SHOW PAGE Web.Home, eventStopPropagation: true, eventPreventDefault: true)
+          }
+        }
+      }
+    }
+  }
+};
+/** The tracking page of an order. */
+CREATE OR MODIFY SNIPPET "Web"."TrackBody" FOLDER 'Tracking' (Params: ($View: "Web"."OrderView")) {
+  htmlelement divGpC (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'gp-c', Visible: $View/IsFound) {
+    tagcontentcontainer c {
+      SNIPPETCALL snTrackHead (Snippet: Web.TrackHead, Params: (View = $View))
+      SNIPPETCALL snTrackBanners (Snippet: Web.TrackBanners, Params: (View = $View))
+      htmlelement divTrk (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'trk') {
+        tagcontentcontainer c {
+          htmlelement divStackLg (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'stack-lg') {
+            tagcontentcontainer c {
+              SNIPPETCALL snTrackPipeline (Snippet: Web.TrackPipeline, Params: (View = $View))
+              SNIPPETCALL snTrackLog (Snippet: Web.TrackLog, Params: (View = $View))
+            }
+          }
+          htmlelement divStackLg_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'stack-lg') {
+            tagcontentcontainer c {
+              CONTAINER when (Class: 'gp-c', Visible: $View/IsDelivery) { SNIPPETCALL snTrackMap (Snippet: Web.TrackMap, Params: (View = $View)) }
+              CONTAINER when_2 (Class: 'gp-c', Visible: not($View/IsDelivery)) { SNIPPETCALL snTrackPickup (Snippet: Web.TrackPickup, Params: (View = $View)) }
+              SNIPPETCALL snTrackSummary (Snippet: Web.TrackSummary, Params: (View = $View))
+            }
+          }
+        }
+      }
+      SNIPPETCALL snRollbackDialog (Snippet: Web.RollbackDialog, Params: (View = $View))
+      livepulse pulse (intervalMs: 4000, runOnLoad: false, active: not($View/IsFinal), onPulse: CALL NANOFLOW Web.OnRefreshOrder(View=$View))
+      livepulse pulse_2 (intervalMs: 1000, runOnLoad: false, active: $View/IsCountingDown, onPulse: CALL NANOFLOW Web.OnTick(View=$View))
+    }
+  }
+  htmlelement divGpC_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'gp-c', Visible: not($View/IsFound)) {
+    tagcontentcontainer c {
+      SNIPPETCALL snTrackInvalid (Snippet: Web.TrackInvalid, Params: (View = $View))
+    }
+  }
+};
+/** SCR-09 Tracking. Who has the link may see it. */
+CREATE OR MODIFY PAGE "Web"."Track" (Title: 'Order tracking — Git Pizza MxDev', Layout: "Web"."AreaTrack", Url: 'track/{Token}', Params: ($Token: String)) {
+  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content') {
+    attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
+    attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
+    tagcontentcontainer c {
+      htmlelement divPage (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'page') {
+        tagcontentcontainer c {
+          DATAVIEW data (DataSource: MICROFLOW Web.GetOrderView(Token=$Token), Class: 'gp-c') {
+            SNIPPETCALL snTrackBody (Snippet: Web.TrackBody, Params: (View = $currentObject))
+          }
+        }
+      }
+    }
+  }
+};
+/** The two fields of the lookup page. */
+CREATE OR MODIFY SNIPPET "Web"."LookupForm" FOLDER 'Tracking' (Params: ($View: "Web"."LookupView")) {
+  htmlelement divNotice (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'notice error', Visible: $View/NotFoundText != empty and $View/NotFoundText != '') {
+    attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+    tagcontentcontainer c {
+      htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'search_off', Class: 'ms') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+      }
+      htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+        tagcontentcontainer c {
+          htmlelement strong (tagName: '__customTag__', tagNameCustom: 'strong', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'No order found.') {
+          }
+          DYNAMICTEXT text (Content: ' {1}', ContentParams: ({1} = $View/NotFoundText))
+        }
+      }
+    }
+  }
+  htmlelement divNotice_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'notice error', Visible: $View/Notice != empty and $View/Notice != '') {
+    attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+    tagcontentcontainer c {
+      htmlelement spanMs_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'block', Class: 'ms') {
+        attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+      }
+      htmlelement div_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+        tagcontentcontainer c {
+          DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $View/Notice))
+        }
+      }
+    }
+  }
+  DATAVIEW data (DataSource: $View, Class: 'gp-c') {
+    htmlelement divPanel (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'panel panel-pad stack mt-16') {
+      attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'form')
+      attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Find my order')
+      tagcontentcontainer c {
+        htmlelement divField (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'field', DynamicClasses: if $View/NumberError != empty and $View/NumberError != '' then 'invalid' else '') {
+          tagcontentcontainer c {
+            TEXTBOX w (Label: 'ORDER_NUMBER', Attribute: OrderNumber, Placeholder: 'MX-1064', Class: 'gp-field gp-prompt gp-no-star', AriaRequired: true, Autocomplete: false, SubmitBehaviour: WhileEditing, OnEnterKeyPress: CALL NANOFLOW Web.OnFindOrder(View=$View))
+            htmlelement divHint (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Format MX- followed by digits', Class: 'hint', Visible: $View/NumberError = empty or $View/NumberError = '') {
+            }
+            htmlelement divFieldError (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'field-error', Visible: $View/NumberError != empty and $View/NumberError != '') {
+              attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+              tagcontentcontainer c {
+                DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $View/NumberError))
+              }
+            }
+          }
+        }
+        htmlelement divField_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'field', DynamicClasses: if $View/EmailError != empty and $View/EmailError != '' then 'invalid' else '') {
+          tagcontentcontainer c {
+            TEXTBOX w_2 (Label: 'CONTACT_EMAIL', Attribute: Email, Placeholder: 'you@example.com', Class: 'gp-field gp-prompt gp-no-star', AriaRequired: true, Autocomplete: true, AutocompletePurpose: Email, KeyboardType: EmailAddress, SubmitBehaviour: WhileEditing, OnEnterKeyPress: CALL NANOFLOW Web.OnFindOrder(View=$View))
+            htmlelement divFieldError_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'field-error', Visible: $View/EmailError != empty and $View/EmailError != '') {
+              attribute a1 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+              tagcontentcontainer c {
+                DYNAMICTEXT text_4 (Content: '{1}', ContentParams: ({1} = $View/EmailError))
+              }
+            }
+          }
+        }
+        htmlelement buttonBtn (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">search</span>git log --grep', Class: 'btn btn-primary btn-lg') {
+          attribute a1 (attributeName: 'disabled', attributeValueType: 'expression', attributeValueExpression: if $View/IsBusy then 'disabled' else '')
+          attribute a2 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Find order')
+          attribute a3 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+          event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnFindOrder(View=$View), eventStopPropagation: true, eventPreventDefault: true)
+        }
+      }
+    }
+  }
+};
+/** SCR-10 Find an order by number and email. */
+CREATE OR MODIFY PAGE "Web"."Lookup" (Title: 'Find my order — Git Pizza MxDev', Layout: "Web"."AreaTrack", Url: 'lookup') {
+  htmlelement main (tagName: '__customTag__', tagNameCustom: 'main', tagUseRepeat: false, tagContentMode: 'container', Class: 'content') {
+    attribute a1 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
+    attribute a2 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
+    tagcontentcontainer c {
+      htmlelement divPage (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'page') {
+        tagcontentcontainer c {
+          htmlelement div (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+            attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'max-width:620px;margin:24px auto')
+            tagcontentcontainer c {
+              htmlelement divTMicro (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: './track.log', Class: 't-micro c-muted') {
+              }
+              htmlelement h1TH1_1 (tagName: 'h1', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'git log --grep', Class: 't-h1 c-primary mt-8') {
+              }
+              htmlelement pTBodyLong (tagName: 'p', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Find your order with its number and the email you used at checkout. You will find both in the confirmation.', Class: 't-body-long') {
+              }
+              DATAVIEW data (DataSource: MICROFLOW Web.GetLookup(), Class: 'gp-c') {
+                SNIPPETCALL snLookupForm (Snippet: Web.LookupForm, Params: (View = $currentObject))
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+};

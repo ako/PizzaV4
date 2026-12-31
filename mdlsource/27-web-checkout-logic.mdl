@@ -1,0 +1,293 @@
+mdl 1;
+-- Checkout: the form, its live totals and the server-side check that turns the cart into an order.
+
+/** What the checkout page shows besides the form and the cart. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."CheckoutView" (
+  /** NONE, OK or OUTSIDE. */
+  "ZoneState": String(10),
+  "ZoneText": String(300),
+  "ServedZips": String(200),
+  "PinStyle": String(60),
+  "EtaText": String(60),
+  "PickupHtml": String(1000),
+  "ReadyText": String(200),
+  "DeliveryOffer": String(120),
+  "TipNoneText": String(20), "TipTenText": String(20), "TipFifteenText": String(20), "TipTwentyText": String(20),
+  "TipPercent": Integer DEFAULT 0,
+  "SeenTotal": Decimal DEFAULT 0,
+  "IsBusy": Boolean DEFAULT false,
+  "WaitingNumber": String(12),
+  "WaitingToken": String(32),
+  /** Result of placing the order: the token of the order, or why there is none. */
+  "Token": String(32),
+  "Message": String(400)
+);
+CREATE OR MODIFY ASSOCIATION "Web"."CheckoutView_CheckoutForm" FROM "Web"."CheckoutView" TO "Orders"."CheckoutForm";
+CREATE OR MODIFY ASSOCIATION "Web"."CheckoutView_Cart" FROM "Web"."CheckoutView" TO "Sales"."Cart";
+
+/** Seconds from payment until the order is packed, and until it is delivered when a distance is given (lifecycle 7.3). */
+CREATE OR MODIFY MICROFLOW "Web"."EstimateSeconds" ($DistanceMiles: Decimal) RETURNS Integer AS $Seconds FOLDER 'Checkout'
+BEGIN
+  $Settings = CALL MICROFLOW "Simulation"."GetSettings" ();
+  $Ready = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = $Settings/"QueueWait" + $Settings/"Bake" + $Settings/"Qa", SpeedFactor = $Settings/"SpeedFactor");
+  IF $DistanceMiles = empty THEN
+    RETURN $Ready;
+  END IF;
+  $Courier = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = $Settings/"CourierToStore" + $Settings/"Handover", SpeedFactor = $Settings/"SpeedFactor");
+  $Trip = CALL MICROFLOW "Simulation"."GetTripSeconds" (Settings = $Settings, DistanceMiles = $DistanceMiles);
+  RETURN $Ready + $Courier + $Trip;
+END;
+
+/** Zone check, map pin and arrival time for the ZIP code (US-083, US-097). */
+CREATE OR MODIFY MICROFLOW "Web"."CheckZone" ($View: "Web"."CheckoutView", $Form: "Orders"."CheckoutForm") FOLDER 'Checkout'
+BEGIN
+  $Zone = CALL MICROFLOW "Orders"."FindZone" (Zip = $Form/"Zip");
+  IF $Zone = empty THEN
+    CHANGE $View (
+      "ZoneState" = if isMatch(trim($Form/"Zip"), '[0-9]{5}') then 'OUTSIDE' else 'NONE',
+      "ZoneText" = 'ZIP ' + trim($Form/"Zip") + ' is outside our delivery zone.',
+      "EtaText" = 'enter a ZIP in the zone'
+    ) REFRESH;
+    RETURN;
+  END IF;
+  $Seconds = CALL MICROFLOW "Web"."EstimateSeconds" (DistanceMiles = $Zone/"DistanceMiles");
+  CHANGE $View (
+    "ZoneState" = 'OK',
+    "ZoneText" = 'ZIP ' + $Zone/"Zip" + ' · ' + $Zone/"Neighborhood" + ' · ' + formatDecimal($Zone/"DistanceMiles", '0.0') + ' mi from the kitchen — in delivery zone',
+    "PinStyle" = 'left:' + formatDecimal(30 + $Zone/"DistanceMiles" * 18, '0.0') + '%;top:' + formatDecimal(62 - $Zone/"DistanceMiles" * 12, '0.0') + '%',
+    "EtaText" = '~' + toString(max(1, round($Seconds div 60))) + ' min after payment'
+  ) REFRESH;
+END;
+
+/** One tip option as an amount. */
+CREATE OR MODIFY MICROFLOW "Web"."DescribeTip" ($Cart: "Sales"."Cart", $TipOption: Enumeration("Sales"."TipOption")) RETURNS String AS $Text FOLDER 'Checkout'
+BEGIN
+  $Tip = CALL MICROFLOW "Sales"."CalculateTip" (TipOption = $TipOption, TaxableAmount = $Cart/"Subtotal" - $Cart/"DiscountAmount");
+  $Text = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Tip);
+  RETURN $Text;
+END;
+
+/** Amounts of the tips; they follow the subtotal after discount (US-086). */
+CREATE OR MODIFY MICROFLOW "Web"."DescribeTips" ($View: "Web"."CheckoutView", $Cart: "Sales"."Cart") FOLDER 'Checkout'
+BEGIN
+  $None = CALL MICROFLOW "Web"."DescribeTip" (Cart = $Cart, TipOption = "Sales"."TipOption"."NONE");
+  $Ten = CALL MICROFLOW "Web"."DescribeTip" (Cart = $Cart, TipOption = "Sales"."TipOption"."TEN");
+  $Fifteen = CALL MICROFLOW "Web"."DescribeTip" (Cart = $Cart, TipOption = "Sales"."TipOption"."FIFTEEN");
+  $Twenty = CALL MICROFLOW "Web"."DescribeTip" (Cart = $Cart, TipOption = "Sales"."TipOption"."TWENTY");
+  DECLARE $Caption String = getCaption($Cart/"TipOption");
+  CHANGE $View (
+    "TipNoneText" = $None, "TipTenText" = $Ten, "TipFifteenText" = $Fifteen, "TipTwentyText" = $Twenty,
+    "TipPercent" = parseInteger(replaceAll($Caption, '[^0-9]', '')), "SeenTotal" = $Cart/"Total"
+  ) REFRESH;
+END;
+
+/** Store details and offers that do not change while the page is open. */
+CREATE OR MODIFY MICROFLOW "Web"."DescribeStore" ($View: "Web"."CheckoutView") FOLDER 'Checkout'
+BEGIN
+  $Store = CALL MICROFLOW "Store"."GetStoreSettings" ();
+  $Fee = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Store/"DeliveryFee");
+  $FreeFrom = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Store/"FreeDeliveryThreshold");
+  $Name = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Store/"StoreName");
+  $Address = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Store/"AddressLine");
+  $Phone = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Store/"Phone");
+  RETRIEVE $Zones FROM "Store"."DeliveryZone" WHERE ["IsActive" = true()] SORT BY "Zip" ASC;
+  $Zips = REDUCE $Zones FROM '' AS String USING if $currentResult = '' then $currentObject/"Zip" else $currentResult + ', ' + $currentObject/"Zip";
+  $Seconds = CALL MICROFLOW "Web"."EstimateSeconds" (DistanceMiles = empty);
+  DECLARE $Minutes Integer = max(1, round($Seconds div 60));
+  CHANGE $View (
+    "ServedZips" = $Zips,
+    "DeliveryOffer" = 'to an address in San Francisco · ' + $Fee + ', free from ' + $FreeFrom,
+    "PickupHtml" = '<div class="code"><span class="k">const</span> store <span class="p">= {</span>
+  name: <span class="s">&#39;' + $Name + '&#39;</span><span class="p">,</span>
+  address: <span class="s">&#39;' + $Address + '&#39;</span><span class="p">,</span>
+  phone: <span class="s">&#39;' + $Phone + '&#39;</span>
+<span class="p">};</span></div>',
+    "ReadyText" = 'Ready about ' + toString($Minutes) + (if $Minutes = 1 then ' minute' else ' minutes') + ' after payment (~' + formatDateTime(addSeconds([%CurrentDateTime%], $Seconds), 'HH:mm') + ', compressed demo time). We show the exact time on the tracking page.'
+  );
+END;
+
+/** An empty form, or what was typed for an earlier order from the same cart (after a failed or cancelled payment). */
+CREATE OR MODIFY MICROFLOW "Web"."StartForm" ($Cart: "Sales"."Cart") RETURNS "Orders"."CheckoutForm" AS $Form FOLDER 'Checkout'
+BEGIN
+  RETRIEVE $Earlier FROM "Orders"."CustomerOrder" WHERE ["Orders"."CustomerOrder_Cart" = $Cart] SORT BY "OrderNumber" DESC FIRST;
+  IF $Earlier = empty THEN
+    $Form = CREATE "Orders"."CheckoutForm" ("City" = 'San Francisco', "State" = 'CA');
+    RETURN $Form;
+  END IF;
+  $Typed = CREATE "Orders"."CheckoutForm" (
+    "ContactName" = $Earlier/"ContactName", "ContactEmail" = $Earlier/"ContactEmail", "ContactPhone" = $Earlier/"ContactPhone",
+    "AddressLine1" = $Earlier/"AddressLine1", "AddressLine2" = $Earlier/"AddressLine2",
+    "City" = if $Earlier/"City" = empty then 'San Francisco' else $Earlier/"City", "State" = if $Earlier/"State" = empty then 'CA' else $Earlier/"State",
+    "Zip" = $Earlier/"Zip", "DeliveryNotes" = $Earlier/"DeliveryNotes");
+  RETURN $Typed;
+END;
+
+/** The checkout of the session's cart. */
+CREATE OR MODIFY MICROFLOW "Web"."GetCheckout" () RETURNS "Web"."CheckoutView" AS $View FOLDER 'Checkout'
+BEGIN
+  $Cart = CALL MICROFLOW "Sales"."OpenSessionCart" ();
+  CALL MICROFLOW "Sales"."RecalculateCart" (Cart = $Cart);
+  $Form = CALL MICROFLOW "Web"."StartForm" (Cart = $Cart);
+  RETRIEVE $Waiting FROM "Orders"."CustomerOrder" WHERE ["Orders"."CustomerOrder_Cart" = $Cart and ("Status" = 'PAYMENT_PENDING' or "Status" = 'PAYMENT_FAILED')] SORT BY "OrderNumber" DESC FIRST;
+  $View = CREATE "Web"."CheckoutView" (
+    "WaitingNumber" = if $Waiting = empty then '' else 'MX-' + toString($Waiting/"OrderNumber"),
+    "WaitingToken" = if $Waiting = empty then '' else $Waiting/"TrackingToken",
+    "Web"."CheckoutView_CheckoutForm" = $Form, "Web"."CheckoutView_Cart" = $Cart);
+  CALL MICROFLOW "Web"."DescribeStore" (View = $View);
+  CALL MICROFLOW "Web"."DescribeTips" (View = $View, Cart = $Cart);
+  CALL MICROFLOW "Web"."CheckZone" (View = $View, Form = $Form);
+  RETURN $View;
+END;
+
+/** Follows a change on the page: totals for the order type and tip, zone for the ZIP code, and messages once they are shown. */
+CREATE OR MODIFY MICROFLOW "Web"."UpdateCheckout" ($View: "Web"."CheckoutView") FOLDER 'Checkout'
+BEGIN
+  RETRIEVE $Form FROM $View/"Web"."CheckoutView_CheckoutForm";
+  RETRIEVE $Seen FROM $View/"Web"."CheckoutView_Cart";
+  $Cart = CALL JAVA ACTION "Sales"."LockCart" (Cart = $Seen);
+  IF $Cart = empty THEN
+    RETURN;
+  END IF;
+  CHANGE $Cart ("OrderType" = $Seen/"OrderType", "TipOption" = $Seen/"TipOption");
+  CALL MICROFLOW "Sales"."RecalculateCart" (Cart = $Cart);
+  CALL MICROFLOW "Web"."DescribeTips" (View = $View, Cart = $Cart);
+  CALL MICROFLOW "Web"."CheckZone" (View = $View, Form = $Form);
+  IF $Form/"IsValidated" THEN
+    CALL MICROFLOW "Orders"."ValidateCheckout" (Form = $Form, OrderType = $Cart/"OrderType");
+  END IF;
+  CHANGE $Form () REFRESH;
+END;
+
+/** Why the cart cannot be ordered now; empty when it can (BR-ORD-03, BR-PRICE-13, BR-CHK-16). */
+CREATE OR MODIFY MICROFLOW "Web"."GetOrderObjection" ($Cart: "Sales"."Cart", $SeenTotal: Decimal) RETURNS String AS $Objection FOLDER 'Checkout'
+BEGIN
+  $IsResetting = CALL JAVA ACTION "Simulation"."IsResetting" ();
+  IF $IsResetting THEN
+    RETURN 'Demo data is being reset. Try again in a few seconds.';
+  END IF;
+  IF $Cart/"ItemCount" = 0 THEN
+    RETURN 'MANIFEST.LOCK is empty. Import a module first.';
+  END IF;
+  IF $Cart/"HasUnavailableLines" THEN
+    RETRIEVE $Lines FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart and "IsAvailable" = false()];
+    $Names = REDUCE $Lines FROM '' AS String USING (if $currentResult = '' then '' else $currentResult + ', ') + $currentObject/"ProductName";
+    RETURN 'Some modules became unavailable: ' + $Names + '. Review your manifest.';
+  END IF;
+  IF $Cart/"MissingForDelivery" > 0 THEN
+    RETURN 'Delivery requires a larger order. Add ' + $Cart/"MissingForDeliveryText" + ' more or choose pickup.';
+  END IF;
+  RETURN if $Cart/"Total" != $SeenTotal then 'Prices changed since you opened checkout. Review the new total and execute again.' else '';
+END;
+
+/** Places the order once everything is valid (US-091). Token is filled on success, Message otherwise; field messages stay in the form. */
+CREATE OR MODIFY MICROFLOW "Web"."PlaceOrder" ($View: "Web"."CheckoutView") FOLDER 'Checkout'
+BEGIN
+  RETRIEVE $Form FROM $View/"Web"."CheckoutView_CheckoutForm";
+  -- The session decides which cart is ordered, not the page. Opening it also reserves it: a second click waits here.
+  $Cart = CALL MICROFLOW "Sales"."OpenSessionCart" ();
+  CHANGE $View ("Token" = '', "Message" = '');
+  CALL MICROFLOW "Sales"."RecalculateCart" (Cart = $Cart);
+  RETRIEVE $Running FROM "Orders"."CustomerOrder" WHERE ["Orders"."CustomerOrder_Cart" = $Cart and "Status" = 'PAYMENT_PENDING'] FIRST;
+  IF $Running != empty THEN
+    CHANGE $View ("Token" = $Running/"TrackingToken");
+    RETURN;
+  END IF;
+  CALL MICROFLOW "Orders"."TidyForm" (Form = $Form);
+  CALL MICROFLOW "Orders"."ValidateCheckout" (Form = $Form, OrderType = $Cart/"OrderType");
+  CHANGE $Form () REFRESH;
+  $Objection = CALL MICROFLOW "Web"."GetOrderObjection" (Cart = $Cart, SeenTotal = $View/"SeenTotal");
+  @caption 'Anything to correct?'
+  IF $Form/"ErrorCount" > 0 or $Objection != '' THEN
+    CALL MICROFLOW "Web"."DescribeTips" (View = $View, Cart = $Cart);
+    CHANGE $View ("Message" = $Objection) REFRESH;
+    RETURN;
+  END IF;
+  $Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+  CHANGE $View ("Token" = $Order/"TrackingToken");
+END;
+GRANT READ *, WRITE ("IsBusy") ON ENTITY "Web"."CheckoutView" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."GetCheckout" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."UpdateCheckout" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."PlaceOrder" TO "Web"."Guest";
+
+CREATE OR MODIFY NANOFLOW "Web"."OnChooseOrderType" ($View: "Web"."CheckoutView", $Cart: "Sales"."Cart", $OrderType: Enumeration("Sales"."OrderType")) FOLDER 'Checkout'
+BEGIN
+  CHANGE $Cart ("OrderType" = $OrderType);
+  CALL MICROFLOW "Web"."UpdateCheckout" (View = $View);
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnChooseTip" ($View: "Web"."CheckoutView", $Cart: "Sales"."Cart", $TipOption: Enumeration("Sales"."TipOption")) FOLDER 'Checkout'
+BEGIN
+  CHANGE $Cart ("TipOption" = $TipOption);
+  CALL MICROFLOW "Web"."UpdateCheckout" (View = $View);
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnChooseMethod" ($Form: "Orders"."CheckoutForm", $Method: Enumeration("Sales"."PaymentMethod")) FOLDER 'Checkout'
+BEGIN
+  CHANGE $Form ("PaymentMethod" = $Method, "PaymentError" = '') REFRESH;
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnChooseCard" ($Form: "Orders"."CheckoutForm", $TestCard: Enumeration("Sales"."TestCard")) FOLDER 'Checkout'
+BEGIN
+  CHANGE $Form ("TestCard" = $TestCard, "PaymentError" = '') REFRESH;
+END;
+
+/** Writes a complete phone number as (415) 555-0199 when the guest leaves the field (US-085). */
+CREATE OR MODIFY MICROFLOW "Web"."FormatContact" ($Form: "Orders"."CheckoutForm") FOLDER 'Checkout'
+BEGIN
+  $Phone = CALL MICROFLOW "Orders"."FormatPhone" (Phone = $Form/"ContactPhone");
+  CHANGE $Form ("ContactPhone" = $Phone) REFRESH;
+END;
+GRANT EXECUTE ON MICROFLOW "Web"."FormatContact" TO "Web"."Guest";
+
+/** The ZIP code decides the zone at once; other fields only matter after the first attempt to place the order. */
+CREATE OR MODIFY NANOFLOW "Web"."OnTypeCheckout" ($View: "Web"."CheckoutView", $Form: "Orders"."CheckoutForm", $IsZip: Boolean) FOLDER 'Checkout'
+BEGIN
+  IF $Form/"State" != empty and $Form/"State" != toUpperCase($Form/"State") THEN
+    CHANGE $Form ("State" = toUpperCase($Form/"State")) REFRESH;
+  END IF;
+  IF $IsZip or $Form/"IsValidated" THEN
+    CALL MICROFLOW "Web"."UpdateCheckout" (View = $View);
+  END IF;
+END;
+
+/** An empty cart has nothing to check out: back to the menu (US-092). */
+CREATE OR MODIFY NANOFLOW "Web"."LeaveEmptyCheckout" () FOLDER 'Checkout'
+BEGIN
+  SHOW PAGE "Web"."Menu" ();
+  CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = 'MANIFEST.LOCK is empty. Import a module first.', Kind = 'info', LinkText = empty);
+END;
+
+/** Execute Order --force. */
+CREATE OR MODIFY NANOFLOW "Web"."OnPlaceOrder" ($View: "Web"."CheckoutView", $Form: "Orders"."CheckoutForm") FOLDER 'Checkout'
+BEGIN
+  CHANGE $View ("IsBusy" = true) REFRESH;
+  CALL MICROFLOW "Web"."PlaceOrder" (View = $View) ON ERROR WITHOUT ROLLBACK BEGIN
+    CHANGE $View ("IsBusy" = false) REFRESH;
+    CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = 'Could not execute the order. Nothing was charged. Please try again.', Kind = 'error', LinkText = empty);
+    RETURN;
+  END ERROR;
+  CHANGE $View ("IsBusy" = false) REFRESH;
+  IF $View/"Token" != '' THEN
+    SHOW PAGE "Web"."Payment" (Token = $View/"Token");
+    RETURN;
+  END IF;
+  IF $Form/"ErrorCount" > 0 THEN
+    CALL JAVASCRIPT ACTION "Web"."FocusElement" (Selector = '.field.invalid input, .zone-error');
+    RETURN;
+  END IF;
+  CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = $View/"Message", Kind = 'error', LinkText = empty);
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnResumePayment" ($View: "Web"."CheckoutView") FOLDER 'Checkout'
+BEGIN
+  SHOW PAGE "Web"."Track" (Token = $View/"WaitingToken");
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."OnChooseOrderType" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnChooseTip" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnChooseMethod" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnChooseCard" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnTypeCheckout" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."LeaveEmptyCheckout" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnPlaceOrder" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnResumePayment" TO "Web"."Guest";

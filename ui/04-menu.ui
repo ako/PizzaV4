@@ -1,0 +1,195 @@
+// SCR-02 Menu and SCR-04 Item info
+
+mdl /** A product on the menu. */
+open CREATE OR MODIFY SNIPPET "Web"."MenuCard" FOLDER 'Menu' (Params: ($Product: "Catalog"."Product", $View: "Web"."MenuView"))
+  article.pcard(:class={if $Product/IsOrderable then '' else 'sold-out'})
+    div.pcard-head
+      span.ms.sm.c-orange(aria-hidden="true") {if $Product/Kind = Catalog.ProductKind.PIZZA then 'data_object' else 'description'}
+      span.fname(title="{$Product/ModulePath}") {$Product/ModuleKey}{if $Product/Kind = Catalog.ProductKind.PIZZA then '.ts' else if $Product/Kind = Catalog.ProductKind.SIDE then '.yml' else if $Product/Kind = Catalog.ProductKind.DRINK then '.env' else '.md'}
+      span.t-micro.c-green(:if={$Product/Kind = Catalog.ProductKind.PIZZA}) {$Product/VersionTag}
+    div.card-photo(style="position:relative" @click={CALL NANOFLOW Web.OnOpenCard(Product=$Product, View=$View)})
+      span.chip.tag-sold.sold-ribbon(:if={not($Product/IsOrderable)} title="Sold out today") 404: OUT_OF_STOCK
+      div.img-frame
+        img(src="{$Product/ImageFile}" alt="{$Product/ImageAlt}" loading="lazy")
+    div.pcard-body
+      div.pcard-title
+        h3.t-h3 {$Product/Name}
+        span.price {$Product/PriceText}{if $Product/Kind = Catalog.ProductKind.PIZZA then ' · ' + $Product/CardSize else ''}
+      div.real {$Product/RealWorldName}{if $Product/Kind = Catalog.ProductKind.PIZZA then '' else ' · ' + $Product/ServingDescription}
+      pre.code(aria-label="Ingredients") {!$Product/CodeHtml}
+      div.row(style="gap:6px")
+        +Web.ProductBadges(Product={$Product})
+    div.pcard-foot
+      button.btn.btn-primary(:if={$Product/IsOrderable} aria-label={'Add ' + $Product/Name + (if $Product/Kind = Catalog.ProductKind.PIZZA then ', Medium 12",' else '') + ' to cart'} @click={CALL NANOFLOW Web.OnImport(Product=$Product)}) <span class="ms md" aria-hidden="true">add_box</span>+ import
+      button.btn.btn-primary(:if={not($Product/IsOrderable)} disabled="disabled" aria-label="{$Product/Name} is sold out today") SOLD_OUT
+      a.btn.btn-ghost(:if={$Product/Kind = Catalog.ProductKind.PIZZA} href="/p/configure/{$Product/ModuleKey}" aria-label="Configure {$Product/Name}" title="Configure" @click={CALL NANOFLOW Web.OnConfigure(Product=$Product)}) <span class="ms md">tune</span>
+      a.btn.btn-ghost(href="#info" role="button" aria-label="Details, allergens and nutrition of {$Product/Name}" title="module.info" @click={CALL NANOFLOW Web.OnOpenInfo(Product=$Product, View=$View)}) <span class="ms md">info</span>
+
+mdl /** The cards that fit the tab, the search and the filters. */
+open CREATE OR MODIFY SNIPPET "Web"."MenuResults" FOLDER 'Menu' (Params: ($View: "Web"."MenuView"))
+  div.search-row
+    div.grep(role="search")
+      span.ms.md.c-muted(aria-hidden="true") search
+      data(src={$View})
+        % TEXTBOX $NAME (Label: 'Search the menu by name, dish or ingredient', Attribute: SearchText, Placeholder: 'grep -i --scope=menu ''...''', SubmitBehaviour: WhileEditing, SubmitOnInputDelay: 300, OnChange: CALL NANOFLOW Web.OnFilterMenu(View=$currentObject), Class: 'gp-sr-label')
+      button.filter-toggle(aria-label="Dietary filters" title="Dietary filters" aria-expanded={if $View/IsFilterOpen then 'true' else 'false'} @click={CALL NANOFLOW Web.OnToggleFilters(View=$View)}) <span class="ms md" aria-hidden="true">tune</span>
+    span.t-small.c-muted(aria-live="polite") {$View/ResultText}
+    div.filters(:if={$View/IsFilterOpen} role="group" aria-label="Dietary filters")
+      button.filter-chip(:class={if $View/IsVegetarianOnly then 'on' else ''} aria-pressed={if $View/IsVegetarianOnly then 'true' else 'false'} aria-label="Show only vegetarian items" @click={CALL NANOFLOW Web.OnSetFilters(View=$View, IsVegetarian=not($View/IsVegetarianOnly), IsVegan=$View/IsVeganOnly, IsSpicy=$View/IsSpicyOnly)}) --vegetarian
+      button.filter-chip(:class={if $View/IsVeganOnly then 'on' else ''} aria-pressed={if $View/IsVeganOnly then 'true' else 'false'} aria-label="Show only vegan items" @click={CALL NANOFLOW Web.OnSetFilters(View=$View, IsVegetarian=$View/IsVegetarianOnly, IsVegan=not($View/IsVeganOnly), IsSpicy=$View/IsSpicyOnly)}) --vegan
+      button.filter-chip(:class={if $View/IsSpicyOnly then 'on' else ''} aria-pressed={if $View/IsSpicyOnly then 'true' else 'false'} aria-label="Show only spicy items" @click={CALL NANOFLOW Web.OnSetFilters(View=$View, IsVegetarian=$View/IsVegetarianOnly, IsVegan=$View/IsVeganOnly, IsSpicy=not($View/IsSpicyOnly))}) --spicy
+  div.cards.mt-16(aria-live="polite")
+    % LISTVIEW $NAME (DataSource: MICROFLOW Web.FindModules(View=$View), PageSize: 100, Class: 'gp-list')
+      +Web.MenuCard(Product={$currentObject} View={$View})
+    div.panel.panel-pad.menu-empty(:if={$View/MatchCount = 0 and $View/Query != ''} style="grid-column:1/-1;text-align:center")
+      div(style="max-width:320px;margin:0 auto;aspect-ratio:4/3;position:relative")
+        div.img-ph
+          span.ms(aria-hidden="true") search_off
+          span.cap IMAGE_PENDING // illustrations/no-results.png
+      h2.t-h3.mt-16 grep: no matches for '{$View/Query}'
+      p.t-small.c-muted Try a pizza name, a dish (e.g. "margherita") or an ingredient (e.g. "jalapeños").
+      button.btn.btn-secondary.mt-8(@click={CALL NANOFLOW Web.OnClearSearch(View=$View)}) Clear search
+    div.panel.panel-pad.menu-empty(:if={$View/MatchCount = 0 and $View/Query = ''} style="grid-column:1/-1;text-align:center")
+      p.t-small.c-muted
+        span No module in~
+        code {$View/FileName}~
+        span matches these filters.
+      button.btn.btn-secondary.mt-8(@click={CALL NANOFLOW Web.OnSetFilters(View=$View, IsVegetarian=false, IsVegan=false, IsSpicy=false)}) Show all
+
+mdl /** The Terminal Debugger next to the menu: a live summary of the cart. */
+open CREATE OR MODIFY SNIPPET "Web"."CartDebugger" FOLDER 'Menu' (Params: ($View: "Web"."MenuView", $Cart: "Sales"."Cart"))
+  aside.debugger(aria-label="Terminal Debugger — live cart summary")
+    div.dbg-head <span><strong>Terminal Debugger</strong> · session: <span class="c-green">active_order</span></span><span class="ms md c-green" aria-hidden="true">sensors</span>
+    div.dbg-body
+      div.gp-c(:if={$Cart/ItemCount = 0}) <div class="tag-success">[INFO] Initializing cart module...</div><div class="tag-success">[INFO] Waiting for input...<span class="cursor"></span></div><div class="cm mt-16">// Memory address empty</div>
+      div.gp-c(:if={$Cart/ItemCount > 0})
+        div.tag-success [INFO] {toString($Cart/ItemCount)}{if $Cart/ItemCount = 1 then ' dependency' else ' dependencies'} installed.
+        % LISTVIEW $NAME (DataSource: DATABASE FROM $Cart/"Sales"."CartLine_Cart"/"Sales"."CartLine" SORT BY "SortOrder" ASC, PageSize: 8, Class: 'gp-list')
+          div.mt-8
+            span.c-green [OK]~
+            | {toString($currentObject/Quantity)}× {$currentObject/ProductName}{$currentObject/SizeSuffix}~
+            span.c-green {$currentObject/LineTotalText}
+        div.c-muted.mt-8(:if={$Cart/LineCount > 8}) … {toString($Cart/LineCount - 8)} more
+    div.dbg-foot
+      div.between
+        span.c-secondary Total Output:
+        span.price {$Cart/DiscountedText}
+      a.btn.btn-success.btn-block(:if={$Cart/ItemCount > 0} go=checkout aria-label="Go to checkout") <span class="ms md" aria-hidden="true">terminal</span>EXECUTE ORDER
+      a.btn.btn-success.btn-block.is-disabled(:if={$Cart/ItemCount = 0} role="link" aria-disabled="true" title="Your manifest is empty. Import a module first." aria-label="Go to checkout") <span class="ms md" aria-hidden="true">terminal</span>EXECUTE ORDER
+      a.btn.btn-ghost.btn-block.mt-8(href="#cart" role="button" aria-label="Open cart" @click={CALL NANOFLOW Web.OnShowCart}) cat MANIFEST.LOCK
+      div.t-micro.c-muted(style="text-align:center") build: mission-kitchen · {toString($View/PublishedCount)} modules in production
+
+mdl /** The bar with the total below the menu on a phone. */
+open CREATE OR MODIFY SNIPPET "Web"."PhoneCartBar" FOLDER 'Menu' (Params: ($Cart: "Sales"."Cart"))
+  div.phone-cartbar(:if={$Cart/ItemCount > 0})
+    span.ms.c-primary(aria-hidden="true") inventory_2
+    div(style="flex:1;min-width:0")
+      div.t-micro.c-secondary PACKAGE_RESOLVED ({toString($Cart/ItemCount)})
+      div.price {$Cart/SubtotalText}
+    a.btn.btn-primary(href="#cart" role="button" aria-label="Open cart" @click={CALL NANOFLOW Web.OnShowCart}) deploy &gt;
+
+mdl /** The facts of a product: ingredients, allergens and nutrition. */
+open CREATE OR MODIFY SNIPPET "Web"."ItemInfoBody" FOLDER 'Menu' (Params: ($Info: "Web"."ItemInfo", $Product: "Catalog"."Product", $View: "Web"."MenuView"))
+  div.modal-head
+    span.ms.c-primary(aria-hidden="true") info
+    div(style="flex:1;min-width:0")
+      div.t-micro.c-muted module.info
+      h2.t-h3 {$Info/KeyText}
+    a.icon-btn(href="#menu" role="button" aria-label="Close item details" @click={CALL NANOFLOW Web.OnCloseInfo(View=$View)}) <span class="ms">close</span>
+  div.modal-body
+    div.info-grid
+      div
+        div.img-frame
+          img(src="{$Product/ImageFile}" alt="{$Product/ImageAlt}" loading="lazy")
+      div
+        div.notice.error(:if={not($Product/IsOrderable)} style="margin-bottom:12px") <span class="ms" aria-hidden="true">block</span><div><strong>404: OUT_OF_STOCK.</strong> Sold out today.</div>
+        h3.t-h2.c-primary {$Product/Name}
+        div.c-secondary.t-small {$Product/RealWorldName}
+        div.row.mt-8(style="gap:6px")
+          +Web.ProductBadges(Product={$Product})
+        p.t-body-long(style="margin:12px 0 0") {$Product/Description}
+        dl.facts
+          dt Serving
+          dd {$Info/ServingText}
+          dt Price
+          dd.price {$Product/PriceText}{$Info/OtherPrices}
+          dt Calories
+          dd {$Info/CaloriesText}
+          dt(:if={$Product/CaffeineMg != empty and $Product/CaffeineMg > 0}) Caffeine
+          dd(:if={$Product/CaffeineMg != empty and $Product/CaffeineMg > 0}) {toString($Product/CaffeineMg)} mg
+          dt Diet
+          dd {$Info/DietText}
+          dt Spice
+          dd {$Info/SpiceText}
+        pre.code.mt-8(:if={$Info/IsPizza} aria-label="Default recipe") {!$Product/CodeHtml}
+    div.panel.panel-pad.mt-16
+      h3.section-label
+        span.ms(aria-hidden="true") health_and_safety
+        | Allergens{if $Info/IsPizza then ' (default configuration)' else ''}
+      div.row(style="gap:6px") {!$Info/AllergensHtml}
+      p.t-micro.c-muted.mt-8(:if={$Info/IsPizza}) Default build. Changes in the configurator update allergens.
+      p.t-small.c-muted.mt-8(style="margin-bottom:0") All items are prepared in a kitchen that handles gluten, milk, eggs, tree nuts, mustard, fish and other allergens. Cross-contact is possible. The Gluten-Free Fork crust is made without gluten ingredients but is not certified gluten-free.
+  div.modal-foot
+    a.btn.btn-ghost(:if={$Info/IsPizza} href="/p/configure/{$Product/ModuleKey}" @click={CALL NANOFLOW Web.OnConfigure(Product=$Product)}) <span class="ms md" aria-hidden="true">tune</span>Configure this module →
+    div.stepper(:if={not($Info/IsPizza)} role="group" aria-label="Quantity")
+      span.lbl instances:
+      button(aria-label="Decrease quantity" :disabled={$Info/Quantity <= 1 or not($Product/IsOrderable)} @click={CALL NANOFLOW Web.OnStepInfoQuantity(Info=$Info, Step=-1)}) −
+      span.val(aria-live="polite") {toString($Info/Quantity)}
+      button(aria-label="Increase quantity" :disabled={$Info/Quantity >= 10 or not($Product/IsOrderable)} @click={CALL NANOFLOW Web.OnStepInfoQuantity(Info=$Info, Step=1)}) +
+    button.btn.btn-primary(:disabled={not($Product/IsOrderable)} aria-label="Add to cart" @click={CALL NANOFLOW Web.OnImportFromInfo(Info=$Info, View=$View, Product=$Product)})
+      span.ms.md(aria-hidden="true") add_box
+      | {if $Product/IsOrderable then '+ import' else 'SOLD_OUT'}
+
+mdl /** module.info: the details of a product. */
+open CREATE OR MODIFY SNIPPET "Web"."ItemInfoDialog" FOLDER 'Menu' (Params: ($Info: "Web"."ItemInfo", $View: "Web"."MenuView"))
+  data(src={$Info/Web.ItemInfo_Product})
+    +Web.ItemInfoBody(Info={$Info} Product={$currentObject} View={$View})
+
+mdl /** The menu page with its tabs, filters and cart summary. */
+open CREATE OR MODIFY SNIPPET "Web"."MenuContent" FOLDER 'Menu' (Params: ($View: "Web"."MenuView"))
+  div.menu-wrap
+    div.menu-main
+      div.file-tabs(role="tablist" aria-label="Menu categories")
+        % LISTVIEW $NAME (DataSource: $View/"Web"."MenuTab_MenuView", PageSize: 20, Class: 'gp-list')
+          button.file-tab(role="tab" aria-selected={if $currentObject/IsActive then 'true' else 'false'} title="{$currentObject/DisplayName}" @click={CALL NANOFLOW Web.OnSelectTab(Tab=$currentObject, View=$View)})
+            span.ms.sm(aria-hidden="true") {$currentObject/Icon}
+            | {$currentObject/FileName}
+            span.cnt {toString($currentObject/ProductCount)}
+            span.sr-only  — {$currentObject/DisplayName}
+      div.inner
+        h1.t-display Build Your Instance
+        p.t-small.mt-8(style="margin-bottom:0") <span class="k">const</span> menu <span class="p">=</span> <span class="f">fetchInventory</span><span class="p">(</span><span class="s">'production'</span><span class="p">);</span> <span class="cm">// prices exclude 8.625 % sales tax</span>
+        +Web.MenuResults(View={$View})
+        div.notice.info.mt-40 <span class="ms" aria-hidden="true">info</span><div><strong>Allergens.</strong> All items are prepared in a kitchen that handles gluten, milk, eggs, tree nuts, mustard, fish and other allergens. Cross-contact is possible. The Gluten-Free Fork crust is made without gluten ingredients but is not certified gluten-free. Open <span class="c-primary">module.info</span> on any item for its full allergen list.</div>
+    data(src={MICROFLOW Sales.GetSessionCart})
+      +Web.CartDebugger(View={$View} Cart={$currentObject})
+  data(src={MICROFLOW Sales.GetSessionCart})
+    +Web.PhoneCartBar(Cart={$currentObject})
+  dialog.modal.sheet(open={$View/Web.MenuView_ItemInfo != empty} scrim="scrim" label="module.info" @dismiss={CALL NANOFLOW Web.OnCloseInfo(View=$View)})
+    data(src={$View/Web.MenuView_ItemInfo})
+      +Web.ItemInfoDialog(Info={$currentObject} View={$View})
+
+mdl /** What stands in place of the menu until its data has come. */
+open CREATE OR MODIFY SNIPPET "Web"."MenuLoading" FOLDER 'Menu'
+  div.menu-loading(aria-hidden="true") <div class="menu-main"><div class="file-tabs"></div><div class="inner"><div class="t-display">Build Your Instance</div><p class="t-small mt-8">&gt; fetchInventory('production')…</p><div class="search-row"><div class="grep"></div></div><div class="cards mt-16"><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div><div class="skeleton" style="height:520px"></div></div></div></div>
+
+mdl /** SCR-02 Menu, with the first tab open. */
+open CREATE OR MODIFY PAGE "Web"."Menu" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'menu')
+  main#main.content.scr-02(tabindex="-1")
+    +Web.MenuLoading
+    data(src={MICROFLOW Web.GetWholeMenu})
+      +Web.MenuContent(View={$currentObject})
+
+mdl /** SCR-02 Menu, with the tab in the address open. */
+open CREATE OR MODIFY PAGE "Web"."MenuCategory" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'menu/{FileName}', Params: ($FileName: String))
+  main#main.content.scr-02(tabindex="-1")
+    +Web.MenuLoading
+    data(src={MICROFLOW Web.GetMenuOfCategory(FileName=$FileName)})
+      +Web.MenuContent(View={$currentObject})
+
+mdl /** SCR-02 Menu, with the results of a search. */
+open CREATE OR MODIFY PAGE "Web"."MenuSearch" (Title: 'Menu — Git Pizza MxDev', Layout: "Web"."AreaMenu", Url: 'search/{Text}', Params: ($Text: String))
+  main#main.content.scr-02(tabindex="-1")
+    +Web.MenuLoading
+    data(src={MICROFLOW Web.GetMenuOfSearch(Text=$Text)})
+      +Web.MenuContent(View={$currentObject})

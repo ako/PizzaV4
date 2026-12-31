@@ -1,0 +1,34 @@
+[
+  {
+    "code": "PIZZAS",
+    "fileName": "pizzas.json",
+    "displayName": "Pizzas",
+    "productKind": "PIZZA",
+    "sortOrder": 1,
+    "icon": "data_object"
+  },
+  {
+    "code": "SIDES",
+    "fileName": "sides.yml",
+    "displayName": "Sides & Dips",
+    "productKind": "SIDE",
+    "sortOrder": 2,
+    "icon": "tag"
+  },
+  {
+    "code": "DRINKS",
+    "fileName": "drinks.env",
+    "displayName": "Drinks",
+    "productKind": "DRINK",
+    "sortOrder": 3,
+    "icon": "settings_ethernet"
+  },
+  {
+    "code": "DESSERTS",
+    "fileName": "desserts.md",
+    "displayName": "Desserts",
+    "productKind": "DESSERT",
+    "sortOrder": 4,
+    "icon": "description"
+  }
+]

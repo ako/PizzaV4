@@ -1,0 +1,130 @@
+mdl 1;
+-- SIM-08: demo data, resets, housekeeping and app start.
+CREATE MODULE IF NOT EXISTS "DemoData";
+ALTER MODULE "DemoData" SET DOCUMENTATION 'The data the demo starts with, resets, housekeeping and what happens when the app starts.';
+
+/** Deletes all demo data and loads the seed files of resources/demo-data, with times relative to now. Runs in the caller's transaction and returns the number of orders removed. */
+CREATE OR MODIFY JAVA ACTION "DemoData"."LoadSeed" FOLDER 'Reset' () RETURNS Integer AS $RemovedOrders
+AS $$
+import demodata.SeedLoader;
+return (long) new SeedLoader(getContext()).replaceAll();
+$$;
+
+/** Runs a demo reset as one unit of work while the simulator stands still. Returns false when it failed or another reset runs. */
+CREATE OR MODIFY JAVA ACTION "DemoData"."RunExclusiveReset" FOLDER 'Reset' (ResetBy: String NOT NULL) RETURNS Boolean AS $IsDone
+AS $$
+import java.util.concurrent.atomic.AtomicBoolean;
+import simulation.SimulationClock;
+AtomicBoolean done = new AtomicBoolean(false);
+SimulationClock.runExclusively(() -> {
+  try {
+    Core.microflowCall("DemoData.ReplaceData").inTransaction(true).withParam("ResetBy", ResetBy).execute(Core.createSystemContext());
+    SimulationClock.restartOrderNumbers();
+    done.set(true);
+  } catch (RuntimeException problem) {
+    Core.getLogger("Simulation").error("RESET failed; no data was changed", problem);
+  }
+});
+return done.get();
+$$;
+
+/** The steps of a reset inside its transaction: replace data, derive the catalog, record the reset. */
+CREATE OR MODIFY MICROFLOW "DemoData"."ReplaceData" ($ResetBy: String) FOLDER 'Reset'
+BEGIN
+  LOG INFO NODE 'Simulation' 'RESET start by {1}' WITH ({1} = replaceAll($ResetBy, ' ', '-'));
+  DECLARE $StartedAt DateTime = [%CurrentDateTime%];
+  $Removed = CALL JAVA ACTION "DemoData"."LoadSeed" ();
+  CALL MICROFLOW "Catalog"."DeriveCatalog" ();
+  $Settings = CALL MICROFLOW "Simulation"."GetSettings" ();
+  $FirstSpawn = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = 10, SpeedFactor = $Settings/"SpeedFactor");
+  CHANGE $Settings ("LastResetAt" = $StartedAt, "LastResumedAt" = $StartedAt, "LastResetBy" = 'SYSTEM (' + $ResetBy + ')', "NextSpawnAt" = addSeconds($StartedAt, $FirstSpawn)) COMMIT;
+  CALL MICROFLOW "Simulation"."LogEvent" (EventType = "Simulation"."SimulationEventType"."RESET", Message = 'Demo data reset by SYSTEM (' + $ResetBy + '). ' + toString($Removed) + ' orders removed. Seed restored.', Order = empty);
+  RETRIEVE $Orders FROM "Orders"."CustomerOrder";
+  $Count = COUNT $Orders;
+  LOG INFO NODE 'Simulation' 'RESET end orders={1} duration={2}s' WITH ({1} = toString($Count), {2} = toString(ceil(secondsBetween($StartedAt, [%CurrentDateTime%]))));
+END;
+
+/** The daily reset at 04:00 store time. */
+CREATE OR MODIFY MICROFLOW "DemoData"."ResetDaily" () FOLDER 'Reset'
+BEGIN
+  $IsDone = CALL JAVA ACTION "DemoData"."RunExclusiveReset" (ResetBy = 'scheduled');
+END;
+
+/** Removes finished simulated orders and events older than the retention time (BR-ORD-22). */
+CREATE OR MODIFY MICROFLOW "DemoData"."RemoveOldRecords" () FOLDER 'Housekeeping'
+BEGIN
+  $Settings = CALL MICROFLOW "Simulation"."GetSettings" ();
+  IF $Settings = empty THEN
+    RETURN;
+  END IF;
+  DECLARE $Before DateTime = subtractHours([%CurrentDateTime%], $Settings/"RetentionHours");
+  RETRIEVE $Events FROM "Simulation"."SimulationEvent" WHERE ["OccurredAt" < $Before];
+  RETRIEVE $Orders FROM "Orders"."CustomerOrder" WHERE ["Source" = 'SIMULATOR' and ("Status" = 'DELIVERED' or "Status" = 'PICKED_UP' or "Status" = 'CANCELLED') and ("CompletedAt" < $Before or "CancelledAt" < $Before)];
+  $EventCount = COUNT $Events;
+  $OrderCount = COUNT $Orders;
+  @caption 'Anything to remove?'
+  IF $EventCount + $OrderCount = 0 THEN
+    RETURN;
+  END IF;
+  DELETE $Events;
+  DELETE $Orders;
+  CALL MICROFLOW "Simulation"."LogEvent" (EventType = "Simulation"."SimulationEventType"."HOUSEKEEPING", Message = 'Housekeeping removed ' + toString($OrderCount) + ' simulated orders and ' + toString($EventCount) + ' events older than ' + toString($Settings/"RetentionHours") + ' h.', Order = empty);
+END;
+
+/** The speed factor to use: 1, 2, 5 or 10; anything else becomes 1 with a warning (LITE-CFG-02). */
+CREATE OR MODIFY MICROFLOW "DemoData"."ValidateSpeedFactor" ($Configured: Integer) RETURNS Integer AS $SpeedFactor FOLDER 'App start'
+BEGIN
+  @caption 'Allowed value?'
+  IF $Configured = 1 or $Configured = 2 or $Configured = 5 or $Configured = 10 THEN
+    RETURN $Configured;
+  END IF;
+  LOG WARNING NODE 'Simulation' 'CONFIG invalid SpeedFactor={1}, using 1' WITH ({1} = toString($Configured));
+  RETURN 1;
+END;
+
+/** Keeps the progress of all running timers when the app starts with another speed (BR-ORD-21). */
+CREATE OR MODIFY MICROFLOW "DemoData"."ChangeSpeed" ($Settings: "Simulation"."SimulationSettings", $SpeedFactor: Integer) FOLDER 'App start'
+BEGIN
+  RETRIEVE $Orders FROM "Orders"."CustomerOrder" WHERE ["Status" != 'DELIVERED' and "Status" != 'PICKED_UP' and "Status" != 'CANCELLED'];
+  LOOP $Order IN $Orders BEGIN
+    $Seconds = CALL MICROFLOW "Simulation"."GetStatusSeconds" (Order = $Order, Settings = $Settings);
+    IF $Seconds > 0 THEN
+      $Progress = CALL MICROFLOW "Simulation"."GetTimerProgress" (StoredProgress = $Order/"TimerProgress", AnchorAt = $Order/"TimerAnchorAt", EffectiveSeconds = $Seconds);
+      CHANGE $Order ("TimerProgress" = $Progress, "TimerAnchorAt" = [%CurrentDateTime%]);
+    END IF;
+  END LOOP;
+  COMMIT $Orders;
+  $Couriers = CALL MICROFLOW "Simulation"."GetMovingCouriers" ();
+  LOOP $Courier IN $Couriers BEGIN
+    $CourierSeconds = CALL MICROFLOW "Simulation"."GetCourierSeconds" (Courier = $Courier, Settings = $Settings);
+    $CourierProgress = CALL MICROFLOW "Simulation"."GetTimerProgress" (StoredProgress = $Courier/"TimerProgress", AnchorAt = $Courier/"TimerAnchorAt", EffectiveSeconds = $CourierSeconds);
+    CHANGE $Courier ("TimerProgress" = $CourierProgress, "TimerAnchorAt" = [%CurrentDateTime%]);
+  END LOOP;
+  COMMIT $Couriers;
+  DECLARE $SpawnWait Decimal = if $Settings/"NextSpawnAt" = empty or $Settings/"NextSpawnAt" < [%CurrentDateTime%] then 0 else secondsBetween([%CurrentDateTime%], $Settings/"NextSpawnAt");
+  CHANGE $Settings ("NextSpawnAt" = addSeconds([%CurrentDateTime%], round($SpawnWait * $Settings/"SpeedFactor" div $SpeedFactor)), "SpeedFactor" = $SpeedFactor) COMMIT;
+END;
+
+/** Runs when the app starts: reads the two constants, seeds or resets when needed, and starts the simulator. */
+CREATE OR MODIFY MICROFLOW "DemoData"."StartApp" () RETURNS Boolean AS $IsStarted FOLDER 'App start'
+BEGIN
+  $SpeedFactor = CALL MICROFLOW "DemoData"."ValidateSpeedFactor" (Configured = @"Simulation"."SpeedFactor");
+  $Settings = CALL MICROFLOW "Simulation"."GetSettings" ();
+  LOG INFO NODE 'Simulation' 'CONFIG SpeedFactor={1} ResetOnStartup={2}' WITH ({1} = toString($SpeedFactor), {2} = toString(@"Simulation"."ResetOnStartup"));
+  @caption 'Empty database or reset wanted?'
+  IF $Settings = empty or @"Simulation"."ResetOnStartup" THEN
+    $IsReset = CALL JAVA ACTION "DemoData"."RunExclusiveReset" (ResetBy = if @"Simulation"."ResetOnStartup" then 'startup' else 'initial seed');
+  END IF;
+  $Current = CALL MICROFLOW "Simulation"."GetSettings" ();
+  @caption 'Has the speed changed?'
+  IF $Current != empty and $Current/"SpeedFactor" != $SpeedFactor THEN
+    CALL MICROFLOW "DemoData"."ChangeSpeed" (Settings = $Current, SpeedFactor = $SpeedFactor);
+  END IF;
+  $IsStarted = CALL JAVA ACTION "Simulation"."StartClock" ();
+  RETURN $IsStarted;
+END;
+
+CREATE OR MODIFY SCHEDULED EVENT "DemoData"."DailyReset" (Microflow: "DemoData"."ResetDaily", Repeat: Daily, HourOfDay: 4, MinuteOfHour: 0, TimeZone: Server, Enabled: true, OnOverlap: SkipNext);
+CREATE OR MODIFY SCHEDULED EVENT "DemoData"."Housekeeping" (Microflow: "DemoData"."RemoveOldRecords", Repeat: Minutely, Multiplier: 15, TimeZone: Server, Enabled: true, OnOverlap: SkipNext);
+
+ALTER SETTINGS RUNTIME (AfterStartupMicroflow: 'DemoData.StartApp');

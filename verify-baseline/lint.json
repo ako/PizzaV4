@@ -5,23 +5,13 @@
     "A11Y002",
     "A11Y005",
     "ARCH001",
-    "ARCH002",
-    "ARCH003",
     "ARCH004",
     "ARCH005",
-    "CONV001",
-    "CONV002",
-    "CONV003",
-    "CONV004",
-    "CONV005",
     "CONV006",
     "CONV007",
-    "CONV008",
-    "CONV009",
     "CONV010",
     "CONV011",
     "CONV012",
-    "CONV013",
     "CONV014",
     "CONV015",
     "CONV016",
@@ -39,8 +29,6 @@
     "CONV029",
     "CONV030",
     "CUSTOM001",
-    "CUSTOM002",
-    "DESIGN001",
     "DESIGN002",
     "MDL-FLOW01",
     "MDL-MAP04",
@@ -53,16 +41,13 @@
     "MPR007",
     "MPR008",
     "MPR009",
-    "MPR010",
     "MPR011",
     "MPR012",
     "MPR013",
     "MPR014",
     "MPR015",
     "MPR016",
-    "MPR017",
     "MPR018",
-    "MPR019",
     "MPR020",
     "MPR021",
     "MPR022",
@@ -74,12 +59,10 @@
     "QUAL003",
     "QUAL004",
     "QUAL006",
-    "SEC001",
     "SEC002",
     "SEC003",
     "SEC004",
     "SEC005",
-    "SEC006",
     "SEC007",
     "SEC008",
     "SEC009",
@@ -88,169 +71,126 @@
     "SEC012",
     "SEC013"
   ],
-  "config": "d1fc3545f4047667",
+  "config": "ca8776a9a9e4c8e1",
   "findings": [
     {
-      "rule": "A11Y001",
-      "document": "MyFirstModule.Home_Web",
-      "documentType": "page",
-      "message": "Image image11 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
+      "rule": "ARCH001",
+      "document": "Web.AddressFields",
+      "documentType": "SNIPPET",
+      "message": "Widget 'data' in 'Web.AddressFields' references entity 'Orders.CheckoutForm' from module 'Orders'. Use a view entity or microflow instead."
     },
     {
-      "rule": "A11Y001",
-      "document": "MyFirstModule.Home_Web",
-      "documentType": "page",
-      "message": "Image image13 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
+      "rule": "ARCH001",
+      "document": "Web.ContactFields",
+      "documentType": "SNIPPET",
+      "message": "Widget 'data' in 'Web.ContactFields' references entity 'Orders.CheckoutForm' from module 'Orders'. Use a view entity or microflow instead."
     },
     {
-      "rule": "A11Y001",
-      "document": "MyFirstModule.Home_Web",
-      "documentType": "page",
-      "message": "Image image14 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
+      "rule": "ARCH001",
+      "document": "Web.HomeContent",
+      "documentType": "SNIPPET",
+      "message": "Widget 'w' in 'Web.HomeContent' references entity 'Catalog.Product' from module 'Catalog'. Use a view entity or microflow instead."
     },
     {
-      "rule": "A11Y001",
-      "document": "MyFirstModule.Home_Web",
-      "documentType": "page",
-      "message": "Image image15 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
-    },
-    {
-      "rule": "A11Y001",
-      "document": "MyFirstModule.Home_Web",
-      "documentType": "page",
-      "message": "Image image16 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
-    },
-    {
-      "rule": "A11Y001",
-      "document": "MyFirstModule.Home_Web",
-      "documentType": "page",
-      "message": "Image image18 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
-    },
-    {
-      "rule": "A11Y001",
-      "document": "MyFirstModule.Home_Web",
-      "documentType": "page",
-      "message": "Image image20 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
-    },
-    {
-      "rule": "A11Y001",
-      "document": "MyFirstModule.Home_Web",
-      "documentType": "page",
-      "message": "Image image7 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
-    },
-    {
-      "rule": "A11Y001",
-      "document": "MyFirstModule.Home_Web",
-      "documentType": "page",
-      "message": "Image image8 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
-    },
-    {
-      "rule": "A11Y001",
-      "document": "MyFirstModule.Home_Web",
-      "documentType": "page",
-      "message": "Image image9 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
+      "rule": "ARCH001",
+      "document": "Web.SidebarContent",
+      "documentType": "SNIPPET",
+      "message": "Widget 'a_3' in 'Web.SidebarContent' references entity 'Catalog.Category' from module 'Catalog'. Use a view entity or microflow instead."
     },
     {
       "rule": "ARCH004",
-      "document": "",
-      "documentType": "project",
-      "message": "Multi-context module check did not run: the app's documents form 0 cluster(s), all under 3 documents, which is too few to tell contexts apart; split modules by business area while planning instead. This is not a pass."
-    },
-    {
-      "rule": "CONV003",
-      "document": "MyFirstModule.Home_Web",
-      "documentType": "Page",
-      "message": "Page 'Home_Web' does not end with a recognized suffix (_NewEdit, _View, _Overview, _Select, _Details, _Dashboard)"
-    },
-    {
-      "rule": "CONV008",
-      "document": "ProjectSecurity",
-      "documentType": "security",
-      "message": "Module role 'MyFirstModule.User' is mapped to 2 user roles: Administrator, User. Each module role should map to exactly one user role."
+      "document": "Store",
+      "documentType": "module",
+      "message": "Module Store may hold more than one context: at least a fifth of its clustered documents fall in each of 2 clusters of the reference graph."
     },
     {
       "rule": "CONV019",
-      "document": "MyFirstModule.Home_Web",
+      "document": "Web.Home",
       "documentType": "Page",
-      "message": "Page 'MyFirstModule.Home_Web' is reachable from navigation (the home page of the 'Responsive' profile, the 'Home' menu item in the 'Responsive' profile) but has no URL, so it cannot be linked to or bookmarked."
+      "message": "Page 'Web.Home' is reachable from navigation (the home page of the 'Responsive' profile) but has no URL, so it cannot be linked to or bookmarked."
     },
     {
-      "rule": "CONV029",
-      "document": "Administration",
-      "documentType": "module",
-      "message": "Marketplace module Administration is installed but nothing in the app uses it: none of its 21 documents is referenced from the app's modules, navigation, settings or a Marketplace module the app uses, and the app's pages carry none of its CSS classes and none of the pluggable widgets it styles."
+      "rule": "CONV028",
+      "document": "Web.MenuContent",
+      "documentId": "c132726d-30e8-4240-84ce-69bf11b0b935",
+      "documentType": "snippet",
+      "message": "Snippet Web.MenuContent loads the same data 2 times: 'data', 'data_2' (microflow Sales.GetSessionCart). Each is a separate microflow call on every page load."
     },
     {
-      "rule": "CONV029",
-      "document": "Atlas_Web_Content",
-      "documentType": "module",
-      "message": "Marketplace module Atlas_Web_Content is installed but nothing in the app uses it: none of its 89 documents is referenced from the app's modules, navigation, settings or a Marketplace module the app uses, and the app's pages carry none of its CSS classes and none of the pluggable widgets it styles."
+      "rule": "MDL-FLOW01",
+      "document": "Sales.AddLineToCart",
+      "documentId": "43f3326f-c6e1-4d5c-bb07-8b46e672192b",
+      "documentType": "microflow",
+      "message": "'Sales.AddLineToCart': 2 branches of a decision at (1595, 200) rejoin at one shared point before the decision's own merge, so the block cannot be nested. DESCRIBE renders it as nested IFs and drops the path that enters the shared part early — the described flow is not the flow you drew [recombinable, overlap 4 node(s)]"
     },
     {
-      "rule": "CONV029",
-      "document": "DataWidgets",
-      "documentType": "module",
-      "message": "Marketplace module DataWidgets is installed but nothing in the app uses it: none of its 5 documents is referenced from the app's modules, navigation, settings or a Marketplace module the app uses, and the app's pages carry none of its CSS classes and none of the pluggable widgets it styles."
+      "rule": "MDL-FLOW01",
+      "document": "Simulation.AdvanceCourier",
+      "documentId": "9522bcf6-6ac5-4dcb-84d7-6bfe8e64e114",
+      "documentType": "microflow",
+      "message": "'Simulation.AdvanceCourier': 5 branches of a decision at (2405, 200) rejoin at one shared point before the decision's own merge, so the block cannot be nested. DESCRIBE renders it as nested IFs and drops the path that enters the shared part early — the described flow is not the flow you drew [recombinable, overlap 2 node(s)]"
     },
     {
-      "rule": "CONV029",
-      "document": "FeedbackModule",
-      "documentType": "module",
-      "message": "Marketplace module FeedbackModule is installed but nothing in the app uses it: none of its 51 documents is referenced from the app's modules, navigation, settings or a Marketplace module the app uses, and the app's pages carry none of its CSS classes and none of the pluggable widgets it styles."
+      "rule": "MDL-FLOW01",
+      "document": "Simulation.AdvanceOrder",
+      "documentId": "74582fd3-18c5-43a8-b886-fdfd114ba5fc",
+      "documentType": "microflow",
+      "message": "'Simulation.AdvanceOrder': 6 branches of a decision at (1845, 200) rejoin at one shared point before the decision's own merge, so the block cannot be nested. DESCRIBE renders it as nested IFs and drops the path that enters the shared part early — the described flow is not the flow you drew [recombinable, overlap 2 node(s)]"
     },
     {
-      "rule": "CONV029",
-      "document": "NanoflowCommons",
-      "documentType": "module",
-      "message": "Marketplace module NanoflowCommons is installed but nothing in the app uses it: none of its 50 documents is referenced from the app's modules, navigation, settings or a Marketplace module the app uses, and the app's pages carry none of its CSS classes and none of the pluggable widgets it styles."
-    },
-    {
-      "rule": "CONV029",
-      "document": "WebActions",
-      "documentType": "module",
-      "message": "Marketplace module WebActions is installed but nothing in the app uses it: none of its 9 documents is referenced from the app's modules, navigation, settings or a Marketplace module the app uses, and the app's pages carry none of its CSS classes and none of the pluggable widgets it styles."
-    },
-    {
-      "rule": "CUSTOM002",
-      "document": "MyFirstModule.MyFirstLogic",
-      "documentType": "Microflow",
-      "message": "Microflow 'MyFirstLogic' should start with a standard prefix (ACT_, SUB_, DS_, VAL_, SCH_, IVK_, OCH_)"
+      "rule": "MDL-FLOW01",
+      "document": "Simulation.GetStatusSeconds",
+      "documentId": "d19a5a74-cfaf-4f3b-ac77-9aa4b4f4e76b",
+      "documentType": "microflow",
+      "message": "'Simulation.GetStatusSeconds': 7 branches of a decision at (520, 200) rejoin at one shared point before the decision's own merge, so the block cannot be nested. DESCRIBE renders it as nested IFs and drops the path that enters the shared part early — the described flow is not the flow you drew [recombinable, overlap 3 node(s)]"
     },
     {
       "rule": "QUAL002",
-      "document": "MyFirstModule",
-      "documentType": "Module",
-      "message": "Module 'MyFirstModule' has no documentation."
+      "document": "DemoData.RunExclusiveReset",
+      "documentType": "JavaAction",
+      "message": "Java action parameter 'RunExclusiveReset.ResetBy' has no description."
     },
     {
       "rule": "QUAL002",
-      "document": "MyFirstModule.App_Default",
-      "documentType": "Layout",
-      "message": "Layout 'App_Default' has no documentation."
+      "document": "Orders.LockOrder",
+      "documentType": "JavaAction",
+      "message": "Java action parameter 'LockOrder.Order' has no description."
     },
     {
       "rule": "QUAL002",
-      "document": "MyFirstModule.Home_Web",
-      "documentType": "Page",
-      "message": "Page 'Home_Web' has no documentation."
+      "document": "Sales.LockCart",
+      "documentType": "JavaAction",
+      "message": "Java action parameter 'LockCart.Cart' has no description."
     },
     {
       "rule": "QUAL002",
-      "document": "MyFirstModule.Images",
-      "documentType": "ImageCollection",
-      "message": "Image collection 'Images' has no documentation."
+      "document": "Simulation.PickWeighted",
+      "documentType": "JavaAction",
+      "message": "Java action parameter 'PickWeighted.EligibleKeys' has no description."
+    },
+    {
+      "rule": "QUAL002",
+      "document": "Simulation.PickWeighted",
+      "documentType": "JavaAction",
+      "message": "Java action parameter 'PickWeighted.Weights' has no description."
+    },
+    {
+      "rule": "QUAL002",
+      "document": "Store.RandomHex",
+      "documentType": "JavaAction",
+      "message": "Java action parameter 'RandomHex.Length' has no description."
     },
     {
       "rule": "QUAL004",
-      "document": "MyFirstModule.MyFirstLogic",
-      "documentType": "Microflow",
-      "message": "Microflow 'MyFirstLogic' is not called from anywhere."
+      "document": "Web.Failure",
+      "documentType": "Page",
+      "message": "Page 'Failure' is not shown from any microflow."
     },
     {
-      "rule": "SEC013",
+      "rule": "SEC004",
       "document": "ProjectSecurity",
       "documentType": "security",
-      "message": "Security level is Off, so the runtime ignores the project's 1 page granted to roles, 2 demo users: every user can open every page and read every row, and no demo user is created"
+      "message": "Guest access is enabled. Review entity access rules granted to the anonymous user role - any unconstrained READ exposes data to unauthenticated users (DIVD-2022-00019)."
     }
   ]
 }

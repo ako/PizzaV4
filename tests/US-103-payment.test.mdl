@@ -1,0 +1,176 @@
+mdl 1;
+/**
+ * @test US-091 an order starts unpaid, with its own copy of the prices
+ * @expect $Order/Status = Orders.OrderStatus.PAYMENT_PENDING
+ * @expect $Order/Total = $Cart/Total
+ * @expect length($Order/TrackingToken) = 32
+ * @expect length($Order/CommitHash) = 7
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test Person', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "AddressLine1" = '500 Howard Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "PaymentMethod" = "Sales"."PaymentMethod"."CARD", "TestCard" = "Sales"."TestCard"."VISA_4242");
+$Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+/
+
+/**
+ * @test US-103 an approved card queues the order
+ * @expect $Order/Status = Orders.OrderStatus.QUEUED
+ * @expect $Order/PaymentStatus = Orders.PaymentStatus.PAID
+ * @expect startsWith($Attempt/TransactionId, 'txn_sim_')
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test Person', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "AddressLine1" = '500 Howard Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "PaymentMethod" = "Sales"."PaymentMethod"."CARD", "TestCard" = "Sales"."TestCard"."VISA_4242");
+$Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+CALL MICROFLOW "Simulation"."SettlePayment" (Order = $Order);
+RETRIEVE $Attempt FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order] SORT BY "AttemptNumber" DESC FIRST;
+/
+
+/**
+ * @test US-104 card VISA_0002 fails with DECLINED
+ * @expect $Order/Status = Orders.OrderStatus.PAYMENT_FAILED
+ * @expect $Attempt/FailureCode = Orders.PaymentFailureCode.DECLINED
+ * @expect $Order/PaymentStatus = Orders.PaymentStatus.UNPAID
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test Person', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "AddressLine1" = '500 Howard Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "PaymentMethod" = "Sales"."PaymentMethod"."CARD", "TestCard" = "Sales"."TestCard"."VISA_0002");
+$Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+CALL MICROFLOW "Simulation"."SettlePayment" (Order = $Order);
+RETRIEVE $Attempt FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order] SORT BY "AttemptNumber" DESC FIRST;
+/
+
+/**
+ * @test US-104 card VISA_9995 fails with INSUFFICIENT_FUNDS
+ * @expect $Order/Status = Orders.OrderStatus.PAYMENT_FAILED
+ * @expect $Attempt/FailureCode = Orders.PaymentFailureCode.INSUFFICIENT_FUNDS
+ * @expect $Order/PaymentStatus = Orders.PaymentStatus.UNPAID
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test Person', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "AddressLine1" = '500 Howard Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "PaymentMethod" = "Sales"."PaymentMethod"."CARD", "TestCard" = "Sales"."TestCard"."VISA_9995");
+$Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+CALL MICROFLOW "Simulation"."SettlePayment" (Order = $Order);
+RETRIEVE $Attempt FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order] SORT BY "AttemptNumber" DESC FIRST;
+/
+
+/**
+ * @test US-104 card AMEX_0005 fails with GATEWAY_TIMEOUT
+ * @expect $Order/Status = Orders.OrderStatus.PAYMENT_FAILED
+ * @expect $Attempt/FailureCode = Orders.PaymentFailureCode.GATEWAY_TIMEOUT
+ * @expect $Order/PaymentStatus = Orders.PaymentStatus.UNPAID
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test Person', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "AddressLine1" = '500 Howard Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "PaymentMethod" = "Sales"."PaymentMethod"."CARD", "TestCard" = "Sales"."TestCard"."AMEX_0005");
+$Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+CALL MICROFLOW "Simulation"."SettlePayment" (Order = $Order);
+RETRIEVE $Attempt FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order] SORT BY "AttemptNumber" DESC FIRST;
+/
+
+/**
+ * @test US-106 a second attempt with another card pays the same order
+ * @expect $Order1/Status = Orders.OrderStatus.QUEUED
+ * @expect $Attempt/AttemptNumber = 2
+ * @expect $RetryVISA_4242
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test Person', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "AddressLine1" = '500 Howard Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "PaymentMethod" = "Sales"."PaymentMethod"."CARD", "TestCard" = "Sales"."TestCard"."VISA_0002");
+$Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+CALL MICROFLOW "Simulation"."SettlePayment" (Order = $Order);
+$RetryVISA_4242 = CALL MICROFLOW "Orders"."RetryPayment" (StaleOrder = $Order, Method = "Sales"."PaymentMethod"."CARD", TestCard = "Sales"."TestCard"."VISA_4242", IsGuest = true);
+$Order1 = CALL JAVA ACTION "Orders"."LockOrder" (Order = $Order);
+CALL MICROFLOW "Simulation"."SettlePayment" (Order = $Order1);
+RETRIEVE $Attempt FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order] SORT BY "AttemptNumber" DESC FIRST;
+/
+
+/**
+ * @test US-107 the third failure cancels the order
+ * @expect $Order2/Status = Orders.OrderStatus.CANCELLED
+ * @expect $Attempt/AttemptNumber = 3
+ * @expect $Order2/CancelReason = 'Payment failed 3 times'
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test Person', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "AddressLine1" = '500 Howard Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "PaymentMethod" = "Sales"."PaymentMethod"."CARD", "TestCard" = "Sales"."TestCard"."VISA_0002");
+$Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+CALL MICROFLOW "Simulation"."SettlePayment" (Order = $Order);
+$RetryVISA_9995 = CALL MICROFLOW "Orders"."RetryPayment" (StaleOrder = $Order, Method = "Sales"."PaymentMethod"."CARD", TestCard = "Sales"."TestCard"."VISA_9995", IsGuest = true);
+$Order1 = CALL JAVA ACTION "Orders"."LockOrder" (Order = $Order);
+CALL MICROFLOW "Simulation"."SettlePayment" (Order = $Order1);
+$RetryVISA_0002 = CALL MICROFLOW "Orders"."RetryPayment" (StaleOrder = $Order1, Method = "Sales"."PaymentMethod"."CARD", TestCard = "Sales"."TestCard"."VISA_0002", IsGuest = true);
+$Order2 = CALL JAVA ACTION "Orders"."LockOrder" (Order = $Order);
+CALL MICROFLOW "Simulation"."SettlePayment" (Order = $Order2);
+RETRIEVE $Attempt FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order] SORT BY "AttemptNumber" DESC FIRST;
+/
+
+/**
+ * @test US-285 a second retry while a payment runs does nothing
+ * @expect $RetryVISA_4242
+ * @expect not($RetryVISA_0002)
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test Person', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "AddressLine1" = '500 Howard Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "PaymentMethod" = "Sales"."PaymentMethod"."CARD", "TestCard" = "Sales"."TestCard"."VISA_9995");
+$Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."GUEST");
+CALL MICROFLOW "Simulation"."SettlePayment" (Order = $Order);
+$RetryVISA_4242 = CALL MICROFLOW "Orders"."RetryPayment" (StaleOrder = $Order, Method = "Sales"."PaymentMethod"."CARD", TestCard = "Sales"."TestCard"."VISA_4242", IsGuest = true);
+$RetryVISA_0002 = CALL MICROFLOW "Orders"."RetryPayment" (StaleOrder = $Order, Method = "Sales"."PaymentMethod"."CARD", TestCard = "Sales"."TestCard"."VISA_0002", IsGuest = true);
+/

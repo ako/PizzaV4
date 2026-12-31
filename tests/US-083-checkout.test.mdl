@@ -1,0 +1,75 @@
+mdl 1;
+/**
+ * @test US-083 94105 is in the delivery zone
+ * @expect $Zone != empty
+ * @expect $Zone/DistanceMiles = 2.8
+ */
+$Zone = CALL MICROFLOW "Orders"."FindZone" (Zip = '94105');
+/
+
+/**
+ * @test US-083 94110 is in the delivery zone
+ * @expect $Zone != empty
+ * @expect $Zone/DistanceMiles = 0.8
+ */
+$Zone = CALL MICROFLOW "Orders"."FindZone" (Zip = '94110');
+/
+
+/**
+ * @test US-083 94121 is outside the delivery zone
+ * @expect $Zone = empty
+ */
+$Zone = CALL MICROFLOW "Orders"."FindZone" (Zip = '94121');
+/
+
+/**
+ * @test US-083 9410 is outside the delivery zone
+ * @expect $Zone = empty
+ */
+$Zone = CALL MICROFLOW "Orders"."FindZone" (Zip = '9410');
+/
+
+/**
+ * @test US-083  is outside the delivery zone
+ * @expect $Zone = empty
+ */
+$Zone = CALL MICROFLOW "Orders"."FindZone" (Zip = '');
+/
+
+/**
+ * @test US-085 phone 4155550199
+ * @expect $Text = '(415) 555-0199'
+ */
+$Text = CALL MICROFLOW "Orders"."FormatPhone" (Phone = '4155550199');
+/
+
+/**
+ * @test US-085 phone 415-555-0199
+ * @expect $Text = '(415) 555-0199'
+ */
+$Text = CALL MICROFLOW "Orders"."FormatPhone" (Phone = '415-555-0199');
+/
+
+/**
+ * @test US-085 phone +1 415 555 0199
+ * @expect $Text = '(415) 555-0199'
+ */
+$Text = CALL MICROFLOW "Orders"."FormatPhone" (Phone = '+1 415 555 0199');
+/
+
+/**
+ * @test US-082 every required field has its own message
+ * @expect $Form/ErrorCount >= 6
+ * @expect $Form/AddressLine1Error = 'ADDRESS_LINE_1 is required'
+ */
+$Form = CREATE "Orders"."CheckoutForm" ("AddressLine1" = '   ', "City" = '', "State" = '', "Zip" = '');
+CALL MICROFLOW "Orders"."ValidateCheckout" (Form = $Form, OrderType = "Sales"."OrderType"."DELIVERY");
+/
+
+/**
+ * @test US-093 pickup needs no address
+ * @expect $Form/ErrorCount = 0
+ */
+$Form = CREATE "Orders"."CheckoutForm" ("ContactName" = 'Test', "ContactEmail" = 'test@example.com', "ContactPhone" = '(415) 555-0199', "PaymentMethod" = "Sales"."PaymentMethod"."APPLE_PAY");
+CALL MICROFLOW "Orders"."ValidateCheckout" (Form = $Form, OrderType = "Sales"."OrderType"."PICKUP");
+/

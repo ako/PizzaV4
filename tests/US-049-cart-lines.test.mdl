@@ -1,0 +1,93 @@
+mdl 1;
+/**
+ * @test US-049 the same configuration becomes one line
+ * @expect $Cart/LineCount = 1
+ * @expect $Cart/ItemCount = 5
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 2);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 3);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+/
+
+/**
+ * @test US-049 another size is another line
+ * @expect $Cart/LineCount = 2
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+RETRIEVE $Size1 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product1 and "SizeCode" = 'MEDIUM'] FIRST;
+CHANGE $Line1 ("Quantity" = 1, "Sales"."CartLine_ProductSize" = $Size1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+RETRIEVE $Size2 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product2 and "SizeCode" = 'LARGE'] FIRST;
+CHANGE $Line2 ("Quantity" = 1, "Sales"."CartLine_ProductSize" = $Size2);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+/
+
+/**
+ * @test US-063 at most ten of one line
+ * @expect $Cart/ItemCount = 10
+ * @expect not($Result2/IsSuccess)
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 10);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+/
+
+/**
+ * @test US-063 at most thirty items in an order
+ * @expect $Cart/ItemCount = 30
+ * @expect not($Result4/IsSuccess)
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 10);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'binary-bbq');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 10);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Product3 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'sql-supreme');
+$Line3 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product3);
+CHANGE $Line3 ("Quantity" = 10);
+$Result3 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line3);
+$Product4 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'clean-code');
+$Line4 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product4);
+CHANGE $Line4 ("Quantity" = 1);
+$Result4 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line4);
+/
+
+/**
+ * @test US-071 a line that can no longer be made is marked
+ * @expect $Cart/HasUnavailableLines
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+CHANGE $Product1 ("IsOrderable" = false) COMMIT;
+CALL MICROFLOW "Sales"."RecalculateCart" (Cart = $Cart);
+/
+
+/**
+ * @test US-031 the shop knows what is sold out
+ * @expect not($Product/IsOrderable)
+ */
+$Product = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'tiramisu-stack');
+/

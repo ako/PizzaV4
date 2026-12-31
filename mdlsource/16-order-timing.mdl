@@ -1,0 +1,146 @@
+mdl 1;
+-- When an order is ready and when it arrives, and how busy the kitchen is.
+
+/** The timing of an order at one moment, in seconds from now. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Simulation"."OrderTiming" (
+  "StageProgress": Decimal DEFAULT 0,
+  "StageRemaining": Integer DEFAULT 0,
+  "ReadyIn": Integer DEFAULT 0,
+  "CompletedIn": Integer DEFAULT 0,
+  "MilesRemaining": Decimal DEFAULT 0
+);
+
+/** The kitchen in four numbers (BR-MENU-17). */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Simulation"."KitchenKpi" (
+  "CompletedToday": Integer DEFAULT 0,
+  "AverageSeconds": Integer,
+  "BusySlots": Integer DEFAULT 0,
+  "TotalSlots": Integer DEFAULT 0,
+  "LoadPercent": Integer DEFAULT 0,
+  "CouriersOnDuty": Integer DEFAULT 0,
+  "Couriers": Integer DEFAULT 0
+);
+
+/** Completed orders with the seconds between payment and delivery or pickup. */
+CREATE OR MODIFY VIEW ENTITY "Orders"."CompletedOrder" (
+  "OrderNumber": Integer,
+  "CompletedAt": DateTime,
+  "PipelineSeconds": Integer
+) AS (
+  select o."OrderNumber" as OrderNumber, o."CompletedAt" as CompletedAt, datediff(SECOND, o."PaidAt", o."CompletedAt") as PipelineSeconds
+  from "Orders"."CustomerOrder" as o
+  where o."CompletedAt" is not null and o."PaidAt" is not null and (o."Status" = 'DELIVERED' or o."Status" = 'PICKED_UP')
+);
+
+/** Free places in the ovens that are online. */
+CREATE OR MODIFY MICROFLOW "Simulation"."GetKitchenKpi" () RETURNS "Simulation"."KitchenKpi" AS $Kpi FOLDER 'Kitchen'
+BEGIN
+  DECLARE $Today DateTime = [%BeginOfCurrentDay%];
+  RETRIEVE $CompletedToday FROM "Orders"."CompletedOrder" WHERE ["CompletedAt" >= $Today];
+  $Completed = COUNT $CompletedToday;
+  $Average = AVERAGE $CompletedToday BY "PipelineSeconds";
+  RETRIEVE $Baking FROM "Orders"."CustomerOrder" WHERE ["Status" = 'BAKING'];
+  $Busy = COUNT $Baking;
+  RETRIEVE $Ovens FROM "Orders"."Oven" WHERE ["Status" = 'ONLINE'];
+  $Slots = SUM $Ovens BY "CapacityOrders";
+  RETRIEVE $AllCouriers FROM "Orders"."Courier";
+  $Couriers = COUNT $AllCouriers;
+  RETRIEVE $OnDuty FROM "Orders"."Courier" WHERE ["Status" != 'OFF_DUTY'];
+  $CouriersOnDuty = COUNT $OnDuty;
+  $Kpi = CREATE "Simulation"."KitchenKpi" (
+    "CompletedToday" = $Completed,
+    "AverageSeconds" = if $Completed = 0 then empty else floor($Average + 0.5),
+    "BusySlots" = $Busy,
+    "TotalSlots" = round($Slots),
+    "LoadPercent" = if $Slots = 0 then 0 else round($Busy * 100 div $Slots),
+    "CouriersOnDuty" = $CouriersOnDuty,
+    "Couriers" = $Couriers
+  );
+  RETURN $Kpi;
+END;
+
+/** Seconds until an oven slot comes free: 0 while there is one, else the rest of the oldest bake. */
+CREATE OR MODIFY MICROFLOW "Simulation"."GetSecondsToFreeSlot" ($BakeSeconds: Integer) RETURNS Integer AS $Seconds FOLDER 'Kitchen'
+BEGIN
+  $FreeOven = CALL MICROFLOW "Simulation"."FindFreeOven" ();
+  IF $FreeOven != empty THEN
+    RETURN 0;
+  END IF;
+  RETRIEVE $Oldest FROM "Orders"."CustomerOrder" WHERE ["Status" = 'BAKING'] SORT BY "BakingStartedAt" ASC FIRST;
+  IF $Oldest = empty THEN
+    RETURN 0;
+  END IF;
+  $Progress = CALL MICROFLOW "Simulation"."GetTimerProgress" (StoredProgress = $Oldest/"TimerProgress", AnchorAt = $Oldest/"TimerAnchorAt", EffectiveSeconds = $BakeSeconds);
+  RETURN ceil((1 - $Progress) * $BakeSeconds);
+END;
+
+/** Seconds until the order is packed (lifecycle 7.3, first table). */
+CREATE OR MODIFY MICROFLOW "Simulation"."GetReadyIn" ($Order: "Orders"."CustomerOrder", $Settings: "Simulation"."SimulationSettings", $StageRemaining: Integer) RETURNS Integer AS $Seconds FOLDER 'Clock'
+BEGIN
+  $Queue = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = $Settings/"QueueWait", SpeedFactor = $Settings/"SpeedFactor");
+  $Bake = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = $Settings/"Bake", SpeedFactor = $Settings/"SpeedFactor");
+  $Qa = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = $Settings/"Qa", SpeedFactor = $Settings/"SpeedFactor");
+  CASE $Order/"Status"
+    WHEN PAYMENT_PENDING, PAYMENT_FAILED THEN
+      RETURN $Queue + $Bake + $Qa;
+    WHEN QUEUED THEN
+      $SlotWait = CALL MICROFLOW "Simulation"."GetSecondsToFreeSlot" (BakeSeconds = $Bake);
+      RETURN $StageRemaining + $SlotWait + $Bake + $Qa;
+    WHEN BAKING THEN
+      RETURN $StageRemaining + $Qa;
+    WHEN QA_CHECK THEN
+      RETURN $StageRemaining;
+    WHEN READY_FOR_DISPATCH, READY_FOR_PICKUP, OUT_FOR_DELIVERY, DELIVERED, PICKED_UP, CANCELLED, (empty) THEN
+      RETURN 0;
+  END CASE;
+END;
+
+/** Seconds from packed to handed over: the way of the courier to the store plus the handover. */
+CREATE OR MODIFY MICROFLOW "Simulation"."GetCourierWait" ($Order: "Orders"."CustomerOrder", $Settings: "Simulation"."SimulationSettings") RETURNS Integer AS $Seconds FOLDER 'Couriers and pickup'
+BEGIN
+  $Handover = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = $Settings/"Handover", SpeedFactor = $Settings/"SpeedFactor");
+  $ToStore = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = $Settings/"CourierToStore", SpeedFactor = $Settings/"SpeedFactor");
+  RETRIEVE $Courier FROM $Order/"Orders"."CustomerOrder_Courier";
+  IF $Courier = empty THEN
+    RETURN $ToStore + $Handover;
+  END IF;
+  $PhaseSeconds = CALL MICROFLOW "Simulation"."GetCourierSeconds" (Courier = $Courier, Settings = $Settings);
+  $Progress = CALL MICROFLOW "Simulation"."GetTimerProgress" (StoredProgress = $Courier/"TimerProgress", AnchorAt = $Courier/"TimerAnchorAt", EffectiveSeconds = $PhaseSeconds);
+  DECLARE $PhaseRemaining Integer = ceil((1 - $Progress) * $PhaseSeconds);
+  RETURN if $Courier/"Status" = "Orders"."CourierStatus"."TO_STORE" then $PhaseRemaining + $Handover else $PhaseRemaining;
+END;
+
+/** Seconds from packed to the guest's door (lifecycle 7.3, second table). Pickup orders are complete when they are ready. */
+CREATE OR MODIFY MICROFLOW "Simulation"."GetDeliveryIn" ($Order: "Orders"."CustomerOrder", $Settings: "Simulation"."SimulationSettings") RETURNS Integer AS $Seconds FOLDER 'Couriers and pickup'
+BEGIN
+  DECLARE $IsUnderWay Boolean = $Order/"OrderType" = "Sales"."OrderType"."DELIVERY" and $Order/"Status" != "Orders"."OrderStatus"."DELIVERED" and $Order/"Status" != "Orders"."OrderStatus"."CANCELLED";
+  IF not($IsUnderWay) THEN
+    RETURN 0;
+  END IF;
+  $Trip = CALL MICROFLOW "Simulation"."GetTripSeconds" (Settings = $Settings, DistanceMiles = $Order/"DistanceMiles");
+  @caption 'Already on the way?'
+  IF $Order/"Status" = "Orders"."OrderStatus"."OUT_FOR_DELIVERY" THEN
+    RETURN ceil($Trip * (100 - $Order/"RouteProgressPercent") div 100);
+  END IF;
+  $CourierWait = CALL MICROFLOW "Simulation"."GetCourierWait" (Order = $Order, Settings = $Settings);
+  RETURN $CourierWait + $Trip;
+END;
+
+/** Everything the guest sees about time: progress of the current stage, ready time, arrival and distance left. */
+CREATE OR MODIFY MICROFLOW "Simulation"."GetOrderTiming" ($Order: "Orders"."CustomerOrder") RETURNS "Simulation"."OrderTiming" AS $Timing FOLDER 'Clock'
+BEGIN
+  $Settings = CALL MICROFLOW "Simulation"."GetSettings" ();
+  $StageSeconds = CALL MICROFLOW "Simulation"."GetStatusSeconds" (Order = $Order, Settings = $Settings);
+  $Progress = CALL MICROFLOW "Simulation"."GetTimerProgress" (StoredProgress = $Order/"TimerProgress", AnchorAt = $Order/"TimerAnchorAt", EffectiveSeconds = max(1, $StageSeconds));
+  DECLARE $StageRemaining Integer = ceil((1 - $Progress) * $StageSeconds);
+  $ReadyIn = CALL MICROFLOW "Simulation"."GetReadyIn" (Order = $Order, Settings = $Settings, StageRemaining = $StageRemaining);
+  $DeliveryIn = CALL MICROFLOW "Simulation"."GetDeliveryIn" (Order = $Order, Settings = $Settings);
+  $Timing = CREATE "Simulation"."OrderTiming" (
+    "StageProgress" = $Progress,
+    "StageRemaining" = $StageRemaining,
+    "ReadyIn" = $ReadyIn,
+    "CompletedIn" = $ReadyIn + $DeliveryIn,
+    "MilesRemaining" = $Order/"DistanceMiles" * (100 - $Order/"RouteProgressPercent") div 100
+  );
+  RETURN $Timing;
+END;

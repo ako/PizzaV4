@@ -1,0 +1,252 @@
+mdl 1;
+-- Shared helpers and the rules of the menu: allergens, diet, orderable, search text.
+
+/** Random lower-case hexadecimal text from a cryptographic source (tokens, hashes, transaction ids). */
+CREATE OR MODIFY JAVA ACTION "Store"."RandomHex" FOLDER 'Helpers' (Length: Integer NOT NULL) RETURNS String AS $Hex
+AS $$
+import java.security.SecureRandom;
+StringBuilder hex = new StringBuilder();
+while (hex.length() < Length) {
+  hex.append(Character.forDigit(RANDOM.nextInt(16), 16));
+}
+return hex.toString();
+$$ EXTRA CODE $$
+private static final SecureRandom RANDOM = new SecureRandom();
+$$;
+
+/** Formats an amount as $1,024.00, or −$3.22 when negative (BR-PRICE-11). */
+CREATE OR MODIFY MICROFLOW "Store"."FormatMoney" ($Amount: Decimal) RETURNS String AS $Text FOLDER 'Helpers'
+BEGIN
+  RETURN if $Amount < 0 then '−$' + formatDecimal(abs($Amount), '#,##0.00') else '$' + formatDecimal($Amount, '#,##0.00');
+END;
+
+/** The settings record of the store; empty only before the first seed. */
+CREATE OR MODIFY MICROFLOW "Store"."GetStoreSettings" () RETURNS "Store"."StoreSettings" AS $Settings FOLDER 'Settings'
+BEGIN
+  RETRIEVE $Settings FROM "Store"."StoreSettings" FIRST;
+  RETURN $Settings;
+END;
+
+/** Allergens and diet of one pizza configuration. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Catalog"."Composition" (
+  "Allergens": String(200),
+  "IsVegetarian": Boolean DEFAULT true,
+  "IsVegan": Boolean DEFAULT true
+);
+
+/** Turns allergen keys joined with | (duplicates allowed) into the unique keys in EU-14 order. */
+CREATE OR MODIFY MICROFLOW "Catalog"."CombineAllergens" ($Keys: String) RETURNS String AS $Combined FOLDER 'Menu rules'
+BEGIN
+  DECLARE $Padded String = '|' + $Keys + '|';
+  RETRIEVE $Allergens FROM "Catalog"."Allergen" SORT BY "SortOrder" ASC;
+  $Present = FILTER $Allergens WHERE contains($Padded, '|' + $currentObject/"AllergenKey" + '|');
+  $Combined = REDUCE $Present FROM '' AS String USING $currentResult + (if $currentResult = '' then '' else '|') + $currentObject/"AllergenKey";
+  RETURN $Combined;
+END;
+
+/** The captions of allergen keys joined with |, for example "Gluten · Milk". */
+CREATE OR MODIFY MICROFLOW "Catalog"."DescribeAllergens" ($Keys: String, $Separator: String) RETURNS String AS $Text FOLDER 'Menu rules'
+BEGIN
+  DECLARE $Padded String = '|' + $Keys + '|';
+  RETRIEVE $Allergens FROM "Catalog"."Allergen" SORT BY "SortOrder" ASC;
+  $Present = FILTER $Allergens WHERE contains($Padded, '|' + $currentObject/"AllergenKey" + '|');
+  $Text = REDUCE $Present FROM '' AS String USING $currentResult + (if $currentResult = '' then '' else $Separator) + $currentObject/"Caption";
+  RETURN $Text;
+END;
+
+/** Allergens and diet of a list of ingredients (BR-DATA-10, BR-DATA-11). */
+CREATE OR MODIFY MICROFLOW "Catalog"."AssessIngredients" ($Ingredients: List of "Catalog"."Ingredient") RETURNS "Catalog"."Composition" AS $Composition FOLDER 'Menu rules'
+BEGIN
+  $Keys = REDUCE $Ingredients FROM '' AS String USING $currentResult + '|' + (if $currentObject/"Allergens" = empty then '' else $currentObject/"Allergens");
+  $AllVegetarian = ALL $Ingredients WHERE $currentObject/"IsVegetarian";
+  $AllVegan = ALL $Ingredients WHERE $currentObject/"IsVegan";
+  $Combined = CALL MICROFLOW "Catalog"."CombineAllergens" (Keys = $Keys);
+  $Composition = CREATE "Catalog"."Composition" ("Allergens" = $Combined, "IsVegetarian" = $AllVegetarian, "IsVegan" = $AllVegan);
+  RETURN $Composition;
+END;
+
+/** All ingredients of a configuration: the recipe without the removed ones, plus those of the chosen options. */
+CREATE OR MODIFY MICROFLOW "Catalog"."GetConfigurationIngredients" ($Product: "Catalog"."Product", $Options: List of "Catalog"."MenuOption", $Removed: List of "Catalog"."Ingredient") RETURNS List of "Catalog"."Ingredient" AS $Ingredients FOLDER 'Menu rules'
+BEGIN
+  RETRIEVE $Recipe FROM "Catalog"."Ingredient" WHERE ["Catalog"."RecipeItem_Ingredient"/"Catalog"."RecipeItem"/"Catalog"."RecipeItem_Product" = $Product];
+  $Ingredients = SUBTRACT $Removed FROM $Recipe;
+  LOOP $Option IN $Options BEGIN
+    RETRIEVE $OptionIngredient FROM $Option/"Catalog"."MenuOption_Ingredient";
+    IF $OptionIngredient != empty THEN
+      ADD $OptionIngredient TO $Ingredients;
+    END IF;
+  END LOOP;
+  RETURN $Ingredients;
+END;
+
+/** Recipe ingredients that are sold out and may be left out: "unavailable today" (BR-DATA-12). */
+CREATE OR MODIFY MICROFLOW "Catalog"."GetUnavailableRecipeIngredients" ($Product: "Catalog"."Product") RETURNS List of "Catalog"."Ingredient" AS $Ingredients FOLDER 'Menu rules'
+BEGIN
+  RETRIEVE $Ingredients FROM "Catalog"."Ingredient" WHERE ["IsInStock" = false() and "Catalog"."RecipeItem_Ingredient"/"Catalog"."RecipeItem"["IsRemovable" = true()]/"Catalog"."RecipeItem_Product" = $Product];
+  RETURN $Ingredients;
+END;
+
+/** The default crust, sauce and cheese of a product (empty list for items that are not pizzas). */
+CREATE OR MODIFY MICROFLOW "Catalog"."GetDefaultOptions" ($Product: "Catalog"."Product") RETURNS List of "Catalog"."MenuOption" AS $Options FOLDER 'Menu rules'
+BEGIN
+  $Options = CREATE LIST OF "Catalog"."MenuOption";
+  RETRIEVE $Crust FROM $Product/"Catalog"."Product_DefaultCrust";
+  RETRIEVE $Sauce FROM $Product/"Catalog"."Product_DefaultSauce";
+  RETRIEVE $Cheese FROM $Product/"Catalog"."Product_DefaultCheese";
+  IF $Crust != empty THEN
+    ADD $Crust TO $Options;
+  END IF;
+  IF $Sauce != empty THEN
+    ADD $Sauce TO $Options;
+  END IF;
+  IF $Cheese != empty THEN
+    ADD $Cheese TO $Options;
+  END IF;
+  RETURN $Options;
+END;
+
+/** Fills the derived attributes of one product: allergens, diet, card price, orderable, search text. */
+CREATE OR MODIFY MICROFLOW "Catalog"."DeriveProduct" ($Product: "Catalog"."Product") FOLDER 'Menu rules'
+BEGIN
+  RETRIEVE $Category FROM $Product/"Catalog"."Product_Category";
+  $Options = CALL MICROFLOW "Catalog"."GetDefaultOptions" (Product = $Product);
+  $Nothing = CREATE LIST OF "Catalog"."Ingredient";
+  $Ingredients = CALL MICROFLOW "Catalog"."GetConfigurationIngredients" (Product = $Product, Options = $Options, Removed = $Nothing);
+  $Composition = CALL MICROFLOW "Catalog"."AssessIngredients" (Ingredients = $Ingredients);
+  RETRIEVE $CardSize FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product and "IsDefault" = true()] FIRST;
+  RETRIEVE $MissingItem FROM "Catalog"."RecipeItem" WHERE ["Catalog"."RecipeItem_Product" = $Product and "IsRemovable" = false() and "Catalog"."RecipeItem_Ingredient"/"Catalog"."Ingredient"/"IsInStock" = false()] FIRST;
+  $OptionsAvailable = ALL $Options WHERE $currentObject/"IsAvailable";
+  $IngredientNames = REDUCE $Ingredients FROM '' AS String USING $currentResult + ' ' + $currentObject/"Name";
+  $OptionNames = REDUCE $Options FROM '' AS String USING $currentResult + ' ' + (if $currentObject/"OptionGroup" = "Catalog"."OptionGroup"."CRUST" then '' else $currentObject/"Name");
+  DECLARE $IsPizza Boolean = $Product/"Kind" = "Catalog"."ProductKind"."PIZZA";
+  DECLARE $AllergenKeys String = if $IsPizza then $Composition/"Allergens" else $Product/"DeclaredAllergens";
+  $AllergenText = CALL MICROFLOW "Catalog"."DescribeAllergens" (Keys = $AllergenKeys, Separator = ' · ');
+  CHANGE $Product (
+    "Allergens" = $AllergenKeys,
+    "AllergenText" = $AllergenText,
+    "IsVegetarian" = if $IsPizza then $Composition/"IsVegetarian" else $Product/"DeclaredVegetarian",
+    "IsVegan" = if $IsPizza then $Composition/"IsVegan" else $Product/"DeclaredVegan",
+    "IsOrderable" = $Product/"Status" = "Catalog"."ProductStatus"."PUBLISHED" and not($Product/"IsSoldOut") and $OptionsAvailable and $MissingItem = empty,
+    "CardPrice" = if $CardSize = empty then 0 else $CardSize/"Price",
+    "CardSize" = if $CardSize = empty or $CardSize/"DiameterInches" = empty then '' else toString($CardSize/"DiameterInches") + '"',
+    "ServingDescription" = if $CardSize = empty then '' else $CardSize/"ServingDescription",
+    "Calories" = if $CardSize = empty then empty else $CardSize/"Calories",
+    "MenuOrder" = $Category/"SortOrder" * 100 + $Product/"SortOrder",
+    "SearchText" = toLowerCase($Product/"Name" + ' ' + $Product/"RealWorldName" + ' ' + $Product/"ModuleKey" + ' ' + $Product/"ShortDescription" + (if $IsPizza then $IngredientNames + $OptionNames else ''))
+  );
+END;
+
+/** Text that is safe inside HTML. */
+CREATE OR MODIFY MICROFLOW "Store"."EscapeHtml" ($Text: String) RETURNS String AS $Html FOLDER 'Helpers'
+BEGIN
+  IF $Text = empty THEN
+    RETURN '';
+  END IF;
+  RETURN replaceAll(replaceAll(replaceAll(replaceAll(replaceAll($Text, '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#39;');
+END;
+
+/** A value as a coloured string literal of the code block. */
+CREATE OR MODIFY MICROFLOW "Catalog"."QuoteCode" ($Text: String) RETURNS String AS $Html FOLDER 'Code block'
+BEGIN
+  $Escaped = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Text);
+  RETURN '<span class="s">&#39;' + $Escaped + '&#39;</span>';
+END;
+
+/** The name of a base option as code; "no sauce" and "no cheese" are null (BR-MENU-06). */
+CREATE OR MODIFY MICROFLOW "Catalog"."OptionAsCode" ($Option: "Catalog"."MenuOption") RETURNS String AS $Html FOLDER 'Code block'
+BEGIN
+  @caption 'Nothing to write in code?'
+  IF $Option = empty or $Option/"Code" = 'SA-06' or $Option/"Code" = 'CH-04' THEN
+    RETURN '<span class="k">null</span>';
+  END IF;
+  $Quoted = CALL MICROFLOW "Catalog"."QuoteCode" (Text = $Option/"Name");
+  RETURN $Quoted;
+END;
+
+/** The code block of a pizza for a chosen crust, sauce and cheese and the toppings that stay on it (US-026). */
+CREATE OR MODIFY MICROFLOW "Catalog"."WritePizzaCode" ($Crust: "Catalog"."MenuOption", $Sauce: "Catalog"."MenuOption", $Cheese: "Catalog"."MenuOption", $Toppings: List of "Catalog"."Ingredient") RETURNS String AS $Html FOLDER 'Code block'
+BEGIN
+  $CrustCode = CALL MICROFLOW "Catalog"."OptionAsCode" (Option = $Crust);
+  $SauceCode = CALL MICROFLOW "Catalog"."OptionAsCode" (Option = $Sauce);
+  $CheeseCode = CALL MICROFLOW "Catalog"."OptionAsCode" (Option = $Cheese);
+  DECLARE $List String = '';
+  LOOP $Topping IN $Toppings BEGIN
+    $Quoted = CALL MICROFLOW "Catalog"."QuoteCode" (Text = $Topping/"Name");
+    SET $List = $List + (if $List = '' then '' else '<span class="p">, </span>') + $Quoted;
+  END LOOP;
+  DECLARE $Comma String = '<span class="p">,</span>
+';
+  RETURN '<span class="k">const</span> pizza <span class="p">=</span> <span class="p">{</span>
+  crust: ' + $CrustCode + $Comma + '  sauce: ' + $SauceCode + $Comma + '  cheese: ' + $CheeseCode + $Comma + '  toppings: <span class="p">[</span>' + $List + '<span class="p">]</span>
+<span class="p">};</span>';
+END;
+
+/** The recipe ingredients a product is made with today, in recipe order: what is out of stock is left out. */
+CREATE OR MODIFY MICROFLOW "Catalog"."GetRecipeIngredients" ($Product: "Catalog"."Product") RETURNS List of "Catalog"."Ingredient" AS $Ingredients FOLDER 'Menu rules'
+BEGIN
+  RETRIEVE $Items FROM "Catalog"."RecipeItem" WHERE ["Catalog"."RecipeItem_Product" = $Product and "Catalog"."RecipeItem_Ingredient"/"Catalog"."Ingredient"/"IsInStock" = true()] SORT BY "SortOrder" ASC;
+  $Ingredients = CREATE LIST OF "Catalog"."Ingredient";
+  LOOP $Item IN $Items BEGIN
+    RETRIEVE $Ingredient FROM $Item/"Catalog"."RecipeItem_Ingredient";
+    ADD $Ingredient TO $Ingredients;
+  END LOOP;
+  RETURN $Ingredients;
+END;
+
+/** The code block of a side, drink or dessert: serving, caffeine, allergens and energy. */
+CREATE OR MODIFY MICROFLOW "Catalog"."WriteItemCode" ($Product: "Catalog"."Product") RETURNS String AS $Html FOLDER 'Code block'
+BEGIN
+  $Serving = CALL MICROFLOW "Catalog"."QuoteCode" (Text = $Product/"ServingDescription");
+  $AllergenKeys = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Product/"Allergens");
+  DECLARE $Comma String = '<span class="p">,</span>
+';
+  DECLARE $Allergens String = if $AllergenKeys = '' then '' else '<span class="s">&#39;' + replaceAll($AllergenKeys, '\|', '&#39;</span><span class="p">, </span><span class="s">&#39;') + '&#39;</span>';
+  RETURN '<span class="k">const</span> ' + toLowerCase(getKey($Product/"Kind")) + ' <span class="p">= {</span>
+  serving: ' + $Serving + $Comma + (if $Product/"CaffeineMg" = empty then '' else '  caffeine: <span class="s">&#39;' + toString($Product/"CaffeineMg") + ' mg&#39;</span>' + $Comma) + '  allergens: <span class="p">[</span>' + $Allergens + '<span class="p">]</span>' + $Comma + '  kcal: <span class="n">' + toString($Product/"Calories") + '</span>
+<span class="p">};</span>';
+END;
+
+/** What a product shows as text on every card: module path, price and code block. */
+CREATE OR MODIFY MICROFLOW "Catalog"."DerivePresentation" ($Product: "Catalog"."Product") FOLDER 'Code block'
+BEGIN
+  $PriceText = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Product/"CardPrice");
+  CHANGE $Product (
+    "PriceText" = $PriceText,
+    "ModulePath" = './' + toLowerCase(getKey($Product/"Kind")) + 's/' + $Product/"ModuleKey" + '.ts'
+  );
+  @caption 'Is it a pizza?'
+  IF $Product/"Kind" = "Catalog"."ProductKind"."PIZZA" THEN
+    $Toppings = CALL MICROFLOW "Catalog"."GetRecipeIngredients" (Product = $Product);
+    RETRIEVE $Crust FROM $Product/"Catalog"."Product_DefaultCrust";
+    RETRIEVE $Sauce FROM $Product/"Catalog"."Product_DefaultSauce";
+    RETRIEVE $Cheese FROM $Product/"Catalog"."Product_DefaultCheese";
+    $PizzaCode = CALL MICROFLOW "Catalog"."WritePizzaCode" (Crust = $Crust, Sauce = $Sauce, Cheese = $Cheese, Toppings = $Toppings);
+    CHANGE $Product ("CodeHtml" = $PizzaCode);
+  ELSE
+    $ItemCode = CALL MICROFLOW "Catalog"."WriteItemCode" (Product = $Product);
+    CHANGE $Product ("CodeHtml" = $ItemCode);
+  END IF;
+END;
+
+/** Derives option availability and all product attributes that follow from recipe and stock. Runs after the catalog is loaded. */
+CREATE OR MODIFY MICROFLOW "Catalog"."DeriveCatalog" () FOLDER 'Menu rules'
+BEGIN
+  RETRIEVE $Unavailable FROM "Catalog"."MenuOption" WHERE ["IsActive" = false() or "Catalog"."MenuOption_Ingredient"/"Catalog"."Ingredient"/"IsInStock" = false()];
+  LOOP $Option IN $Unavailable BEGIN
+    CHANGE $Option ("IsAvailable" = false);
+  END LOOP;
+  COMMIT $Unavailable;
+  RETRIEVE $Products FROM "Catalog"."Product";
+  LOOP $Product IN $Products BEGIN
+    CALL MICROFLOW "Catalog"."DeriveProduct" (Product = $Product);
+    CALL MICROFLOW "Catalog"."DerivePresentation" (Product = $Product);
+  END LOOP;
+  COMMIT $Products;
+END;
+
+/** A published product by its module key (the link name), or empty. */
+CREATE OR MODIFY MICROFLOW "Catalog"."FindProduct" ($ModuleKey: String) RETURNS "Catalog"."Product" AS $Product FOLDER 'Menu'
+BEGIN
+  RETRIEVE $Product FROM "Catalog"."Product" WHERE ["ModuleKey" = $ModuleKey and "Status" = 'PUBLISHED'] FIRST;
+  RETURN $Product;
+END;

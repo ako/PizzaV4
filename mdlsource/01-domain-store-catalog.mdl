@@ -1,0 +1,185 @@
+mdl 1;
+-- Store and catalog: settings, delivery zones, menu.
+CREATE MODULE IF NOT EXISTS "Store";
+ALTER MODULE "Store" SET DOCUMENTATION 'The store itself: settings, delivery zones, incidents and general helpers.';
+CREATE MODULE IF NOT EXISTS "Catalog";
+ALTER MODULE "Catalog" SET DOCUMENTATION 'The menu: products, sizes, options, ingredients and allergens.';
+CREATE MODULE ROLE IF NOT EXISTS "Store"."Guest" DESCRIPTION 'Every visitor (user role Anonymous)';
+CREATE MODULE ROLE IF NOT EXISTS "Catalog"."Guest" DESCRIPTION 'Every visitor (user role Anonymous)';
+
+/** Whether the store takes orders. */
+CREATE OR MODIFY ENUMERATION "Store"."IntakeStatus" ("OPEN" 'PIPELINE_OPEN');
+
+/** The one store and its price settings. Restored by every demo reset; no screen edits it. */
+CREATE OR MODIFY PERSISTENT ENTITY "Store"."StoreSettings" (
+  "StoreName": String(60) NOT NULL,
+  "AddressLine": String(120) NOT NULL,
+  "Phone": String(20) NOT NULL,
+  "TimeZone": String(40) NOT NULL DEFAULT 'America/Los_Angeles',
+  "IntakeStatus": Enumeration("Store"."IntakeStatus") DEFAULT "OPEN",
+  "TaxRatePercent": Decimal DEFAULT 8.625,
+  "DeliveryFee": Decimal DEFAULT 3.99,
+  "FreeDeliveryThreshold": Decimal DEFAULT 40,
+  "MinDeliverySubtotal": Decimal DEFAULT 15,
+  "MaxQuantityPerLine": Integer DEFAULT 10,
+  "MaxItemsPerOrder": Integer DEFAULT 30,
+  "MaxPaymentAttempts": Integer DEFAULT 3
+);
+
+/** A ZIP code the store delivers to. MapX/MapY place the destination on the schematic map (SIM-04 5.2). */
+CREATE OR MODIFY PERSISTENT ENTITY "Store"."DeliveryZone" (
+  "Zip": String(5) NOT NULL UNIQUE,
+  "Neighborhood": String(40) NOT NULL,
+  "DistanceMiles": Decimal DEFAULT 0,
+  "IsActive": Boolean DEFAULT true,
+  "MapX": Integer DEFAULT 50,
+  "MapY": Integer DEFAULT 50
+)
+INDEX ("Zip");
+
+/** An unexpected error a visitor ran into. The id is shown on SCR-41 and written to the log. */
+CREATE OR MODIFY PERSISTENT ENTITY "Store"."Incident" (
+  "IncidentId": String(40) NOT NULL UNIQUE,
+  "OccurredAt": DateTime,
+  "Source": String(200)
+)
+INDEX ("IncidentId"),
+INDEX ("OccurredAt");
+
+/** What kind of product it is; only a pizza can be configured. */
+CREATE OR MODIFY ENUMERATION "Catalog"."ProductKind" ("PIZZA" 'Pizza', "SIDE" 'Side', "DRINK" 'Drink', "DESSERT" 'Dessert');
+/** Whether a product is on the menu. */
+CREATE OR MODIFY ENUMERATION "Catalog"."ProductStatus" ("DRAFT" 'STAGING', "PUBLISHED" 'PRODUCTION', "ARCHIVED" 'DEPRECATED');
+/** The sizes. Sides, drinks and desserts have one: REGULAR. */
+CREATE OR MODIFY ENUMERATION "Catalog"."SizeCode" ("SMALL" 'Small 10"', "MEDIUM" 'Medium 12"', "LARGE" 'Large 14"', "REGULAR" 'Regular');
+/** How hot a product is. */
+CREATE OR MODIFY ENUMERATION "Catalog"."SpiceLevel" ("NONE" 'Not spicy', "MILD" 'Mild', "MEDIUM" 'Medium', "HOT" 'Hot');
+/** The part of a pizza an option is for. */
+CREATE OR MODIFY ENUMERATION "Catalog"."OptionGroup" ("CRUST" 'core_kernel (crust)', "SAUCE" 'base_layer (sauce)', "CHEESE" 'cheese_driver (cheese)', "EXTRA" 'dependencies (extra toppings)');
+/** How an extra is priced for a size. */
+CREATE OR MODIFY ENUMERATION "Catalog"."PriceClass" ("FLAT" 'Flat', "STANDARD" 'Standard', "PREMIUM" 'Premium');
+/** When an ingredient goes on the pizza. */
+CREATE OR MODIFY ENUMERATION "Catalog"."RecipeRole" ("TOPPING" 'Baked on the pizza', "FINISH" 'Added after baking');
+
+/** One of the 14 allergens that must be declared (EU 1169/2011). */
+CREATE OR MODIFY PERSISTENT ENTITY "Catalog"."Allergen" (
+  "AllergenKey": String(20) NOT NULL UNIQUE,
+  "ShortCode": String(5),
+  "Caption": String(60) NOT NULL,
+  "SortOrder": Integer DEFAULT 0
+);
+
+/** A file of the menu: pizzas.json, sides.yml, drinks.env or desserts.md. */
+CREATE OR MODIFY PERSISTENT ENTITY "Catalog"."Category" (
+  "Code": String(20) NOT NULL UNIQUE,
+  "FileName": String(30) NOT NULL,
+  "DisplayName": String(30) NOT NULL,
+  "ProductKind": Enumeration("Catalog"."ProductKind"),
+  "Icon": String(30),
+  "SortOrder": Integer DEFAULT 0
+);
+
+/** Something a product is made of. Allergens are stored as keys joined with |. */
+CREATE OR MODIFY PERSISTENT ENTITY "Catalog"."Ingredient" (
+  "Code": String(30) NOT NULL UNIQUE,
+  "Name": String(50) NOT NULL,
+  "Composition": String(400),
+  "Allergens": String(200),
+  "IsVegetarian": Boolean DEFAULT false,
+  "IsVegan": Boolean DEFAULT false,
+  "IsInStock": Boolean DEFAULT true,
+  "SortOrder": Integer DEFAULT 0
+)
+INDEX ("Code");
+
+/** A configurator choice: crust, sauce, cheese or extra topping. */
+CREATE OR MODIFY PERSISTENT ENTITY "Catalog"."MenuOption" (
+  "Code": String(5) NOT NULL UNIQUE,
+  "OptionKey": String(30) NOT NULL UNIQUE,
+  "Name": String(40) NOT NULL,
+  "Description": String(140),
+  "OptionGroup": Enumeration("Catalog"."OptionGroup"),
+  "PriceClass": Enumeration("Catalog"."PriceClass"),
+  "Surcharge": Decimal DEFAULT 0,
+  "PriceSmall": Decimal DEFAULT 0,
+  "PriceMedium": Decimal DEFAULT 0,
+  "PriceLarge": Decimal DEFAULT 0,
+  "AvailableSizes": String(60),
+  "VersionTag": String(20),
+  "IsActive": Boolean DEFAULT true,
+  /** Active and its ingredient (if any) is in stock; refreshed when the catalog is loaded. */
+  "IsAvailable": Boolean DEFAULT true,
+  "SortOrder": Integer DEFAULT 0
+)
+INDEX ("OptionGroup", "SortOrder");
+
+/** A menu item. The attributes after ImageAvailable are derived when the catalog is loaded (BR-DATA-10..12). */
+CREATE OR MODIFY PERSISTENT ENTITY "Catalog"."Product" (
+  "Code": String(5) NOT NULL UNIQUE,
+  "Name": String(40) NOT NULL,
+  "ModuleKey": String(40) NOT NULL UNIQUE,
+  "RealWorldName": String(40) NOT NULL,
+  "ShortDescription": String(200) NOT NULL,
+  "Description": String(600) NOT NULL,
+  "VersionTag": String(12),
+  "Kind": Enumeration("Catalog"."ProductKind"),
+  "Status": Enumeration("Catalog"."ProductStatus") DEFAULT "DRAFT",
+  "IsSoldOut": Boolean DEFAULT false,
+  "IsFeatured": Boolean DEFAULT false,
+  "Badges": String(60),
+  "SpiceLevel": Enumeration("Catalog"."SpiceLevel") DEFAULT "NONE",
+  "CaffeineMg": Integer,
+  "DeclaredAllergens": String(200),
+  "DeclaredVegetarian": Boolean DEFAULT false,
+  "DeclaredVegan": Boolean DEFAULT false,
+  "CrustSelectable": Boolean DEFAULT false,
+  "MaxExtras": Integer DEFAULT 0,
+  "ImageFile": String(100),
+  "ImageAlt": String(140),
+  "ImageAvailable": Boolean DEFAULT true,
+  "SortOrder": Integer DEFAULT 0,
+  "Allergens": String(200),
+  "AllergenText": String(400),
+  "IsVegetarian": Boolean DEFAULT false,
+  "IsVegan": Boolean DEFAULT false,
+  "IsOrderable": Boolean DEFAULT false,
+  "CardPrice": Decimal DEFAULT 0,
+  "CardSize": String(10),
+  "ServingDescription": String(40),
+  "Calories": Integer,
+  "ModulePath": String(80),
+  "PriceText": String(20),
+  "MenuOrder": Integer DEFAULT 0,
+  "CodeHtml": String(3000),
+  "SearchText": String(2000)
+)
+INDEX ("Code")
+INDEX ("ModuleKey")
+INDEX ("Status", "SortOrder");
+
+/** A size of a product with its price. */
+CREATE OR MODIFY PERSISTENT ENTITY "Catalog"."ProductSize" (
+  "SizeCode": Enumeration("Catalog"."SizeCode"),
+  "DiameterInches": Integer,
+  "ServingDescription": String(40),
+  "Price": Decimal DEFAULT 0,
+  "Calories": Integer,
+  "Slices": Integer,
+  "IsDefault": Boolean DEFAULT false
+);
+
+/** A default ingredient of a pizza besides its crust, sauce and cheese. */
+CREATE OR MODIFY PERSISTENT ENTITY "Catalog"."RecipeItem" (
+  "Role": Enumeration("Catalog"."RecipeRole"),
+  "IsRemovable": Boolean DEFAULT true,
+  "SortOrder": Integer DEFAULT 0
+);
+
+CREATE OR MODIFY ASSOCIATION "Catalog"."Product_Category" FROM "Catalog"."Product" TO "Catalog"."Category" ON DELETE RESTRICT ERROR MESSAGE 'The category still has products';
+CREATE OR MODIFY ASSOCIATION "Catalog"."ProductSize_Product" FROM "Catalog"."ProductSize" TO "Catalog"."Product" ON DELETE CASCADE;
+CREATE OR MODIFY ASSOCIATION "Catalog"."RecipeItem_Product" FROM "Catalog"."RecipeItem" TO "Catalog"."Product" ON DELETE CASCADE;
+CREATE OR MODIFY ASSOCIATION "Catalog"."RecipeItem_Ingredient" FROM "Catalog"."RecipeItem" TO "Catalog"."Ingredient";
+CREATE OR MODIFY ASSOCIATION "Catalog"."MenuOption_Ingredient" FROM "Catalog"."MenuOption" TO "Catalog"."Ingredient";
+CREATE OR MODIFY ASSOCIATION "Catalog"."Product_DefaultCrust" FROM "Catalog"."Product" TO "Catalog"."MenuOption";
+CREATE OR MODIFY ASSOCIATION "Catalog"."Product_DefaultSauce" FROM "Catalog"."Product" TO "Catalog"."MenuOption";
+CREATE OR MODIFY ASSOCIATION "Catalog"."Product_DefaultCheese" FROM "Catalog"."Product" TO "Catalog"."MenuOption";

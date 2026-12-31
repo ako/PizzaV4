@@ -1,0 +1,246 @@
+mdl 1;
+-- The menu: category tabs, search, dietary filters and the item information.
+
+/** What the menu page shows: the open tab, the search text and the filters. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."MenuView" (
+  "FileName": String(30),
+  "SearchText": String(100),
+  "Query": String(100),
+  "ResultText": String(200),
+  "MatchCount": Integer DEFAULT 0,
+  "PublishedCount": Integer DEFAULT 0,
+  "IsFilterOpen": Boolean DEFAULT false,
+  "IsVegetarianOnly": Boolean DEFAULT false,
+  "IsVeganOnly": Boolean DEFAULT false,
+  "IsSpicyOnly": Boolean DEFAULT false
+);
+
+/** A tab of the menu with the number of products in it. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."MenuTab" (
+  "FileName": String(30),
+  "DisplayName": String(30),
+  "Icon": String(30),
+  "ProductCount": Integer DEFAULT 0,
+  "IsActive": Boolean DEFAULT false,
+  "SortOrder": Integer DEFAULT 0
+);
+CREATE OR MODIFY ASSOCIATION "Web"."MenuTab_MenuView" FROM "Web"."MenuTab" TO "Web"."MenuView";
+
+/** What module.info shows next to the product itself. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."ItemInfo" (
+  "Quantity": Integer DEFAULT 1,
+  "IsPizza": Boolean DEFAULT false,
+  "KeyText": String(50),
+  "ServingText": String(60),
+  "OtherPrices": String(80),
+  "CaloriesText": String(60),
+  "DietText": String(30),
+  "SpiceText": String(20),
+  "AllergensHtml": String(2000)
+);
+CREATE OR MODIFY ASSOCIATION "Web"."ItemInfo_Product" FROM "Web"."ItemInfo" TO "Catalog"."Product";
+CREATE OR MODIFY ASSOCIATION "Web"."MenuView_ItemInfo" FROM "Web"."MenuView" TO "Web"."ItemInfo";
+
+/** The published products that match tab or search text and the dietary filters, in catalog order. */
+CREATE OR MODIFY MICROFLOW "Web"."FindModules" ($View: "Web"."MenuView") RETURNS List of "Catalog"."Product" AS $Matches FOLDER 'Menu'
+BEGIN
+  DECLARE $Query String = if $View/"Query" = empty then '' else $View/"Query";
+  RETRIEVE $Category FROM "Catalog"."Category" WHERE ["FileName" = $View/"FileName"] FIRST;
+  IF $Query = '' THEN
+    RETRIEVE $OfTab FROM "Catalog"."Product" WHERE ["Status" = 'PUBLISHED' and "Catalog"."Product_Category" = $Category] SORT BY "SortOrder" ASC;
+    $FilteredTab = FILTER $OfTab WHERE (not($View/"IsVegetarianOnly") or $currentObject/"IsVegetarian") and (not($View/"IsVeganOnly") or $currentObject/"IsVegan") and (not($View/"IsSpicyOnly") or $currentObject/"SpiceLevel" != "Catalog"."SpiceLevel"."NONE");
+    RETURN $FilteredTab;
+  END IF;
+  RETRIEVE $Found FROM "Catalog"."Product" WHERE ["Status" = 'PUBLISHED' and contains("SearchText", $Query)] SORT BY "MenuOrder" ASC;
+  $FilteredFound = FILTER $Found WHERE (not($View/"IsVegetarianOnly") or $currentObject/"IsVegetarian") and (not($View/"IsVeganOnly") or $currentObject/"IsVegan") and (not($View/"IsSpicyOnly") or $currentObject/"SpiceLevel" != "Catalog"."SpiceLevel"."NONE");
+  RETURN $FilteredFound;
+END;
+
+/** Counts the matches and writes the line next to the search box. A search needs two characters (BR-MENU-10). */
+CREATE OR MODIFY MICROFLOW "Web"."UpdateMenu" ($View: "Web"."MenuView") FOLDER 'Menu'
+BEGIN
+  DECLARE $Text String = if $View/"SearchText" = empty then '' else trim($View/"SearchText");
+  CHANGE $View ("Query" = if length($Text) >= 2 then toLowerCase($Text) else '');
+  $Matches = CALL MICROFLOW "Web"."FindModules" (View = $View);
+  $Count = COUNT $Matches;
+  RETRIEVE $Tabs FROM $View/"Web"."MenuTab_MenuView";
+  LOOP $Tab IN $Tabs BEGIN
+    CHANGE $Tab ("IsActive" = $View/"Query" = '' and $Tab/"FileName" = $View/"FileName") REFRESH;
+  END LOOP;
+  CHANGE $View (
+    "MatchCount" = $Count,
+    "ResultText" = if length($Text) = 1 then 'Type at least 2 characters to search.' else if $Text = '' then toString($Count) + ' modules in ' + $View/"FileName" else toString($Count) + (if $Count = 1 then ' match' else ' matches') + ' for ''' + $Text + ''''
+  ) REFRESH;
+END;
+
+/** The menu at a tab, with a search text or both empty for the first tab. Empty when there is no such tab. */
+CREATE OR MODIFY MICROFLOW "Web"."GetMenu" ($FileName: String, $SearchText: String) RETURNS "Web"."MenuView" AS $View FOLDER 'Menu'
+BEGIN
+  RETRIEVE $Categories FROM "Catalog"."Category" SORT BY "SortOrder" ASC;
+  RETRIEVE $Published FROM "Catalog"."Product" WHERE ["Status" = 'PUBLISHED'];
+  $PublishedCount = COUNT $Published;
+  $First = HEAD $Categories;
+  $Asked = FIND $Categories WHERE $currentObject/"FileName" = $FileName;
+  $View = CREATE "Web"."MenuView" (
+    "FileName" = if $Asked != empty then $Asked/"FileName" else if $First != empty then $First/"FileName" else '',
+    "SearchText" = $SearchText, "PublishedCount" = $PublishedCount);
+  LOOP $Category IN $Categories BEGIN
+    $Products = FILTER $Published BY "Catalog"."Product_Category" = $Category;
+    $ProductCount = COUNT $Products;
+    $Tab = CREATE "Web"."MenuTab" ("FileName" = $Category/"FileName", "DisplayName" = $Category/"DisplayName", "Icon" = $Category/"Icon", "SortOrder" = $Category/"SortOrder", "ProductCount" = $ProductCount, "Web"."MenuTab_MenuView" = $View);
+  END LOOP;
+  CALL MICROFLOW "Web"."UpdateMenu" (View = $View);
+  RETURN $View;
+END;
+
+/** The first tab of the menu. */
+CREATE OR MODIFY MICROFLOW "Web"."GetWholeMenu" () RETURNS "Web"."MenuView" AS $View FOLDER 'Menu'
+BEGIN
+  $View = CALL MICROFLOW "Web"."GetMenu" (FileName = '', SearchText = '');
+  RETURN $View;
+END;
+
+CREATE OR MODIFY MICROFLOW "Web"."GetMenuOfCategory" ($FileName: String) RETURNS "Web"."MenuView" AS $View FOLDER 'Menu'
+BEGIN
+  $View = CALL MICROFLOW "Web"."GetMenu" (FileName = $FileName, SearchText = '');
+  RETURN $View;
+END;
+
+CREATE OR MODIFY MICROFLOW "Web"."GetMenuOfSearch" ($Text: String) RETURNS "Web"."MenuView" AS $View FOLDER 'Menu'
+BEGIN
+  $View = CALL MICROFLOW "Web"."GetMenu" (FileName = '', SearchText = $Text);
+  RETURN $View;
+END;
+
+/** Price of a size as text; a dash when the product has no such size. */
+CREATE OR MODIFY MICROFLOW "Web"."DescribeSizePrice" ($Product: "Catalog"."Product", $SizeCode: Enumeration("Catalog"."SizeCode")) RETURNS String AS $Text FOLDER 'Menu'
+BEGIN
+  RETRIEVE $Size FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product and "SizeCode" = $SizeCode] FIRST;
+  IF $Size = empty THEN
+    RETURN '—';
+  END IF;
+  $Text = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Size/"Price");
+  RETURN $Text;
+END;
+
+/** Serving, prices and calories of a pizza depend on its sizes. */
+CREATE OR MODIFY MICROFLOW "Web"."DescribePizzaSizes" ($Info: "Web"."ItemInfo", $Product: "Catalog"."Product") FOLDER 'Menu'
+BEGIN
+  RETRIEVE $Sizes FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product] SORT BY "Calories" ASC;
+  $Least = HEAD $Sizes;
+  $Most = REDUCE $Sizes FROM 0 AS Integer USING max($currentResult, $currentObject/"Calories");
+  $Default = FIND $Sizes WHERE $currentObject/"IsDefault";
+  $Small = CALL MICROFLOW "Web"."DescribeSizePrice" (Product = $Product, SizeCode = "Catalog"."SizeCode"."SMALL");
+  $Large = CALL MICROFLOW "Web"."DescribeSizePrice" (Product = $Product, SizeCode = "Catalog"."SizeCode"."LARGE");
+  CHANGE $Info (
+    "ServingText" = getCaption($Default/"SizeCode") + ' · ' + toString($Default/"Slices") + (if $Default/"Slices" = 1 then ' piece' else ' slices'),
+    "OtherPrices" = ' (Small ' + $Small + ' · Large ' + $Large + ')',
+    "CaloriesText" = formatDecimal($Least/"Calories", '#,##0') + '–' + formatDecimal($Most, '#,##0') + ' kcal (whole pizza, by size)'
+  );
+END;
+
+/** Everything module.info shows about a product (US-029, US-030). */
+CREATE OR MODIFY MICROFLOW "Web"."GetItemInfo" ($Product: "Catalog"."Product") RETURNS "Web"."ItemInfo" AS $Info FOLDER 'Menu'
+BEGIN
+  DECLARE $Kind Enumeration("Catalog"."ProductKind") = $Product/"Kind";
+  DECLARE $IsPizza Boolean = $Kind = "Catalog"."ProductKind"."PIZZA";
+  $Allergens = CALL MICROFLOW "Catalog"."DescribeAllergens" (Keys = $Product/"Allergens", Separator = '</span><span class="chip tag-spice">');
+  $Info = CREATE "Web"."ItemInfo" (
+    "IsPizza" = $IsPizza,
+    "KeyText" = $Product/"ModuleKey" + (if $IsPizza then '.ts' else if $Kind = "Catalog"."ProductKind"."SIDE" then '.yml' else if $Kind = "Catalog"."ProductKind"."DRINK" then '.env' else '.md'),
+    "ServingText" = $Product/"ServingDescription",
+    "OtherPrices" = '',
+    "CaloriesText" = toString($Product/"Calories") + ' kcal',
+    "DietText" = if $Product/"IsVegan" then '<Vegan />' else if $Product/"IsVegetarian" then '<Vegetarian />' else 'Not vegetarian',
+    "SpiceText" = getCaption($Product/"SpiceLevel") + (if $Product/"SpiceLevel" = "Catalog"."SpiceLevel"."NONE" then ' (0)' else if $Product/"SpiceLevel" = "Catalog"."SpiceLevel"."MILD" then ' (1)' else if $Product/"SpiceLevel" = "Catalog"."SpiceLevel"."MEDIUM" then ' (2)' else ' (3)'),
+    "AllergensHtml" = if $Product/"Allergens" = empty or $Product/"Allergens" = '' then '<span class="chip tag-badge">No major allergens</span>' else '<span class="chip tag-spice">' + $Allergens + '</span>',
+    "Web"."ItemInfo_Product" = $Product);
+  IF $IsPizza THEN
+    CALL MICROFLOW "Web"."DescribePizzaSizes" (Info = $Info, Product = $Product);
+  END IF;
+  RETURN $Info;
+END;
+
+GRANT EXECUTE ON MICROFLOW "Web"."FindModules" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."UpdateMenu" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."GetWholeMenu" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."GetMenuOfCategory" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."GetMenuOfSearch" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."GetItemInfo" TO "Web"."Guest";
+GRANT READ *, WRITE ("FileName", "SearchText", "IsFilterOpen", "IsVegetarianOnly", "IsVeganOnly", "IsSpicyOnly", "Web"."MenuView_ItemInfo") ON ENTITY "Web"."MenuView" TO "Web"."Guest";
+GRANT READ * ON ENTITY "Web"."MenuTab" TO "Web"."Guest";
+GRANT READ *, WRITE ("Quantity") ON ENTITY "Web"."ItemInfo" TO "Web"."Guest";
+
+CREATE OR MODIFY NANOFLOW "Web"."OnSelectTab" ($Tab: "Web"."MenuTab", $View: "Web"."MenuView") FOLDER 'Menu'
+BEGIN
+  CHANGE $View ("FileName" = $Tab/"FileName", "SearchText" = '') REFRESH;
+  CALL MICROFLOW "Web"."UpdateMenu" (View = $View);
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnFilterMenu" ($View: "Web"."MenuView") FOLDER 'Menu'
+BEGIN
+  CALL MICROFLOW "Web"."UpdateMenu" (View = $View);
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnClearSearch" ($View: "Web"."MenuView") FOLDER 'Menu'
+BEGIN
+  CHANGE $View ("SearchText" = '') REFRESH;
+  CALL MICROFLOW "Web"."UpdateMenu" (View = $View);
+  CALL JAVASCRIPT ACTION "Web"."FocusElement" (Selector = '.search-row input');
+END;
+
+/** Sets the three filter chips. */
+CREATE OR MODIFY NANOFLOW "Web"."OnSetFilters" ($View: "Web"."MenuView", $IsVegetarian: Boolean, $IsVegan: Boolean, $IsSpicy: Boolean) FOLDER 'Menu'
+BEGIN
+  CHANGE $View ("IsVegetarianOnly" = $IsVegetarian, "IsVeganOnly" = $IsVegan, "IsSpicyOnly" = $IsSpicy) REFRESH;
+  CALL MICROFLOW "Web"."UpdateMenu" (View = $View);
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnOpenInfo" ($Product: "Catalog"."Product", $View: "Web"."MenuView") FOLDER 'Menu'
+BEGIN
+  $Info = CALL MICROFLOW "Web"."GetItemInfo" (Product = $Product);
+  CHANGE $View ("Web"."MenuView_ItemInfo" = $Info) REFRESH;
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnCloseInfo" ($View: "Web"."MenuView") FOLDER 'Menu'
+BEGIN
+  CHANGE $View ("Web"."MenuView_ItemInfo" = empty) REFRESH;
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnStepInfoQuantity" ($Info: "Web"."ItemInfo", $Step: Integer) FOLDER 'Menu'
+BEGIN
+  CHANGE $Info ("Quantity" = min(10, max(1, $Info/"Quantity" + $Step))) REFRESH;
+END;
+
+/** A click on a card: a pizza opens the configurator, anything else its information. */
+CREATE OR MODIFY NANOFLOW "Web"."OnOpenCard" ($Product: "Catalog"."Product", $View: "Web"."MenuView") FOLDER 'Menu'
+BEGIN
+  IF $Product/"Kind" = "Catalog"."ProductKind"."PIZZA" THEN
+    CALL NANOFLOW "Web"."OnConfigure" (Product = $Product);
+  ELSE
+    CALL NANOFLOW "Web"."OnOpenInfo" (Product = $Product, View = $View);
+  END IF;
+END;
+
+/** Adds the item of module.info in the chosen quantity and closes the dialog. */
+CREATE OR MODIFY NANOFLOW "Web"."OnImportFromInfo" ($Info: "Web"."ItemInfo", $View: "Web"."MenuView", $Product: "Catalog"."Product") FOLDER 'Menu'
+BEGIN
+  $Result = CALL MICROFLOW "Web"."ImportProduct" (Product = $Product, Quantity = $Info/"Quantity");
+  CALL NANOFLOW "Web"."OnCloseInfo" (View = $View);
+  CALL NANOFLOW "Web"."TellImported" (Result = $Result);
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."OnSelectTab" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnFilterMenu" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnClearSearch" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnSetFilters" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnOpenInfo" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnCloseInfo" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnStepInfoQuantity" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnOpenCard" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnImportFromInfo" TO "Web"."Guest";
+
+CREATE OR MODIFY NANOFLOW "Web"."OnToggleFilters" ($View: "Web"."MenuView") FOLDER 'Menu'
+BEGIN
+  CHANGE $View ("IsFilterOpen" = not($View/"IsFilterOpen")) REFRESH;
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."OnToggleFilters" TO "Web"."Guest";

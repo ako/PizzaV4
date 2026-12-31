@@ -1,0 +1,166 @@
+mdl 1;
+-- What the buttons of the cart do. Every microflow works on the cart of the own session only.
+
+/** The line at a place in the cart of this session; empty when it is not (or no longer) there. */
+CREATE OR MODIFY MICROFLOW "Web"."FindOwnLine" ($Line: "Sales"."CartLine") RETURNS "Sales"."CartLine" AS $OwnLine FOLDER 'Cart'
+BEGIN
+  RETRIEVE $OwnLine FROM "Sales"."CartLine" WHERE ["ConfigurationKey" = $Line/"ConfigurationKey" and "Sales"."CartLine_Cart"/"Sales"."Cart"/"Sales"."Cart_Owner" = '[%CurrentUser%]'] FIRST;
+  RETURN $OwnLine;
+END;
+
+/** Adds a product in its default configuration (US-028). The message names what was added and what is out of stock today. */
+CREATE OR MODIFY MICROFLOW "Web"."ImportProduct" ($Product: "Catalog"."Product", $Quantity: Integer) RETURNS "Sales"."CartResult" AS $Result FOLDER 'Cart'
+BEGIN
+  $Cart = CALL MICROFLOW "Sales"."OpenSessionCart" ();
+  $Line = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product);
+  CHANGE $Line ("Quantity" = $Quantity);
+  $Result = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line);
+  @caption 'Refused, or only partly added?'
+  IF not($Result/"IsSuccess") or $Result/"Message" != '' THEN
+    RETURN $Result;
+  END IF;
+  $LeftOut = CALL MICROFLOW "Catalog"."GetUnavailableRecipeIngredients" (Product = $Product);
+  $Names = REDUCE $LeftOut FROM '' AS String USING if $currentResult = '' then toLowerCase($currentObject/"Name") else $currentResult + ', ' + toLowerCase($currentObject/"Name");
+  RETRIEVE $Size FROM $Line/"Sales"."CartLine_ProductSize";
+  DECLARE $SizeText String = if $Product/"Kind" = "Catalog"."ProductKind"."PIZZA" then ' (' + getCaption($Size/"SizeCode") + ')' else '';
+  CHANGE $Result ("Message" = $Product/"Name" + $SizeText + ' added to the manifest.' + (if $Names = '' then '' else ' Without ' + $Names + ': unavailable today.'));
+  RETURN $Result;
+END;
+
+/** One more or one less of a cart line. */
+CREATE OR MODIFY MICROFLOW "Web"."StepQuantity" ($Line: "Sales"."CartLine", $Step: Integer) RETURNS "Sales"."CartResult" AS $Result FOLDER 'Cart'
+BEGIN
+  CALL MICROFLOW "Sales"."OpenSessionCart" ();
+  $OwnLine = CALL MICROFLOW "Web"."FindOwnLine" (Line = $Line);
+  IF $OwnLine = empty THEN
+    $Gone = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = 'This item is no longer in your manifest.');
+    RETURN $Gone;
+  END IF;
+  $Result = CALL MICROFLOW "Sales"."ChangeQuantity" (Line = $OwnLine, Quantity = $OwnLine/"Quantity" + $Step);
+  RETURN $Result;
+END;
+
+/** Removes a line. The coupon goes with the last line (US-064). Returns the name of the removed product. */
+CREATE OR MODIFY MICROFLOW "Web"."RemoveLine" ($Line: "Sales"."CartLine") RETURNS String AS $ProductName FOLDER 'Cart'
+BEGIN
+  $Cart = CALL MICROFLOW "Sales"."OpenSessionCart" ();
+  $OwnLine = CALL MICROFLOW "Web"."FindOwnLine" (Line = $Line);
+  IF $OwnLine = empty THEN
+    RETURN '';
+  END IF;
+  RETRIEVE $Product FROM $OwnLine/"Sales"."CartLine_Product";
+  DELETE $OwnLine REFRESH;
+  RETRIEVE $AnyLine FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart] FIRST;
+  IF $AnyLine = empty THEN
+    CHANGE $Cart ("Sales"."Cart_Coupon" = empty);
+  END IF;
+  CALL MICROFLOW "Sales"."RecalculateCart" (Cart = $Cart);
+  RETURN $Product/"Name";
+END;
+
+/** Empties the cart: all lines and the coupon (US-065). */
+CREATE OR MODIFY MICROFLOW "Web"."ClearCart" () FOLDER 'Cart'
+BEGIN
+  $Cart = CALL MICROFLOW "Sales"."OpenSessionCart" ();
+  RETRIEVE $Lines FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart];
+  DELETE $Lines REFRESH;
+  CHANGE $Cart ("Sales"."Cart_Coupon" = empty);
+  CALL MICROFLOW "Sales"."RecalculateCart" (Cart = $Cart);
+END;
+
+/** Applies a coupon code to the cart of this session. */
+CREATE OR MODIFY MICROFLOW "Web"."ApplyCouponCode" ($Code: String) RETURNS "Sales"."CartResult" AS $Result FOLDER 'Cart'
+BEGIN
+  $Cart = CALL MICROFLOW "Sales"."OpenSessionCart" ();
+  $Result = CALL MICROFLOW "Sales"."ApplyCoupon" (Cart = $Cart, Code = $Code);
+  RETURN $Result;
+END;
+
+/** Takes the coupon off the cart of this session. */
+CREATE OR MODIFY MICROFLOW "Web"."RemoveCoupon" () FOLDER 'Cart'
+BEGIN
+  $Cart = CALL MICROFLOW "Sales"."OpenSessionCart" ();
+  CHANGE $Cart ("Sales"."Cart_Coupon" = empty);
+  CALL MICROFLOW "Sales"."RecalculateCart" (Cart = $Cart);
+END;
+GRANT EXECUTE ON MICROFLOW "Web"."ImportProduct" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."StepQuantity" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."RemoveLine" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."ClearCart" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."ApplyCouponCode" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."RemoveCoupon" TO "Web"."Guest";
+GRANT READ * ON ENTITY "Sales"."CartResult" TO "Sales"."Guest";
+
+/** Says what was added, with a link to the cart, or why nothing was. */
+CREATE OR MODIFY NANOFLOW "Web"."TellImported" ($Result: "Sales"."CartResult") FOLDER 'Cart'
+BEGIN
+  CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = $Result/"Message", Kind = if $Result/"IsSuccess" then 'success' else 'error', LinkText = if $Result/"IsSuccess" then 'View manifest' else empty);
+END;
+
+/** + import: adds the product and says so. */
+CREATE OR MODIFY NANOFLOW "Web"."OnImport" ($Product: "Catalog"."Product") FOLDER 'Cart'
+BEGIN
+  $Result = CALL MICROFLOW "Web"."ImportProduct" (Product = $Product, Quantity = 1);
+  CALL NANOFLOW "Web"."TellImported" (Result = $Result);
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."TellImported" TO "Web"."Guest";
+
+CREATE OR MODIFY NANOFLOW "Web"."OnStepQuantity" ($Line: "Sales"."CartLine", $Step: Integer) FOLDER 'Cart'
+BEGIN
+  $Result = CALL MICROFLOW "Web"."StepQuantity" (Line = $Line, Step = $Step);
+  IF not($Result/"IsSuccess") THEN
+    CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = $Result/"Message", Kind = 'error', LinkText = empty);
+  END IF;
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnRemoveLine" ($Line: "Sales"."CartLine") FOLDER 'Cart'
+BEGIN
+  $ProductName = CALL MICROFLOW "Web"."RemoveLine" (Line = $Line);
+  CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = 'Removed ' + $ProductName + ' from MANIFEST.LOCK.', Kind = 'info', LinkText = empty);
+  CALL JAVASCRIPT ACTION "Web"."FocusElement" (Selector = '#cart-t');
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnClearCart" ($Shell: "Web"."ShellView") FOLDER 'Cart'
+BEGIN
+  CALL MICROFLOW "Web"."ClearCart" ();
+  CHANGE $Shell ("IsClearCartOpen" = false) REFRESH;
+  CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = 'MANIFEST.LOCK cleared.', Kind = 'info', LinkText = empty);
+  CALL JAVASCRIPT ACTION "Web"."FocusElement" (Selector = '#cart-t');
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnApplyCoupon" ($Shell: "Web"."ShellView") FOLDER 'Cart'
+BEGIN
+  $Result = CALL MICROFLOW "Web"."ApplyCouponCode" (Code = $Shell/"CouponInput");
+  CHANGE $Shell ("CouponError" = if $Result/"IsAttached" then '' else $Result/"Message", "CouponInput" = if $Result/"IsAttached" then '' else $Shell/"CouponInput", "IsCouponOpen" = $Shell/"IsCouponOpen" and not($Result/"IsAttached")) REFRESH;
+  IF not($Result/"IsAttached") THEN
+    CALL JAVASCRIPT ACTION "Web"."FocusElement" (Selector = '.coupon input');
+  END IF;
+END;
+
+/** Shows or hides the field for another code while a coupon is attached (US-068). */
+CREATE OR MODIFY NANOFLOW "Web"."ToggleCouponField" ($Shell: "Web"."ShellView") FOLDER 'Cart'
+BEGIN
+  CHANGE $Shell ("IsCouponOpen" = not($Shell/"IsCouponOpen"), "CouponError" = '') REFRESH;
+  CALL JAVASCRIPT ACTION "Web"."FocusElement" (Selector = '.coupon input');
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."ToggleCouponField" TO "Web"."Guest";
+
+CREATE OR MODIFY NANOFLOW "Web"."OnRemoveCoupon" ($Cart: "Sales"."Cart") FOLDER 'Cart'
+BEGIN
+  DECLARE $Code String = $Cart/"CouponCode";
+  CALL MICROFLOW "Web"."RemoveCoupon" ();
+  CALL JAVASCRIPT ACTION "Web"."ShowToast" (Message = 'Coupon ' + $Code + ' removed.', Kind = 'info', LinkText = empty);
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."OnImport" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnStepQuantity" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnRemoveLine" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnClearCart" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnApplyCoupon" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnRemoveCoupon" TO "Web"."Guest";
+
+/** Opens the cart drawer from anywhere on a page: the cart button in the header owns it. */
+CREATE OR MODIFY NANOFLOW "Web"."OnShowCart" () FOLDER 'Cart'
+BEGIN
+  CALL JAVASCRIPT ACTION "Web"."PressElement" (Selector = '.header-tools .icon-btn');
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."OnShowCart" TO "Web"."Guest";

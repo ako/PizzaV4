@@ -1,0 +1,492 @@
+mdl 1;
+-- The pizza configurator. The view holds the choices as codes; the server prices them with the same rules as the cart.
+
+/** One visit to the configurator: the choices so far, the price, and the texts of the preview. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."ConfigView" (
+  "IsFound": Boolean DEFAULT false,
+  "SizeCode": Enumeration("Catalog"."SizeCode"),
+  "CrustCode": String(5),
+  "SauceCode": String(5),
+  "CheeseCode": String(5),
+  /** Codes of the extras, each followed by a comma. */
+  "ExtraCodes": String(400),
+  /** Codes of the removed ingredients, each followed by a comma. */
+  "RemovedCodes": String(400),
+  "Quantity": Integer DEFAULT 1,
+  "IsEditing": Boolean DEFAULT false,
+  "LineNumber": Integer DEFAULT 0,
+  "SizeNotice": String(300),
+  "CrustNotice": String(300),
+  "ExtrasText": String(40),
+  "ExtraPricesText": String(100),
+  "MaxExtras": Integer DEFAULT 0,
+  "IsFull": Boolean DEFAULT false,
+  "ManifestHtml": String(6000),
+  "AllergenText": String(400),
+  "IsVegetarian": Boolean DEFAULT false,
+  "IsVegan": Boolean DEFAULT false,
+  "PriceRowsHtml": String(6000),
+  "UnitPriceText": String(20),
+  "LineTotalText": String(20)
+);
+CREATE OR MODIFY ASSOCIATION "Web"."ConfigView_Product" FROM "Web"."ConfigView" TO "Catalog"."Product";
+
+/** One size, option or recipe ingredient that can be chosen. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."ChoiceView" (
+  "Code": String(30),
+  "Title": String(60),
+  "SubText": String(100),
+  "Hint": String(140),
+  "PriceText": String(20),
+  "IsSelected": Boolean DEFAULT false,
+  "IsDisabled": Boolean DEFAULT false,
+  "IsFixed": Boolean DEFAULT false,
+  "SortOrder": Integer DEFAULT 0
+);
+CREATE OR MODIFY ASSOCIATION "Web"."Size_ConfigView" FROM "Web"."ChoiceView" TO "Web"."ConfigView";
+CREATE OR MODIFY ASSOCIATION "Web"."Crust_ConfigView" FROM "Web"."ChoiceView" TO "Web"."ConfigView";
+CREATE OR MODIFY ASSOCIATION "Web"."Sauce_ConfigView" FROM "Web"."ChoiceView" TO "Web"."ConfigView";
+CREATE OR MODIFY ASSOCIATION "Web"."Cheese_ConfigView" FROM "Web"."ChoiceView" TO "Web"."ConfigView";
+CREATE OR MODIFY ASSOCIATION "Web"."Extra_ConfigView" FROM "Web"."ChoiceView" TO "Web"."ConfigView";
+CREATE OR MODIFY ASSOCIATION "Web"."Ingredient_ConfigView" FROM "Web"."ChoiceView" TO "Web"."ConfigView";
+
+/** The choices as a cart line that is not (yet) in a cart. */
+CREATE OR MODIFY MICROFLOW "Web"."BuildLine" ($View: "Web"."ConfigView", $Product: "Catalog"."Product") RETURNS "Sales"."CartLine" AS $Line FOLDER 'Configurator'
+BEGIN
+  RETRIEVE $Size FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product and "SizeCode" = $View/"SizeCode"] FIRST;
+  RETRIEVE $Options FROM "Catalog"."MenuOption" SORT BY "SortOrder" ASC;
+  RETRIEVE $Recipe FROM "Catalog"."Ingredient" WHERE ["Catalog"."RecipeItem_Ingredient"/"Catalog"."RecipeItem"["IsRemovable" = true()]/"Catalog"."RecipeItem_Product" = $Product];
+  $Crust = FIND $Options BY "Code" = $View/"CrustCode";
+  $Sauce = FIND $Options BY "Code" = $View/"SauceCode";
+  $Cheese = FIND $Options BY "Code" = $View/"CheeseCode";
+  $Extras = FILTER $Options WHERE $currentObject/"OptionGroup" = "Catalog"."OptionGroup"."EXTRA" and contains($View/"ExtraCodes", $currentObject/"Code" + ',');
+  $Removed = FILTER $Recipe WHERE contains(',' + $View/"RemovedCodes", ',' + $currentObject/"Code" + ',');
+  $Line = CREATE "Sales"."CartLine" (
+    "Quantity" = $View/"Quantity",
+    "Sales"."CartLine_Product" = $Product,
+    "Sales"."CartLine_ProductSize" = $Size,
+    "Sales"."CartLine_Crust" = $Crust,
+    "Sales"."CartLine_Sauce" = $Sauce,
+    "Sales"."CartLine_Cheese" = $Cheese,
+    "Sales"."CartLine_Extra" = $Extras,
+    "Sales"."CartLine_RemovedIngredient" = $Removed
+  );
+  CALL MICROFLOW "Sales"."EvaluateLine" (Line = $Line);
+  RETURN $Line;
+END;
+
+/** Takes the choices of a cart line into the view. */
+CREATE OR MODIFY MICROFLOW "Web"."TakeChoices" ($View: "Web"."ConfigView", $Line: "Sales"."CartLine") FOLDER 'Configurator'
+BEGIN
+  RETRIEVE $Product FROM $Line/"Sales"."CartLine_Product";
+  RETRIEVE $Size FROM $Line/"Sales"."CartLine_ProductSize";
+  RETRIEVE $Crust FROM $Line/"Sales"."CartLine_Crust";
+  RETRIEVE $Sauce FROM $Line/"Sales"."CartLine_Sauce";
+  RETRIEVE $Cheese FROM $Line/"Sales"."CartLine_Cheese";
+  RETRIEVE $Extras FROM $Line/"Sales"."CartLine_Extra";
+  RETRIEVE $Removed FROM $Line/"Sales"."CartLine_RemovedIngredient";
+  $ExtraCodes = REDUCE $Extras FROM '' AS String USING $currentResult + $currentObject/"Code" + ',';
+  $RemovedCodes = REDUCE $Removed FROM '' AS String USING $currentResult + $currentObject/"Code" + ',';
+  CHANGE $View (
+    "IsFound" = true,
+    "SizeCode" = $Size/"SizeCode",
+    "CrustCode" = $Crust/"Code",
+    "SauceCode" = $Sauce/"Code",
+    "CheeseCode" = $Cheese/"Code",
+    "ExtraCodes" = $ExtraCodes,
+    "RemovedCodes" = $RemovedCodes,
+    "Quantity" = $Line/"Quantity",
+    "MaxExtras" = $Product/"MaxExtras",
+    "Web"."ConfigView_Product" = $Product
+  );
+END;
+
+/** Creates the choices for the options of one group; UpdateOptions fills in what depends on the configuration. */
+CREATE OR MODIFY MICROFLOW "Web"."AddOptions" ($View: "Web"."ConfigView", $Group: Enumeration("Catalog"."OptionGroup")) FOLDER 'Configurator'
+BEGIN
+  RETRIEVE $Options FROM "Catalog"."MenuOption" WHERE ["OptionGroup" = $Group and "IsActive" = true()] SORT BY "SortOrder" ASC;
+  LOOP $Option IN $Options BEGIN
+    $Choice = CREATE "Web"."ChoiceView" ("Code" = $Option/"Code", "Title" = $Option/"Name", "SortOrder" = $Option/"SortOrder", "Hint" = if $Option/"Description" = empty or $Option/"Description" = '' then $Option/"Name" else $Option/"Description");
+    CASE $Group
+      WHEN CRUST THEN
+        CHANGE $Choice ("Web"."Crust_ConfigView" = $View);
+      WHEN SAUCE THEN
+        CHANGE $Choice ("Web"."Sauce_ConfigView" = $View);
+      WHEN CHEESE THEN
+        CHANGE $Choice ("Web"."Cheese_ConfigView" = $View);
+      WHEN EXTRA, (empty) THEN
+        CHANGE $Choice ("Title" = $Option/"OptionKey", "Web"."Extra_ConfigView" = $View);
+    END CASE;
+  END LOOP;
+END;
+
+/** Creates the choices for the sizes and the recipe ingredients of a pizza. */
+CREATE OR MODIFY MICROFLOW "Web"."AddSizesAndRecipe" ($View: "Web"."ConfigView", $Product: "Catalog"."Product") FOLDER 'Configurator'
+BEGIN
+  RETRIEVE $Sizes FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product] SORT BY "DiameterInches" ASC;
+  LOOP $Size IN $Sizes BEGIN
+    $Price = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Size/"Price");
+    $SizeChoice = CREATE "Web"."ChoiceView" ("Code" = getKey($Size/"SizeCode"), "Title" = getKey($Size/"SizeCode"), "SortOrder" = $Size/"DiameterInches",
+      "SubText" = toString($Size/"DiameterInches") + '" · ' + toString($Size/"Slices") + (if $Size/"Slices" = 1 then ' piece' else ' slices') + ' · ' + $Price,
+      "Web"."Size_ConfigView" = $View);
+  END LOOP;
+  RETRIEVE $Items FROM "Catalog"."RecipeItem" WHERE ["Catalog"."RecipeItem_Product" = $Product] SORT BY "SortOrder" ASC;
+  LOOP $Item IN $Items BEGIN
+    RETRIEVE $Ingredient FROM $Item/"Catalog"."RecipeItem_Ingredient";
+    $IngredientChoice = CREATE "Web"."ChoiceView" ("Code" = $Ingredient/"Code", "Title" = $Ingredient/"Name", "SortOrder" = $Item/"SortOrder",
+      "SubText" = if $Item/"Role" = "Catalog"."RecipeRole"."FINISH" then 'finish' else 'topping',
+      "IsFixed" = not($Item/"IsRemovable"), "IsDisabled" = not($Ingredient/"IsInStock"),
+      "Web"."Ingredient_ConfigView" = $View);
+  END LOOP;
+END;
+
+/** Whether an option fits the size; an option without sizes fits all. */
+CREATE OR MODIFY MICROFLOW "Web"."FitsSize" ($Option: "Catalog"."MenuOption", $SizeCode: Enumeration("Catalog"."SizeCode")) RETURNS Boolean AS $Fits FOLDER 'Configurator'
+BEGIN
+  RETURN $Option/"AvailableSizes" = empty or $Option/"AvailableSizes" = '' or contains($Option/"AvailableSizes", getKey($SizeCode));
+END;
+
+/** Availability, price and selection of the choices of one group. */
+CREATE OR MODIFY MICROFLOW "Web"."UpdateOptions" ($View: "Web"."ConfigView", $Product: "Catalog"."Product", $Choices: List of "Web"."ChoiceView", $Selected: String, $IsExtra: Boolean) FOLDER 'Configurator'
+BEGIN
+  $Defaults = CALL MICROFLOW "Catalog"."GetDefaultOptions" (Product = $Product);
+  RETRIEVE $Options FROM "Catalog"."MenuOption" WHERE ["IsActive" = true()];
+  LOOP $Choice IN $Choices BEGIN
+    $Option = FIND $Options BY "Code" = $Choice/"Code";
+    $Price = CALL MICROFLOW "Sales"."GetOptionPrice" (Option = $Option, Product = $Product, SizeCode = $View/"SizeCode");
+    $PriceText = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Price);
+    $FitsSize = CALL MICROFLOW "Web"."FitsSize" (Option = $Option, SizeCode = $View/"SizeCode");
+    $IsDefault = CONTAINS $Option IN $Defaults;
+    DECLARE $IsSelected Boolean = contains($Selected, $Option/"Code");
+    DECLARE $Offer String = if not($Option/"IsAvailable") then 'unavailable today' else if not($FitsSize) then (if contains($Option/"AvailableSizes", 'LARGE') then 'Medium & Large only' else 'Small 10" only') else (if $Price = 0 then 'included' else '+' + $PriceText) + (if $IsDefault then ' · default' else '');
+    CHANGE $Choice (
+      "IsSelected" = $IsSelected,
+      "IsDisabled" = not($Option/"IsAvailable") or not($FitsSize) or ($IsExtra and $View/"IsFull" and not($IsSelected)),
+      "PriceText" = '+' + $PriceText,
+      "SubText" = if $IsExtra then $Option/"Name" + ' · ' + (if $Option/"IsAvailable" then $Option/"VersionTag" else 'unavailable today') else $Option/"OptionKey" + ' · ' + $Offer
+    ) REFRESH;
+  END LOOP;
+END;
+
+/** Selection of the sizes, and which ingredients are removed. */
+CREATE OR MODIFY MICROFLOW "Web"."UpdateSizesAndRecipe" ($View: "Web"."ConfigView") FOLDER 'Configurator'
+BEGIN
+  RETRIEVE $Sizes FROM $View/"Web"."Size_ConfigView";
+  LOOP $Size IN $Sizes BEGIN
+    CHANGE $Size ("IsSelected" = $Size/"Code" = getKey($View/"SizeCode")) REFRESH;
+  END LOOP;
+  RETRIEVE $Ingredients FROM $View/"Web"."Ingredient_ConfigView";
+  LOOP $Ingredient IN $Ingredients BEGIN
+    CHANGE $Ingredient ("IsSelected" = not(contains(',' + $View/"RemovedCodes", ',' + $Ingredient/"Code" + ','))) REFRESH;
+  END LOOP;
+END;
+
+/** One row of the price breakdown. */
+CREATE OR MODIFY MICROFLOW "Web"."WritePriceRow" ($Label: String, $Amount: Decimal, $Sign: String) RETURNS String AS $Html FOLDER 'Configurator'
+BEGIN
+  $SafeLabel = CALL MICROFLOW "Store"."EscapeHtml" (Text = $Label);
+  $AmountText = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Amount);
+  RETURN '<div class="sum-row"><span class="lbl">' + $SafeLabel + '</span><span>' + $Sign + $AmountText + '</span></div>';
+END;
+
+/** Size, every choice that differs from the default, and what was removed (US-052). */
+CREATE OR MODIFY MICROFLOW "Web"."WritePriceRows" ($Line: "Sales"."CartLine", $Product: "Catalog"."Product") RETURNS String AS $Html FOLDER 'Configurator'
+BEGIN
+  RETRIEVE $Size FROM $Line/"Sales"."CartLine_ProductSize";
+  $Html = CALL MICROFLOW "Web"."WritePriceRow" (Label = getCaption($Size/"SizeCode"), Amount = $Size/"Price", Sign = '');
+  $Defaults = CALL MICROFLOW "Catalog"."GetDefaultOptions" (Product = $Product);
+  $Options = CALL MICROFLOW "Sales"."GetLineOptions" (Line = $Line);
+  $Changed = SUBTRACT $Defaults FROM $Options;
+  $Sorted = SORT $Changed BY "Code" ASC;
+  DECLARE $Bases String = '';
+  DECLARE $Extras String = '';
+  LOOP $Option IN $Sorted BEGIN
+    DECLARE $IsExtra Boolean = $Option/"OptionGroup" = "Catalog"."OptionGroup"."EXTRA";
+    $Price = CALL MICROFLOW "Sales"."GetOptionPrice" (Option = $Option, Product = $Product, SizeCode = $Size/"SizeCode");
+    $Row = CALL MICROFLOW "Web"."WritePriceRow" (Label = (if $IsExtra then '+ ' else '') + $Option/"Name", Amount = $Price, Sign = '+');
+    IF $IsExtra THEN
+      SET $Extras = $Extras + $Row;
+    ELSE
+      SET $Bases = $Bases + $Row;
+    END IF;
+  END LOOP;
+  RETRIEVE $Removed FROM $Line/"Sales"."CartLine_RemovedIngredient";
+  $ByGuest = FILTER $Removed BY "IsInStock" = true;
+  DECLARE $RemovedRows String = '';
+  LOOP $Ingredient IN $ByGuest BEGIN
+    $RemovedRow = CALL MICROFLOW "Web"."WritePriceRow" (Label = $Ingredient/"Name" + ' removed', Amount = 0, Sign = '');
+    SET $RemovedRows = $RemovedRows + $RemovedRow;
+  END LOOP;
+  RETURN $Html + $Bases + $Extras + $RemovedRows;
+END;
+
+/** One key of manifest.json. */
+CREATE OR MODIFY MICROFLOW "Web"."WriteManifestRow" ($Key: String, $ValueHtml: String) RETURNS String AS $Html FOLDER 'Configurator'
+BEGIN
+  RETURN '
+  <span class="f">"' + $Key + '"</span><span class="p">:</span> ' + $ValueHtml;
+END;
+
+/** Comma separated keys as a JSON array. */
+CREATE OR MODIFY MICROFLOW "Web"."WriteManifestList" ($Keys: String) RETURNS String AS $Html FOLDER 'Configurator'
+BEGIN
+  @caption 'Empty list?'
+  IF $Keys = empty or $Keys = '' THEN
+    RETURN '<span class="p">[</span><span class="p">]</span>';
+  END IF;
+  RETURN '<span class="p">[</span><span class="s">"' + replaceAll($Keys, ',', '"</span><span class="p">, </span><span class="s">"') + '"</span><span class="p">]</span>';
+END;
+
+/** The configuration as manifest.json (BR-CONF-14). All values are keys from the catalog. */
+CREATE OR MODIFY MICROFLOW "Web"."WriteManifest" ($Line: "Sales"."CartLine", $Product: "Catalog"."Product") RETURNS String AS $Html FOLDER 'Configurator'
+BEGIN
+  RETRIEVE $Size FROM $Line/"Sales"."CartLine_ProductSize";
+  RETRIEVE $Crust FROM $Line/"Sales"."CartLine_Crust";
+  RETRIEVE $Sauce FROM $Line/"Sales"."CartLine_Sauce";
+  RETRIEVE $Cheese FROM $Line/"Sales"."CartLine_Cheese";
+  RETRIEVE $Extras FROM $Line/"Sales"."CartLine_Extra";
+  RETRIEVE $Removed FROM $Line/"Sales"."CartLine_RemovedIngredient";
+  $ExtraKeys = REDUCE $Extras FROM '' AS String USING if $currentResult = '' then $currentObject/"OptionKey" else $currentResult + ',' + $currentObject/"OptionKey";
+  $RemovedKeys = REDUCE $Removed FROM '' AS String USING if $currentResult = '' then $currentObject/"Code" else $currentResult + ',' + $currentObject/"Code";
+  $ExtraList = CALL MICROFLOW "Web"."WriteManifestList" (Keys = $ExtraKeys);
+  $RemovedList = CALL MICROFLOW "Web"."WriteManifestList" (Keys = $RemovedKeys);
+  $AllergenList = CALL MICROFLOW "Web"."WriteManifestList" (Keys = replaceAll($Line/"Allergens", '\|', ','));
+  DECLARE $Comma String = '<span class="p">,</span>';
+  $Module = CALL MICROFLOW "Web"."WriteManifestRow" (Key = 'module', ValueHtml = '<span class="s">"' + $Product/"ModuleKey" + '"</span>');
+  $Version = CALL MICROFLOW "Web"."WriteManifestRow" (Key = 'version', ValueHtml = '<span class="s">"' + $Product/"VersionTag" + '"</span>');
+  $SizeRow = CALL MICROFLOW "Web"."WriteManifestRow" (Key = 'size', ValueHtml = '<span class="s">"' + getKey($Size/"SizeCode") + '"</span>');
+  $CrustRow = CALL MICROFLOW "Web"."WriteManifestRow" (Key = 'core_kernel', ValueHtml = '<span class="s">"' + $Crust/"OptionKey" + '"</span>');
+  $SauceRow = CALL MICROFLOW "Web"."WriteManifestRow" (Key = 'base_layer', ValueHtml = '<span class="s">"' + $Sauce/"OptionKey" + '"</span>');
+  $CheeseRow = CALL MICROFLOW "Web"."WriteManifestRow" (Key = 'cheese_driver', ValueHtml = '<span class="s">"' + $Cheese/"OptionKey" + '"</span>');
+  $ExtrasRow = CALL MICROFLOW "Web"."WriteManifestRow" (Key = 'dependencies', ValueHtml = $ExtraList);
+  $RemovedRow = CALL MICROFLOW "Web"."WriteManifestRow" (Key = 'unlinked', ValueHtml = $RemovedList);
+  $QuantityRow = CALL MICROFLOW "Web"."WriteManifestRow" (Key = 'instances', ValueHtml = '<span class="n">' + toString($Line/"Quantity") + '</span>');
+  $PriceRow = CALL MICROFLOW "Web"."WriteManifestRow" (Key = 'unit_price', ValueHtml = '<span class="n">' + formatDecimal($Line/"UnitPrice", '0.00') + '</span>');
+  $AllergensRow = CALL MICROFLOW "Web"."WriteManifestRow" (Key = 'allergens', ValueHtml = $AllergenList);
+  $VegetarianRow = CALL MICROFLOW "Web"."WriteManifestRow" (Key = 'vegetarian', ValueHtml = '<span class="b">' + toLowerCase(toString($Line/"IsVegetarian")) + '</span>');
+  $VeganRow = CALL MICROFLOW "Web"."WriteManifestRow" (Key = 'vegan', ValueHtml = '<span class="b">' + toLowerCase(toString($Line/"IsVegan")) + '</span>');
+  RETURN '<span class="p">{</span>' + $Module + $Comma + $Version + $Comma + $SizeRow + $Comma + $CrustRow + $Comma + $SauceRow + $Comma + $CheeseRow + $Comma + $ExtrasRow + $Comma + $RemovedRow + $Comma + $QuantityRow + $Comma + $PriceRow + $Comma + $AllergensRow + $Comma + $VegetarianRow + $Comma + $VeganRow + '
+<span class="p">}</span>';
+END;
+
+/** The standard and premium price of an extra in the chosen size. */
+CREATE OR MODIFY MICROFLOW "Web"."DescribeExtraPrices" ($Product: "Catalog"."Product", $SizeCode: Enumeration("Catalog"."SizeCode")) RETURNS String AS $Text FOLDER 'Configurator'
+BEGIN
+  RETRIEVE $Standard FROM "Catalog"."MenuOption" WHERE ["OptionGroup" = 'EXTRA' and "PriceClass" = 'STANDARD'] FIRST;
+  RETRIEVE $Premium FROM "Catalog"."MenuOption" WHERE ["OptionGroup" = 'EXTRA' and "PriceClass" = 'PREMIUM'] FIRST;
+  @caption 'No example of a price?'
+  IF $Standard = empty or $Premium = empty THEN
+    RETURN '';
+  END IF;
+  $StandardPrice = CALL MICROFLOW "Sales"."GetOptionPrice" (Option = $Standard, Product = $Product, SizeCode = $SizeCode);
+  $PremiumPrice = CALL MICROFLOW "Sales"."GetOptionPrice" (Option = $Premium, Product = $Product, SizeCode = $SizeCode);
+  $StandardText = CALL MICROFLOW "Store"."FormatMoney" (Amount = $StandardPrice);
+  $PremiumText = CALL MICROFLOW "Store"."FormatMoney" (Amount = $PremiumPrice);
+  RETURN 'Standard ' + $StandardText + ' · Premium ' + $PremiumText + ' for ' + getCaption($SizeCode);
+END;
+
+/** Prices the configuration and refreshes everything the page shows about it. */
+CREATE OR MODIFY MICROFLOW "Web"."UpdateConfiguration" ($View: "Web"."ConfigView") FOLDER 'Configurator'
+BEGIN
+  RETRIEVE $Product FROM $View/"Web"."ConfigView_Product";
+  $Line = CALL MICROFLOW "Web"."BuildLine" (View = $View, Product = $Product);
+  RETRIEVE $Extras FROM $Line/"Sales"."CartLine_Extra";
+  $ExtraCount = COUNT $Extras;
+  $Manifest = CALL MICROFLOW "Web"."WriteManifest" (Line = $Line, Product = $Product);
+  $PriceRows = CALL MICROFLOW "Web"."WritePriceRows" (Line = $Line, Product = $Product);
+  $ExtraPrices = CALL MICROFLOW "Web"."DescribeExtraPrices" (Product = $Product, SizeCode = $View/"SizeCode");
+  CHANGE $View (
+    "ExtrasText" = toString($ExtraCount) + ' / ' + toString($View/"MaxExtras") + ' dependencies',
+    "ExtraPricesText" = $ExtraPrices,
+    "IsFull" = $ExtraCount >= $View/"MaxExtras",
+    "ManifestHtml" = $Manifest,
+    "AllergenText" = $Line/"AllergenText",
+    "IsVegetarian" = $Line/"IsVegetarian",
+    "IsVegan" = $Line/"IsVegan",
+    "PriceRowsHtml" = $PriceRows,
+    "UnitPriceText" = $Line/"UnitPriceText",
+    "LineTotalText" = $Line/"LineTotalText"
+  ) REFRESH;
+  RETRIEVE $Crusts FROM $View/"Web"."Crust_ConfigView";
+  RETRIEVE $Sauces FROM $View/"Web"."Sauce_ConfigView";
+  RETRIEVE $Cheeses FROM $View/"Web"."Cheese_ConfigView";
+  RETRIEVE $ExtraChoices FROM $View/"Web"."Extra_ConfigView";
+  CALL MICROFLOW "Web"."UpdateSizesAndRecipe" (View = $View);
+  CALL MICROFLOW "Web"."UpdateOptions" (View = $View, Product = $Product, Choices = $Crusts, Selected = $View/"CrustCode", IsExtra = false);
+  CALL MICROFLOW "Web"."UpdateOptions" (View = $View, Product = $Product, Choices = $Sauces, Selected = $View/"SauceCode", IsExtra = false);
+  CALL MICROFLOW "Web"."UpdateOptions" (View = $View, Product = $Product, Choices = $Cheeses, Selected = $View/"CheeseCode", IsExtra = false);
+  CALL MICROFLOW "Web"."UpdateOptions" (View = $View, Product = $Product, Choices = $ExtraChoices, Selected = $View/"ExtraCodes", IsExtra = true);
+END;
+
+/** Opens the configurator for a line: its choices plus everything else that can be chosen. */
+CREATE OR MODIFY MICROFLOW "Web"."OpenConfiguration" ($View: "Web"."ConfigView", $Line: "Sales"."CartLine") FOLDER 'Configurator'
+BEGIN
+  CALL MICROFLOW "Web"."TakeChoices" (View = $View, Line = $Line);
+  RETRIEVE $Product FROM $View/"Web"."ConfigView_Product";
+  CALL MICROFLOW "Web"."AddSizesAndRecipe" (View = $View, Product = $Product);
+  CALL MICROFLOW "Web"."AddOptions" (View = $View, Group = "Catalog"."OptionGroup"."CRUST");
+  CALL MICROFLOW "Web"."AddOptions" (View = $View, Group = "Catalog"."OptionGroup"."SAUCE");
+  CALL MICROFLOW "Web"."AddOptions" (View = $View, Group = "Catalog"."OptionGroup"."CHEESE");
+  CALL MICROFLOW "Web"."AddOptions" (View = $View, Group = "Catalog"."OptionGroup"."EXTRA");
+  CALL MICROFLOW "Web"."UpdateConfiguration" (View = $View);
+END;
+
+/** The configurator for a published pizza; not found for anything else (US-041). */
+CREATE OR MODIFY MICROFLOW "Web"."GetConfiguration" ($ModuleKey: String) RETURNS "Web"."ConfigView" AS $View FOLDER 'Configurator'
+BEGIN
+  $View = CREATE "Web"."ConfigView" ();
+  $Product = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = $ModuleKey);
+  @caption 'Cannot be configured?'
+  IF $Product = empty or $Product/"Kind" != "Catalog"."ProductKind"."PIZZA" THEN
+    RETURN $View;
+  END IF;
+  $Line = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product);
+  CALL MICROFLOW "Web"."OpenConfiguration" (View = $View, Line = $Line);
+  RETURN $View;
+END;
+
+/** A line of the own cart by its number in the address. */
+CREATE OR MODIFY MICROFLOW "Web"."FindLineByNumber" ($LineNumber: Integer) RETURNS "Sales"."CartLine" AS $Line FOLDER 'Configurator'
+BEGIN
+  $Cart = CALL MICROFLOW "Sales"."GetSessionCart" ();
+  RETRIEVE $Line FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart and "SortOrder" = $LineNumber and "IsPizza" = true()] FIRST;
+  RETURN $Line;
+END;
+
+/** The configurator for a line of the own cart (US-050). */
+CREATE OR MODIFY MICROFLOW "Web"."GetLineConfiguration" ($LineNumber: Integer) RETURNS "Web"."ConfigView" AS $View FOLDER 'Configurator'
+BEGIN
+  $View = CREATE "Web"."ConfigView" ("IsEditing" = true, "LineNumber" = $LineNumber);
+  $Line = CALL MICROFLOW "Web"."FindLineByNumber" (LineNumber = $LineNumber);
+  IF $Line != empty THEN
+    CALL MICROFLOW "Web"."OpenConfiguration" (View = $View, Line = $Line);
+  END IF;
+  RETURN $View;
+END;
+
+/** Another size. A crust that is not made in that size becomes the Neapolitan Core, with a notice (US-042). */
+CREATE OR MODIFY MICROFLOW "Web"."ChooseSize" ($View: "Web"."ConfigView", $SizeCode: String) FOLDER 'Configurator'
+BEGIN
+  RETRIEVE $Product FROM $View/"Web"."ConfigView_Product";
+  RETRIEVE $Sizes FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product];
+  $Size = FIND $Sizes WHERE getKey($currentObject/"SizeCode") = $SizeCode;
+  IF $Size = empty THEN
+    RETURN;
+  END IF;
+  RETRIEVE $Crust FROM "Catalog"."MenuOption" WHERE ["Code" = $View/"CrustCode"] FIRST;
+  $Fits = CALL MICROFLOW "Web"."FitsSize" (Option = $Crust, SizeCode = $Size/"SizeCode");
+  CHANGE $View (
+    "SizeCode" = $Size/"SizeCode",
+    "SizeNotice" = if $Fits then '' else 'core_kernel reset to neapolitan_core: ' + $Crust/"Name" + ' is not available in ' + getCaption($Size/"SizeCode") + '.',
+    "CrustCode" = if $Fits then $View/"CrustCode" else 'CR-01'
+  );
+  CALL MICROFLOW "Web"."UpdateConfiguration" (View = $View);
+END;
+
+/** Puts the configuration in the cart, or in the place of the line that is being edited. Equal lines are merged. */
+CREATE OR MODIFY MICROFLOW "Web"."SaveConfiguration" ($View: "Web"."ConfigView") RETURNS "Sales"."CartResult" AS $Result FOLDER 'Configurator'
+BEGIN
+  RETRIEVE $Product FROM $View/"Web"."ConfigView_Product";
+  $Cart = CALL MICROFLOW "Sales"."OpenSessionCart" ();
+  $Line = CALL MICROFLOW "Web"."BuildLine" (View = $View, Product = $Product);
+  CHANGE $Line ("Quantity" = min(10, max(1, $View/"Quantity")));
+  IF $View/"IsEditing" THEN
+    $OldLine = CALL MICROFLOW "Web"."FindLineByNumber" (LineNumber = $View/"LineNumber");
+    IF $OldLine = empty THEN
+      $Gone = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = 'This manifest line no longer exists.');
+      RETURN $Gone;
+    END IF;
+    $Replaced = CALL MICROFLOW "Sales"."ReplaceLine" (Cart = $Cart, OldLine = $OldLine, NewLine = $Line);
+    @caption 'Line replaced without remark?'
+    IF $Replaced/"IsSuccess" and $Replaced/"Message" = '' THEN
+      CHANGE $Replaced ("Message" = 'Manifest updated: ' + $Product/"Name" + $Line/"SizeSuffix" + '.');
+    END IF;
+    RETURN $Replaced;
+  END IF;
+  $Added = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line);
+  @caption 'Line added without remark?'
+  IF $Added/"IsSuccess" and $Added/"Message" = '' THEN
+    CHANGE $Added ("Message" = $Product/"Name" + $Line/"SizeSuffix" + ' added to the manifest.');
+  END IF;
+  RETURN $Added;
+END;
+GRANT READ *, WRITE ("CrustCode", "SauceCode", "CheeseCode", "ExtraCodes", "RemovedCodes", "Quantity", "SizeNotice") ON ENTITY "Web"."ConfigView" TO "Web"."Guest";
+GRANT READ * ON ENTITY "Web"."ChoiceView" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."GetConfiguration" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."GetLineConfiguration" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."UpdateConfiguration" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."ChooseSize" TO "Web"."Guest";
+GRANT EXECUTE ON MICROFLOW "Web"."SaveConfiguration" TO "Web"."Guest";
+
+CREATE OR MODIFY NANOFLOW "Web"."OnChooseSize" ($View: "Web"."ConfigView", $Choice: "Web"."ChoiceView") FOLDER 'Configurator'
+BEGIN
+  CALL MICROFLOW "Web"."ChooseSize" (View = $View, SizeCode = $Choice/"Code");
+END;
+
+/** Chooses a crust, sauce or cheese; the first two letters of the code tell which. */
+CREATE OR MODIFY NANOFLOW "Web"."OnChooseOption" ($View: "Web"."ConfigView", $Choice: "Web"."ChoiceView") FOLDER 'Configurator'
+BEGIN
+  DECLARE $Group String = substring($Choice/"Code", 0, 2);
+  CHANGE $View (
+    "CrustCode" = if $Group = 'CR' then $Choice/"Code" else $View/"CrustCode",
+    "SauceCode" = if $Group = 'SA' then $Choice/"Code" else $View/"SauceCode",
+    "CheeseCode" = if $Group = 'CH' then $Choice/"Code" else $View/"CheeseCode",
+    "SizeNotice" = ''
+  );
+  CALL MICROFLOW "Web"."UpdateConfiguration" (View = $View);
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnToggleExtra" ($View: "Web"."ConfigView", $Choice: "Web"."ChoiceView") FOLDER 'Configurator'
+BEGIN
+  IF $Choice/"IsDisabled" THEN
+    RETURN;
+  END IF;
+  DECLARE $Token String = $Choice/"Code" + ',';
+  CHANGE $View ("ExtraCodes" = if contains($View/"ExtraCodes", $Token) then replaceAll($View/"ExtraCodes", $Token, '') else $View/"ExtraCodes" + $Token);
+  CALL MICROFLOW "Web"."UpdateConfiguration" (View = $View);
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnToggleIngredient" ($View: "Web"."ConfigView", $Choice: "Web"."ChoiceView") FOLDER 'Configurator'
+BEGIN
+  DECLARE $Codes String = ',' + $View/"RemovedCodes";
+  DECLARE $Token String = ',' + $Choice/"Code" + ',';
+  DECLARE $Changed String = if contains($Codes, $Token) then replaceAll($Codes, $Token, ',') else $Codes + $Choice/"Code" + ',';
+  CHANGE $View ("RemovedCodes" = substring($Changed, 1));
+  CALL MICROFLOW "Web"."UpdateConfiguration" (View = $View);
+END;
+
+CREATE OR MODIFY NANOFLOW "Web"."OnStepConfigQuantity" ($View: "Web"."ConfigView", $Step: Integer) FOLDER 'Configurator'
+BEGIN
+  CHANGE $View ("Quantity" = min(10, max(1, $View/"Quantity" + $Step)));
+  CALL MICROFLOW "Web"."UpdateConfiguration" (View = $View);
+END;
+
+/** Build & Deploy: saves and returns to the page the configurator was opened from, or to the menu when it was opened by its address. */
+CREATE OR MODIFY NANOFLOW "Web"."OnSaveConfiguration" ($View: "Web"."ConfigView") FOLDER 'Configurator'
+BEGIN
+  $Result = CALL MICROFLOW "Web"."SaveConfiguration" (View = $View);
+  CALL NANOFLOW "Web"."TellImported" (Result = $Result);
+  IF not($Result/"IsSuccess") THEN
+    RETURN;
+  END IF;
+  @caption 'Opened by its address?'
+  $IsFirstPage = CALL JAVASCRIPT ACTION "Web"."IsFirstPage" ();
+  IF $IsFirstPage THEN
+    SHOW PAGE "Web"."Menu" ();
+  ELSE
+    CLOSE PAGE;
+  END IF;
+END;
+
+/** An address of a pizza or cart line that does not exist leads to the 404 page. */
+CREATE OR MODIFY NANOFLOW "Web"."OnConfigurationMissing" () FOLDER 'Configurator'
+BEGIN
+  SHOW PAGE "Web"."NotFound" ();
+END;
+GRANT EXECUTE ON NANOFLOW "Web"."OnChooseSize" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnChooseOption" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnToggleExtra" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnToggleIngredient" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnStepConfigQuantity" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnSaveConfiguration" TO "Web"."Guest";
+GRANT EXECUTE ON NANOFLOW "Web"."OnConfigurationMissing" TO "Web"."Guest";

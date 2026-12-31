@@ -34,3 +34,6 @@
 mxcli
 mxcli.exe
 .mxcli/
+
+# Browser tests
+/tests/browser/results/

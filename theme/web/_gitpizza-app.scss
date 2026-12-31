@@ -1,0 +1,75 @@
+// What Mendix adds around the design: wrappers that must not take part in the layout, and form fields.
+
+// Wrappers are transparent: the markup of the design system decides the layout.
+.mx-page, .mx-placeholder, .gp-c, .gp-c > .mx-dataview-content, .gp-list, .gp-list > ul, .gp-list > ul > li, .gp-list > ul > li > .mx-dataview, .gp-list > ul > li > .mx-dataview > .mx-dataview-content, .gp-portal { display: contents; }
+.gp-list > ul > .mx-listview-empty { display: none; } // the pages have their own empty states
+.gp-list > ul { list-style: none; margin: 0; padding: 0; }
+.mx-dataview.form-horizontal { margin: 0; }
+
+body:has(.scr-grid) { background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 32px 32px; }
+@media (max-width: 767px) { body:has(.bottom-nav) { padding-bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom)); } }
+
+.skip-link { position: fixed; left: 12px; top: -60px; z-index: 600; background: var(--primary); color: var(--primary-on); padding: 10px 16px; border-radius: var(--r-sm); font-weight: 700; text-decoration: none; }
+.skip-link:focus { top: 6px; }
+#main:focus, h1:focus, h2:focus, [data-gp-dialog]:focus { outline: none; }
+
+// A Mendix text box looks like the input of the design system.
+.form-group.mx-textbox, .form-group.mx-textarea { display: contents; }
+.form-group.mx-textbox > div, .form-group.mx-textarea > div { display: contents; }
+.form-group.mx-textbox.gp-prompt > div { display: block; position: relative; width: auto; padding: 0; float: none; }
+.gp-sr-label > label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.icon-btn { padding: 0; }
+.scrim-drawer { z-index: 290; }
+.mx-textbox input.form-control, .mx-textarea textarea.form-control { width: 100%; height: auto; min-height: 44px; background: var(--surface-highest); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 10px 12px; font-size: 14px; line-height: normal; color: inherit; outline: none; box-shadow: none; }
+.mx-textbox input.form-control:hover { background: var(--surface-bright); }
+.mx-textbox input.form-control:focus { border-color: var(--focus); }
+.grep .mx-textbox input.form-control, .grep .mx-textbox input.form-control:hover { background: transparent; border: 0; width: 100%; min-height: 0; padding: 1px 2px; font-size: 13px; line-height: 19.5px; border-radius: 0; }
+
+// Menu: the skeleton stays until the cards are there, so nothing jumps (US-034).
+main:has(.menu-wrap .pcard, .menu-wrap .menu-empty) .menu-loading, main:not(:has(.menu-wrap .pcard, .menu-wrap .menu-empty)) .menu-wrap { display: none; }
+.card-photo { cursor: pointer; }
+.error-link, .error-link:visited { color: inherit; text-decoration: none; }
+.error-link:hover, .error-link:focus-visible { text-decoration: underline; }
+.mx-listview-load-more, .mx-listview-loading { display: none; }
+.filters { display: flex; gap: 6px; flex-basis: 100%; }
+.search-row .grep { position: relative; padding-right: 44px; }
+.filter-toggle { position: absolute; right: 0; top: -1px; bottom: -1px; width: 44px; background: none; border: 0; color: var(--text-muted); cursor: pointer; }
+.filter-toggle:hover, .filter-toggle[aria-expanded=true] { color: var(--primary-light); }
+.filter-chip { min-height: 32px; padding: 0 10px; font-size: 12px; background: transparent; border: 1px solid var(--border); border-radius: var(--r-sm); color: var(--text-secondary); cursor: pointer; }
+.filter-chip.on { border-color: var(--primary); color: var(--primary-light); background: var(--surface-high); }
+@media (max-width: 767px) { .filter-chip { min-height: 44px; } }
+
+/* Rows of a list view are not siblings of each other, so the last row is found through its list item. */
+li:not(:last-child) > * .ing:last-child { border-bottom: 1px solid var(--border-subtle); }
+
+/* Form fields: a Mendix text box carries its own label, so label, prompt sign and error colour hang on the widget. */
+.gp-field > label, .gp-field > .control-label { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; color: var(--text-secondary); margin: 0; padding: 0; }
+.gp-field:not(.gp-no-star):has([aria-required="true"]) > label::after { content: ' *'; color: var(--error-text); }
+.gp-prompt > div::before { content: '>'; position: absolute; left: 12px; top: 11px; color: var(--primary-light); font-weight: 700; pointer-events: none; }
+.mx-textbox.gp-prompt input.form-control { padding-left: 28px; }
+.field.invalid .mx-textbox input.form-control { border-color: var(--error); }
+.linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--link, var(--primary-light)); cursor: pointer; }
+.linklike:hover { text-decoration: underline; }
+.linklike.t-small { font-size: 13px; line-height: 20px; }
+.exec-block > .btn { width: 100%; }
+
+/* Payment sheet and confirmation */
+.scrim-light { background: rgba(0, 0, 0, 0.4); }
+.h1-like { margin: 0.67em 0; }
+@keyframes gp-fill { from { width: 0; } to { width: 100%; } }
+.pay-progress > i { animation: gp-fill 3s linear forwards; }
+
+/* Tracking: the log keeps its newest line in view until the reader scrolls up (US-123). */
+.logbox.log-pinned { display: flex; flex-direction: column-reverse; }
+.map-hint { position: absolute; left: 12px; bottom: 10px; background: var(--surface-lowest); padding: 4px 8px; }
+.map-pin.courier { transition: left 1000ms linear, top 1000ms linear; }
+details.cost > summary { cursor: pointer; list-style: none; }
+details.cost > summary::-webkit-details-marker { display: none; }
+@media (prefers-reduced-motion: reduce) { .map-pin.courier { transition: none; } }
+.connection-lost { padding: 8px 16px; text-align: center; background: var(--error-container, #3b1d1f); color: var(--error-text); font-size: 13px; border-bottom: 1px solid var(--error); }
+
+/* The platform's own error dialog never shows; gitpizza.js opens the error page or shows a message instead (US-289). */
+.mx-dialog, .mx-dialog-backdrop, .mx-underlay { display: none !important; }
+
+// There are no accounts: the sign-in window of the platform never shows, also when no session can be made (US-289).
+.mx-login, .mx-login ~ .mx-underlay, .mx-underlay:has(~ .mx-login) { display: none !important; }
