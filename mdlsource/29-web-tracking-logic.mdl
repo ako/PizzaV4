@@ -6,6 +6,9 @@ CREATE OR MODIFY PERSISTENT ENTITY "Web"."LookupFailure" (
   "FailedAt": DateTime
 )
 INDEX ("FailedAt");
+/** Acceptance test of the error page (US-282): when true, the address /p/order/fail-on-purpose fails on the server. */
+CREATE OR MODIFY CONSTANT "Web"."FailureTest" (Type: Boolean, DefaultValue: false);
+
 CREATE OR MODIFY ASSOCIATION "Web"."LookupFailure_Visitor" FROM "Web"."LookupFailure" TO "System"."User";
 
 CREATE OR MODIFY NON-PERSISTENT ENTITY "Web"."LookupView" (
@@ -52,6 +55,15 @@ BEGIN
   CHANGE $View ("ActionMessage" = $Objection) REFRESH;
 END;
 
+/** Failed searches count for ten minutes; an hour later they are gone. */
+CREATE OR MODIFY MICROFLOW "Web"."RemoveOldLookupFailures" () FOLDER 'Lookup'
+BEGIN
+  DECLARE $Before DateTime = subtractHours([%CurrentDateTime%], 1);
+  RETRIEVE $Failures FROM "Web"."LookupFailure" WHERE ["FailedAt" < $Before];
+  DELETE $Failures;
+END;
+CREATE OR MODIFY SCHEDULED EVENT "Web"."LookupCleanup" (Microflow: "Web"."RemoveOldLookupFailures", Repeat: Minutely, Multiplier: 30, TimeZone: Server, Enabled: true, OnOverlap: SkipNext);
+
 /** Whether this visitor failed five times within ten minutes, less than ten minutes ago (BR-TRK-19). */
 CREATE OR MODIFY MICROFLOW "Web"."IsLookupBlocked" () RETURNS Boolean AS $IsBlocked FOLDER 'Lookup'
 BEGIN
@@ -71,7 +83,7 @@ END;
 CREATE OR MODIFY MICROFLOW "Web"."FindOrderByNumber" ($NumberText: String, $Email: String) RETURNS "Orders"."CustomerOrder" AS $Order FOLDER 'Lookup'
 BEGIN
   DECLARE $Digits String = replaceAll($NumberText, '[^0-9]', '');
-  IF length($Digits) > 9 THEN
+  IF $Digits = '' or length($Digits) > 9 THEN
     RETURN empty;
   END IF;
   DECLARE $OrderNumber Integer = parseInteger($Digits);
@@ -203,6 +215,10 @@ END;
 /** The receipt of the order behind a tracking token. */
 CREATE OR MODIFY MICROFLOW "Web"."GetReceipt" ($Token: String) RETURNS "Web"."ReceiptView" AS $View FOLDER 'Receipt'
 BEGIN
+  IF @Web.FailureTest and $Token = 'fail-on-purpose' THEN
+    @caption 'Not a number: this fails'
+    DECLARE $Failure Integer = parseInteger('segmentation fault');
+  END IF;
   $OrderView = CALL MICROFLOW "Web"."GetOrderView" (Token = $Token);
   $View = CREATE "Web"."ReceiptView" ("Web"."ReceiptView_OrderView" = $OrderView);
   $Order = CALL MICROFLOW "Web"."FindOrderByToken" (Token = $Token);

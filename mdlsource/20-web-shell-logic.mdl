@@ -58,6 +58,7 @@ $$;
 /** Loads the app again from its home page; used after the demo data was reset. */
 CREATE OR MODIFY JAVASCRIPT ACTION "Web"."RestartVisit" FOLDER 'Browser' (Message: String NOT NULL) RETURNS Boolean PLATFORM Web AS $$
     sessionStorage.setItem("gp-notice", message);
+    localStorage.removeItem("gp-cart");
     window.location.assign("/");
     return true;
 $$;

@@ -11,11 +11,12 @@ const { takePicture, HEIGHTS } = require('./picture');
   const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(pages);
   const browser = await chromium.launch();
   for (const name of names) {
-    const { url, widths, hide, remove, part, ready } = pages[name];
+    const { url, widths, hide, remove, part, ready, steps } = pages[name];
     for (const width of widths) {
       const context = await browser.newContext({ viewport: { width, height: HEIGHTS[width] }, timezoneId: 'America/Los_Angeles', locale: 'en-US', reducedMotion: 'reduce' });
       const page = await context.newPage();
       await page.goto(`${base}/${url}`, { waitUntil: 'networkidle' });
+      if (steps) await steps(page);
       if (ready) await page.getByText(ready).first().waitFor({ timeout: 40_000 });
       await page.waitForTimeout(800);
       fs.writeFileSync(path.join(__dirname, '../reference', `${name}-${width}.png`), await takePicture(page, { hide, remove, part }));

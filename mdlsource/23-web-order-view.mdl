@@ -150,21 +150,21 @@ BEGIN
 END;
 
 /** One stage of the pipeline: icon, name, plain name and state. */
-CREATE OR MODIFY MICROFLOW "Web"."WriteStageHtml" ($Index: Integer, $Current: Integer, $IsCompleted: Boolean, $IsCancelled: Boolean, $Icon: String, $Label: String, $Plain: String) RETURNS String AS $Html FOLDER 'Order view'
+CREATE OR MODIFY MICROFLOW "Web"."WriteStageHtml" ($Index: Integer, $Current: Integer, $IsCompleted: Boolean, $IsCancelled: Boolean, $Icon: String, $Label: String, $Plain: String, $ReachedAt: DateTime) RETURNS String AS $Html FOLDER 'Order view'
 BEGIN
   DECLARE $IsDone Boolean = $IsCompleted or $Index < $Current;
   DECLARE $IsCurrent Boolean = not($IsCompleted) and $Index = $Current;
-  RETURN '<div class="pipe-step ' + (if $IsDone then 'done' else if $IsCurrent then (if $IsCancelled then 'current failed' else 'current') else '') + '" role="listitem"' + (if $IsCurrent then ' aria-current="step"' else '') + '><span class="node"><span class="ms" aria-hidden="true">' + (if $IsDone then 'check' else $Icon) + '</span></span><div><div class="lbl">' + toString($Index + 1) + '. ' + $Label + '</div><div class="sub">' + $Plain + (if $IsCurrent and $IsCancelled then ' · rolled back' else '') + '</div></div></div>';
+  RETURN '<div class="pipe-step ' + (if $IsDone then 'done' else if $IsCurrent then (if $IsCancelled then 'current failed' else 'current') else '') + '" role="listitem"' + (if $IsDone and $ReachedAt != empty then ' title="Reached at ' + formatDateTime($ReachedAt, 'HH:mm') + '"' else '') + (if $IsCurrent then ' aria-current="step"' else '') + '><span class="node"><span class="ms" aria-hidden="true">' + (if $IsDone then 'check' else $Icon) + '</span></span><div><div class="lbl">' + toString($Index + 1) + '. ' + $Label + '</div><div class="sub">' + $Plain + (if $IsCurrent and $IsCancelled then ' · rolled back' else '') + (if $IsDone and $ReachedAt != empty then '<span class="sr-only"> at ' + formatDateTime($ReachedAt, 'HH:mm') + '</span>' else '') + '</div></div></div>';
 END;
 
 /** The five stages of an order as the stepper of the tracking page. */
-CREATE OR MODIFY MICROFLOW "Web"."WritePipelineHtml" ($IsDelivery: Boolean, $IsOnTheWay: Boolean, $Current: Integer, $IsCompleted: Boolean, $IsCancelled: Boolean) RETURNS String AS $Html FOLDER 'Order view'
+CREATE OR MODIFY MICROFLOW "Web"."WritePipelineHtml" ($Order: "Orders"."CustomerOrder", $IsDelivery: Boolean, $IsOnTheWay: Boolean, $Current: Integer, $IsCompleted: Boolean, $IsCancelled: Boolean) RETURNS String AS $Html FOLDER 'Order view'
 BEGIN
-  $Queued = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 0, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = 'inventory_2', Label = 'QUEUED', Plain = 'Order received');
-  $Baking = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 1, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = 'local_pizza', Label = 'BAKING', Plain = 'In the oven');
-  $Qa = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 2, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = 'fact_check', Label = 'QA_CHECK', Plain = 'Quality check');
-  $Dispatch = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 3, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = if $IsDelivery then 'local_shipping' else 'storefront', Label = if $IsDelivery then 'DISPATCH' else 'READY_TO_PULL', Plain = if not($IsDelivery) then 'Ready for pickup' else if $IsOnTheWay then 'Courier on the way' else 'Waiting for courier');
-  $Done = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 4, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = 'done_all', Label = if $IsDelivery then 'DEPLOYED' else 'PULLED', Plain = if $IsDelivery then 'Delivered' else 'Picked up');
+  $Queued = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 0, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = 'inventory_2', Label = 'QUEUED', Plain = 'Order received', ReachedAt = $Order/"QueuedAt");
+  $Baking = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 1, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = 'local_pizza', Label = 'BAKING', Plain = 'In the oven', ReachedAt = $Order/"BakingStartedAt");
+  $Qa = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 2, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = 'fact_check', Label = 'QA_CHECK', Plain = 'Quality check', ReachedAt = $Order/"QaStartedAt");
+  $Dispatch = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 3, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = if $IsDelivery then 'local_shipping' else 'storefront', Label = if $IsDelivery then 'DISPATCH' else 'READY_TO_PULL', Plain = if not($IsDelivery) then 'Ready for pickup' else if $IsOnTheWay then 'Courier on the way' else 'Waiting for courier', ReachedAt = $Order/"ReadyAt");
+  $Done = CALL MICROFLOW "Web"."WriteStageHtml" (Index = 4, Current = $Current, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled, Icon = 'done_all', Label = if $IsDelivery then 'DEPLOYED' else 'PULLED', Plain = if $IsDelivery then 'Delivered' else 'Picked up', ReachedAt = $Order/"CompletedAt");
   RETURN $Queued + $Baking + $Qa + $Dispatch + $Done + '<i class="fill" style="width:' + (if $IsCompleted then '80' else toString(max(0, $Current) * 20)) + '%"></i>';
 END;
 
@@ -228,7 +228,7 @@ BEGIN
   DECLARE $Stage Integer = if $IsCancelled and $Order/"QueuedAt" != empty then 0 else $Style/"Stage";
   DECLARE $Percent Integer = if $IsBaking then floor(100 * $Timing/"StageProgress") else if $IsOnTheWay then $Order/"RouteProgressPercent" else empty;
   $StageText = CALL MICROFLOW "Web"."DescribeStage" (Order = $Order, Percent = $Percent, Courier = $Courier);
-  $Pipeline = CALL MICROFLOW "Web"."WritePipelineHtml" (IsDelivery = $View/"IsDelivery", IsOnTheWay = $IsOnTheWay, Current = $Stage, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled);
+  $Pipeline = CALL MICROFLOW "Web"."WritePipelineHtml" (Order = $Order, IsDelivery = $View/"IsDelivery", IsOnTheWay = $IsOnTheWay, Current = $Stage, IsCompleted = $IsCompleted, IsCancelled = $IsCancelled);
   $MiniPipeline = CALL MICROFLOW "Web"."WriteMiniPipelineHtml" (IsDelivery = $View/"IsDelivery", Current = $Stage, IsCompleted = $IsCompleted, BakePercent = if $IsBaking then $Percent else empty);
   CHANGE $View (
     "StatusKey" = getKey($Status), "StatusLabel" = $Style/"Label", "StatusPlain" = getCaption($Status), "StatusClass" = $Style/"CssClass",

@@ -199,6 +199,7 @@ CREATE OR MODIFY SNIPPET "Web"."TrackMap" FOLDER 'Tracking' (Params: ($View: "We
           }
           htmlelement divMapPin_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'map-pin dest') {
             attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'left:78%;top:26%')
+            attribute a2 (attributeName: 'title', attributeValueType: 'expression', attributeValueExpression: $View/DestinationAddress)
             tagcontentcontainer c {
               htmlelement spanMk (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md">location_on</span>', Class: 'mk') {
                 attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
@@ -206,6 +207,11 @@ CREATE OR MODIFY SNIPPET "Web"."TrackMap" FOLDER 'Tracking' (Params: ($View: "We
               htmlelement spanNm (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'nm') {
                 tagcontentcontainer c {
                   DYNAMICTEXT text_2 (Content: '{1}', ContentParams: ({1} = $View/DestinationText))
+                }
+              }
+              htmlelement spanSrOnly (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'sr-only') {
+                tagcontentcontainer c {
+                  DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $View/DestinationAddress))
                 }
               }
             }
@@ -220,14 +226,14 @@ CREATE OR MODIFY SNIPPET "Web"."TrackMap" FOLDER 'Tracking' (Params: ($View: "We
                 tagcontentcontainer c {
                   htmlelement spanMs (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'ms md') {
                     tagcontentcontainer c {
-                      DYNAMICTEXT text_3 (Content: '{1}', ContentParams: ({1} = $View/CourierIcon))
+                      DYNAMICTEXT text_4 (Content: '{1}', ContentParams: ({1} = $View/CourierIcon))
                     }
                   }
                 }
               }
               htmlelement spanNm_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'nm') {
                 tagcontentcontainer c {
-                  DYNAMICTEXT text_4 (Content: '{1}', ContentParams: ({1} = $View/CourierHandle))
+                  DYNAMICTEXT text_5 (Content: '{1}', ContentParams: ({1} = $View/CourierHandle))
                 }
               }
             }
@@ -242,12 +248,12 @@ CREATE OR MODIFY SNIPPET "Web"."TrackMap" FOLDER 'Tracking' (Params: ($View: "We
               }
               htmlelement divTPriceLg (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-price-lg c-green') {
                 tagcontentcontainer c {
-                  DYNAMICTEXT text_5 (Content: '{1}', ContentParams: ({1} = $View/CountdownText))
+                  DYNAMICTEXT text_6 (Content: '{1}', ContentParams: ({1} = $View/CountdownText))
                 }
               }
               htmlelement divTMicro_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-micro c-muted', Visible: $View/IsCountingDown) {
                 tagcontentcontainer c {
-                  DYNAMICTEXT text_6 (Content: '~{1} · demo time', ContentParams: ({1} = $View/ClockText))
+                  DYNAMICTEXT text_7 (Content: '~{1} · demo time', ContentParams: ({1} = $View/ClockText))
                 }
               }
             }
@@ -260,7 +266,7 @@ CREATE OR MODIFY SNIPPET "Web"."TrackMap" FOLDER 'Tracking' (Params: ($View: "We
               htmlelement div_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
                 attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'font-weight:700')
                 tagcontentcontainer c {
-                  DYNAMICTEXT text_7 (Content: '{1}', ContentParams: ({1} = $View/DistanceText))
+                  DYNAMICTEXT text_8 (Content: '{1}', ContentParams: ({1} = $View/DistanceText))
                 }
               }
             }
@@ -274,7 +280,7 @@ CREATE OR MODIFY SNIPPET "Web"."TrackMap" FOLDER 'Tracking' (Params: ($View: "We
             tagcontentcontainer c {
               htmlelement spanMs_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'container', Class: 'ms') {
                 tagcontentcontainer c {
-                  DYNAMICTEXT text_8 (Content: '{1}', ContentParams: ({1} = $View/CourierIcon))
+                  DYNAMICTEXT text_9 (Content: '{1}', ContentParams: ({1} = $View/CourierIcon))
                 }
               }
             }
@@ -284,12 +290,12 @@ CREATE OR MODIFY SNIPPET "Web"."TrackMap" FOLDER 'Tracking' (Params: ($View: "We
               htmlelement div_5 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
                 attribute a1 (attributeName: 'style', attributeValueType: 'template', attributeValueTemplate: 'font-weight:700')
                 tagcontentcontainer c {
-                  DYNAMICTEXT text_9 (Content: '{1}', ContentParams: ({1} = $View/CourierHandle))
+                  DYNAMICTEXT text_10 (Content: '{1}', ContentParams: ({1} = $View/CourierHandle))
                 }
               }
               htmlelement divTSmall (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 't-small c-muted') {
                 tagcontentcontainer c {
-                  DYNAMICTEXT text_10 (Content: '{1}', ContentParams: ({1} = $View/CourierDetails))
+                  DYNAMICTEXT text_11 (Content: '{1}', ContentParams: ({1} = $View/CourierDetails))
                 }
               }
             }

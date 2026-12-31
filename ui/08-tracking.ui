@@ -60,9 +60,10 @@ open CREATE OR MODIFY SNIPPET "Web"."TrackMap" FOLDER 'Tracking' (Params: ($View
     div.map-well(style="border-radius:0")
       img.map-base(src="/img/illustrations/map-sf-dark.jpg" alt="")
       div.map-pin.store(style="left:28%;top:66%") <span class="mk"><span class="ms md" aria-hidden="true">local_pizza</span></span><span class="nm">MISSION_KITCHEN</span>
-      div.map-pin.dest(style="left:78%;top:26%")
+      div.map-pin.dest(style="left:78%;top:26%" title={$View/DestinationAddress})
         span.mk(aria-hidden="true") <span class="ms md">location_on</span>
         span.nm {$View/DestinationText}
+        span.sr-only {$View/DestinationAddress}
       div.t-micro.c-muted.map-hint(:if={$View/HasMapHint}) The live map starts when the courier picks up your order.
       div.map-pin.courier(:if={$View/HasCourierMarker} style={$View/CourierMarkerStyle})
         span.mk(aria-hidden="true")

@@ -118,7 +118,10 @@ BEGIN
   SET $All = $All + (if $Form/"PhoneError" = '' then '' else $Form/"PhoneError" + '|');
   SET $All = $All + (if $Form/"PaymentError" = '' then '' else $Form/"PaymentError" + '|');
   DECLARE $ErrorCount Integer = length(replaceAll($All, '[^|]', ''));
-  CHANGE $Form ("ErrorCount" = $ErrorCount, "ErrorSummary" = if $ErrorCount = 0 then '' else replaceAll(substring($All, 0, length($All) - 1), '\|', ' · '));
+  $Safe = CALL MICROFLOW "Store"."EscapeHtml" (Text = if $ErrorCount = 0 then '' else substring($All, 0, length($All) - 1));
+  @caption 'A message that begins with the name of a field leads to it'
+  DECLARE $Linked String = replaceAll($Safe, '(^|\|)([A-Z][A-Z0-9_]+)( [^|]*)', '$1<a class="error-link" href="#$2">$2$3</a>');
+  CHANGE $Form ("ErrorCount" = $ErrorCount, "ErrorSummary" = replaceAll($Linked, '\|', ' · '));
 END;
 
 /** Checks everything the guest typed or chose on the checkout page (BR-DATA-06 to BR-DATA-08). */

@@ -28,6 +28,8 @@ body:has(.scr-grid) { background-image: linear-gradient(var(--grid) 1px, transpa
 // Menu: the skeleton stays until the cards are there, so nothing jumps (US-034).
 main:has(.menu-wrap .pcard, .menu-wrap .menu-empty) .menu-loading, main:not(:has(.menu-wrap .pcard, .menu-wrap .menu-empty)) .menu-wrap { display: none; }
 .card-photo { cursor: pointer; }
+.error-link, .error-link:visited { color: inherit; text-decoration: none; }
+.error-link:hover, .error-link:focus-visible { text-decoration: underline; }
 .mx-listview-load-more, .mx-listview-loading { display: none; }
 .filters { display: flex; gap: 6px; flex-basis: 100%; }
 .search-row .grep { position: relative; padding-right: 44px; }

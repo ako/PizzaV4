@@ -3,7 +3,14 @@ const phone = 390, tablet = 800, desktop = 1440;
 const all = [desktop, tablet, phone];
 // What the simulation decides: which kitchen lines there are, how far the order is, who brings it.
 const liveTracking = ['.logbox', '.stage-detail', '.map-pin.courier', '.eta-row', '.courier'];
-const liveConfirmation = ['.tile:nth-child(1) .t-price-lg', '.tile:nth-child(2) .c-green', '.t-body-long strong', 'input'];
+const liveConfirmation = ['.tile:nth-child(1) .t-price-lg', '.tile:nth-child(2) .c-green', 'input'];
+/** Fails twice more with the card without funds, as the test in the app does. */
+const failThreeTimes = async (page) => {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    await page.getByRole('radio', { name: /9995/ }).click({ timeout: 15_000 });
+    await page.getByRole('button', { name: /^Retry payment/ }).click();
+  }
+};
 module.exports = {
   // The figures are live. The remark "Values shown are an example." is not true for the app, which shows real figures.
   'home': { url: 'SCR-01-home.html', widths: all, hide: ['.kpi .v', '.kpi .px', '.kpi .sub', '.kpi .units'], remove: ['.kpis + p'] },
@@ -26,7 +33,7 @@ module.exports = {
   'checkout-pickup': { url: 'SCR-06-checkout.html?state=pickup', widths: [desktop, phone], hide: ['.co > div > section:nth-child(2) p'] },
   'payment-processing': { url: 'SCR-07-payment-sheet.html?state=processing', widths: [desktop, phone], part: '.modal' },
   'payment-declined': { url: 'SCR-07-payment-sheet.html?state=declined', widths: [desktop, phone], part: '.modal', ready: 'ERROR 402 // PAYMENT_FAILED' },
-  'payment-third-failure': { url: 'SCR-07-payment-sheet.html?state=third', widths: [desktop, phone], part: '.modal', ready: 'ROLLED_BACK //' },
+  'payment-third-failure': { url: 'SCR-07-payment-sheet.html?state=declined', widths: [desktop, phone], part: '.modal', ready: 'ROLLED_BACK //', steps: failThreeTimes },
   'confirmation-pickup': { url: 'SCR-08-order-confirmation.html?state=pickup', widths: [desktop], part: '.modal', hide: liveConfirmation },
   'confirmation': { url: 'SCR-08-order-confirmation.html?state=default', widths: [desktop, phone], part: '.modal', hide: liveConfirmation },
   'tracking-QUEUED': { url: 'SCR-09-order-tracking.html?state=QUEUED', widths: [desktop, phone], hide: liveTracking },
@@ -40,10 +47,10 @@ module.exports = {
   'tracking-READY_FOR_PICKUP': { url: 'SCR-09-order-tracking.html?state=READY_FOR_PICKUP', widths: [desktop, phone], hide: liveTracking },
   'tracking-PICKED_UP': { url: 'SCR-09-order-tracking.html?state=PICKED_UP', widths: [desktop, phone], hide: liveTracking },
   'tracking-invalid': { url: 'SCR-09-order-tracking.html?state=invalid', widths: [desktop, phone] },
-  'lookup': { url: 'SCR-10-track-order-lookup.html?state=empty', widths: all },
-  'lookup-not-found': { url: 'SCR-10-track-order-lookup.html?state=not-found', widths: [desktop, phone] },
+  'lookup': { url: 'SCR-10-track-order-lookup.html?state=empty', widths: all, remove: ['.panel ~ p.t-small.c-muted.mt-16'] },
+  'lookup-not-found': { url: 'SCR-10-track-order-lookup.html?state=not-found', widths: [desktop, phone], remove: ['.panel ~ p.t-small.c-muted.mt-16'] },
   'receipt-completed': { url: 'SCR-13-order-detail-and-receipt.html?state=completed', widths: all },
   'receipt-cancelled': { url: 'SCR-13-order-detail-and-receipt.html?state=cancelled', widths: [desktop, phone] },
-  'not-found': { url: 'SCR-40-not-found.html?what=/p/not-found', widths: all },
+  'not-found': { url: 'SCR-40-not-found.html?what=/p/account/orders', widths: all },
   'unexpected-error': { url: 'SCR-41-unexpected-error.html', widths: all },
 };

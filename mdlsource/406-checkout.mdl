@@ -633,7 +633,10 @@ CREATE OR MODIFY SNIPPET "Web"."CheckoutContent" FOLDER 'Checkout' (Params: ($Vi
               DYNAMICTEXT text (Content: 'Lint failed: {1} env variables need attention.', ContentParams: ({1} = toString($Form/ErrorCount)))
             }
           }
-          DYNAMICTEXT text_2 (Content: ' {1}', ContentParams: ({1} = $Form/ErrorSummary))
+          htmlelement div_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '| ') {
+          }
+          htmlelement span (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: '{1}', tagContentHTMLParams: ({1} = $Form/ErrorSummary)) {
+          }
         }
       }
     }
@@ -643,14 +646,14 @@ CREATE OR MODIFY SNIPPET "Web"."CheckoutContent" FOLDER 'Checkout' (Params: ($Vi
       htmlelement spanMs_2 (tagName: 'span', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'block', Class: 'ms') {
         attribute a1 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
       }
-      htmlelement div_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+      htmlelement div_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
         tagcontentcontainer c {
-          DYNAMICTEXT text_3 (Content: 'Some items in your manifest are no longer available. ')
+          DYNAMICTEXT text_2 (Content: 'Some items in your manifest are no longer available. ')
           htmlelement buttonLinklike (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'Review the cart', Class: 'linklike') {
             attribute a1 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
             event e1 (eventName: 'onClick', eventAction: CALL NANOFLOW Web.OnShowCart(), eventStopPropagation: true, eventPreventDefault: true)
           }
-          DYNAMICTEXT text_4 (Content: ' to continue.')
+          DYNAMICTEXT text_3 (Content: ' to continue.')
         }
       }
     }
@@ -693,13 +696,13 @@ CREATE OR MODIFY SNIPPET "Web"."CheckoutContent" FOLDER 'Checkout' (Params: ($Vi
   }
   htmlelement divPhoneExec (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'phone-exec') {
     tagcontentcontainer c {
-      htmlelement div_3 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
+      htmlelement div_4 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container') {
         tagcontentcontainer c {
           htmlelement divTMicro_2 (tagName: 'div', tagUseRepeat: false, tagContentMode: 'innerHTML', tagContentHTML: 'EXEC_TOTAL', Class: 't-micro c-muted') {
           }
           htmlelement divPrice (tagName: 'div', tagUseRepeat: false, tagContentMode: 'container', Class: 'price') {
             tagcontentcontainer c {
-              DYNAMICTEXT text_5 (Content: '{1}', ContentParams: ({1} = $Cart/TotalText))
+              DYNAMICTEXT text_4 (Content: '{1}', ContentParams: ({1} = $Cart/TotalText))
             }
           }
         }

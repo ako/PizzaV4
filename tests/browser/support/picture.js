@@ -12,7 +12,7 @@ function fixValues() {
   const rules = [
     [/MX-\d{4}/g, 'MX-1000'],
     [/#[0-9a-f]{7}\b/g, '#0000000'],
-    [/txn_sim_[0-9a-f]+/g, 'txn_sim_000000000000'],
+    [/(txn|rfd)_sim_[0-9a-f]+/g, '$1_sim_000000000000'],
     [/ERR-\d{8}-\d{6}-[0-9A-F]{4}/g, 'ERR-20260101-000000-0000'],
     [/\b20\d\d-\d\d-\d\d\b/g, '2026-01-01'],
     [/\b\d\d:\d\d:\d\d\b/g, '00:00:00'],
@@ -26,6 +26,7 @@ function fixValues() {
     for (const [pattern, value] of rules) text = text.replace(pattern, value);
     if (text !== node.nodeValue) node.nodeValue = text;
   }
+  for (const position of document.querySelectorAll('[role=dialog] .t-body-long strong')) position.textContent = '1'; // in the build queue
   if (document.activeElement) document.activeElement.blur();
 }
 

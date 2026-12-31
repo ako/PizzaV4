@@ -18,6 +18,7 @@ import { Big } from "big.js";
 export async function RestartVisit(message) {
 	// BEGIN USER CODE
 	sessionStorage.setItem("gp-notice", message);
+	localStorage.removeItem("gp-cart");
 	window.location.assign("/");
 	return true;
 	// END USER CODE

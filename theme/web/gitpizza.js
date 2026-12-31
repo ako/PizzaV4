@@ -94,6 +94,55 @@
     }
   }
 
+  /* A message under a field belongs to that field for a screen reader too (US-284). */
+  var messageCount = 0;
+  function linkMessages() {
+    document.querySelectorAll(".field input, .field textarea").forEach(function (input) {
+      var message = input.closest(".field").querySelector(".field-error");
+      if (message && !message.id) message.id = "field-message-" + (messageCount += 1);
+      if (message && input.getAttribute("aria-describedby") !== message.id) {
+        input.setAttribute("aria-describedby", message.id);
+        input.setAttribute("aria-invalid", "true");
+      } else if (!message && /^field-message-/.test(input.getAttribute("aria-describedby"))) {
+        input.removeAttribute("aria-describedby");
+        input.removeAttribute("aria-invalid");
+      }
+    });
+  }
+  new MutationObserver(linkMessages).observe(document.documentElement, { childList: true, subtree: true });
+
+  /* A message in the summary of a form leads to its field. */
+  document.addEventListener("click", function (event) {
+    var link = event.target.closest && event.target.closest(".error-link");
+    if (!link) return;
+    event.preventDefault();
+    var name = link.getAttribute("href").slice(1);
+    var label = Array.from(document.querySelectorAll(".field label")).find(function (one) { return one.textContent.trim().indexOf(name) === 0; });
+    var input = label && label.closest(".field").querySelector("input");
+    if (input) input.focus();
+  });
+
+  /* The size of the cart is remembered between visits. When a visit starts with an empty cart that was not
+     empty before, the session has expired (TXT-ERR-20, BR-ERR-11). */
+  var isCartKnown = false;
+  function watchCart() {
+    var button = document.querySelector(".header-tools .icon-btn[aria-label^='Cart']");
+    if (!button) return;
+    var count = Number(button.getAttribute("aria-label").match(/\d+/));
+    if (!isCartKnown && count === 0 && Number(localStorage.getItem("gp-cart")) > 0) {
+      toast("Your session expired. Your manifest was cleared.", "info");
+    }
+    isCartKnown = true;
+    var isPaid = /^\/p\/(confirmed|track)\//.test(currentPath()); // the header of a paid order may still show the old number
+    if (Number(localStorage.getItem("gp-cart")) !== count) localStorage.setItem("gp-cart", isPaid ? 0 : count);
+  }
+  setInterval(watchCart, 1000);
+
+  /* While the client starts, the address of a page is still behind the #. */
+  function currentPath() {
+    return location.hash.indexOf("#/") === 0 ? "/p" + location.hash.slice(1) : location.pathname;
+  }
+
   /* ERR-20261105-184233-7F3A: time of the error and four random characters (BR-ERR-02). */
   function newIncidentId() {
     var stamp = new Date().toLocaleString("sv-SE", { timeZone: "America/Los_Angeles" }).replace(/[-:]/g, "").replace(" ", "-");
@@ -101,8 +150,8 @@
     return "ERR-" + stamp + "-" + random;
   }
   function showFailure() {
-    if (location.pathname.indexOf("/p/error/") === 0) return;
-    sessionStorage.setItem("gp-failed-page", location.pathname);
+    if (currentPath().indexOf("/p/error/") === 0) return;
+    sessionStorage.setItem("gp-failed-page", currentPath());
     location.assign("/p/error/" + newIncidentId());
   }
 
@@ -152,5 +201,5 @@
     if (more) more.closest(".trace").classList.remove("collapsed");
   });
 
-  window.gitPizza = { toast: toast, reportRefresh: reportRefresh, firstPath: location.pathname, firstLength: history.length };
+  window.gitPizza = { toast: toast, reportRefresh: reportRefresh, firstPath: currentPath(), firstLength: history.length };
 })();
