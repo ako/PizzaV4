@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<widget id="gitpizza.widget.livepulse.LivePulse" pluginWidget="true" needsEntityContext="true" offlineCapable="true" supportedPlatform="Web"
+        xmlns="http://www.mendix.com/widget/1.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mendix.com/widget/1.0/ ../node_modules/mendix/custom_widget.xsd">
+    <name>Live Pulse</name>
+    <description>Runs an action on a fixed interval while the page is open. Pauses in a background tab and fires at once when the tab becomes visible.</description>
+    <icon/>
+    <properties>
+        <propertyGroup caption="General">
+            <property key="intervalMs" type="integer" defaultValue="5000"><caption>Interval (ms)</caption><description/></property>
+            <property key="runOnLoad" type="boolean" defaultValue="false"><caption>Run on load</caption><description>Also run the action once when the widget is shown</description></property>
+            <property key="active" type="expression" defaultValue="true" required="false"><caption>Active</caption><description>The timer only runs while this is true</description><returnType type="Boolean"/></property>
+            <property key="onPulse" type="action" required="false"><caption>On pulse</caption><description/></property>
+        </propertyGroup>
+    </properties>
+</widget>

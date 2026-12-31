@@ -1,0 +1,229 @@
+mdl 1;
+-- Orders: creation from a cart, payment attempts, status transitions, cancellation and refund (order-lifecycle T-01..T-09).
+
+/** The checkout form of one session: contact, address and payment choice, plus the message under each field. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Orders"."CheckoutForm" (
+  "ContactName": String(80), "ContactEmail": String(254), "ContactPhone": String(20),
+  "AddressLine1": String(80), "AddressLine2": String(80), "City": String(40), "State": String(2), "Zip": String(5), "DeliveryNotes": String(140),
+  "PaymentMethod": Enumeration("Sales"."PaymentMethod") DEFAULT "CARD",
+  "TestCard": Enumeration("Sales"."TestCard") DEFAULT "VISA_4242",
+  "NameError": String(200), "EmailError": String(200), "PhoneError": String(200),
+  "AddressLine1Error": String(200), "CityError": String(200), "StateError": String(200), "ZipError": String(200), "PaymentError": String(200),
+  "ErrorCount": Integer DEFAULT 0,
+  "Message": String(200),
+  "ZoneInfo": String(200),
+  "CanPlaceOrder": Boolean DEFAULT false
+);
+
+/** The next free order number. */
+CREATE OR MODIFY JAVA ACTION "Orders"."NextOrderNumber" FOLDER 'Order' () RETURNS Integer AS $OrderNumber
+AS $$
+import simulation.SimulationClock;
+return (long) SimulationClock.nextOrderNumber(getContext());
+$$;
+
+/** Adds a line to the order's log. */
+CREATE OR MODIFY MICROFLOW "Orders"."AddLog" ($Order: "Orders"."CustomerOrder", $Level: Enumeration("Orders"."LogLevel"), $Tag: String, $Message: String, $IsCustomerVisible: Boolean) FOLDER 'History'
+BEGIN
+  RETRIEVE $Last FROM "Orders"."OrderLogEntry" WHERE ["Orders"."OrderLogEntry_CustomerOrder" = $Order] SORT BY "Seq" DESC FIRST;
+  $Entry = CREATE "Orders"."OrderLogEntry" (
+    "LoggedAt" = [%CurrentDateTime%], "Level" = $Level, "Tag" = $Tag, "Message" = $Message, "IsCustomerVisible" = $IsCustomerVisible,
+    "Seq" = if $Last = empty then 1 else $Last/"Seq" + 1, "Orders"."OrderLogEntry_CustomerOrder" = $Order) COMMIT;
+END;
+
+/** Moves an order to another status and records it: time, timer restart, audit trail and server log line. Every status change goes through here (BR-ORD-01, BR-ORD-02). */
+CREATE OR MODIFY MICROFLOW "Orders"."ApplyTransition" ($Order: "Orders"."CustomerOrder", $ToStatus: Enumeration("Orders"."OrderStatus"), $ActorType: Enumeration("Orders"."ActorType"), $ActorName: String, $Reason: String) FOLDER 'History'
+BEGIN
+  DECLARE $FromKey String = if $Order/"Status" = empty then 'NEW' else getKey($Order/"Status");
+  RETRIEVE $Last FROM "Orders"."OrderStatusChange" WHERE ["Orders"."OrderStatusChange_CustomerOrder" = $Order] SORT BY "Seq" DESC FIRST;
+  $Change = CREATE "Orders"."OrderStatusChange" (
+    "FromStatus" = $Order/"Status", "ToStatus" = $ToStatus, "ChangedAt" = [%CurrentDateTime%], "ActorType" = $ActorType, "ActorName" = $ActorName,
+    "Reason" = $Reason, "Seq" = if $Last = empty then 1 else $Last/"Seq" + 1, "Orders"."OrderStatusChange_CustomerOrder" = $Order);
+  CHANGE $Order ("Status" = $ToStatus, "StatusChangedAt" = [%CurrentDateTime%], "TimerProgress" = 0, "TimerAnchorAt" = [%CurrentDateTime%]) COMMIT;
+  COMMIT $Change;
+  LOG INFO NODE 'Simulation' 'ORDER MX-{1} {2} -> {3} by {4}' WITH ({1} = toString($Order/"OrderNumber"), {2} = $FromKey, {3} = getKey($ToStatus), {4} = $ActorName);
+END;
+
+/** Starts a payment attempt for the full order total (BR-ORD-05). */
+CREATE OR MODIFY MICROFLOW "Orders"."StartPaymentAttempt" ($Order: "Orders"."CustomerOrder", $Method: Enumeration("Sales"."PaymentMethod"), $TestCard: Enumeration("Sales"."TestCard")) RETURNS "Orders"."PaymentAttempt" AS $Attempt FOLDER 'Payment'
+BEGIN
+  RETRIEVE $Previous FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order] SORT BY "AttemptNumber" DESC FIRST;
+  $Attempt = CREATE "Orders"."PaymentAttempt" (
+    "AttemptNumber" = if $Previous = empty then 1 else $Previous/"AttemptNumber" + 1,
+    "Method" = $Method,
+    "TestCard" = if $Method = "Sales"."PaymentMethod"."CARD" then $TestCard else empty,
+    "Amount" = $Order/"Total", "Status" = "Orders"."PaymentAttemptStatus"."PROCESSING", "StartedAt" = [%CurrentDateTime%],
+    "Orders"."PaymentAttempt_CustomerOrder" = $Order) COMMIT;
+  RETURN $Attempt;
+END;
+
+/** Copies one cart line to the order as a snapshot with its modifiers (BR-DATA-03). */
+CREATE OR MODIFY MICROFLOW "Orders"."CopyLine" ($Order: "Orders"."CustomerOrder", $CartLine: "Sales"."CartLine") FOLDER 'Order'
+BEGIN
+  RETRIEVE $Product FROM $CartLine/"Sales"."CartLine_Product";
+  RETRIEVE $Size FROM $CartLine/"Sales"."CartLine_ProductSize";
+  $Line = CREATE "Orders"."OrderLine" (
+    "ProductCode" = $Product/"Code", "ProductName" = $Product/"Name", "RealWorldName" = $Product/"RealWorldName", "ModuleKey" = $Product/"ModuleKey", "ProductKind" = $Product/"Kind",
+    "SizeCode" = $Size/"SizeCode", "SizeLabel" = getCaption($Size/"SizeCode"), "Quantity" = $CartLine/"Quantity", "UnitPrice" = $CartLine/"UnitPrice", "LineTotal" = $CartLine/"LineTotal",
+    "Allergens" = $CartLine/"Allergens", "IsVegetarian" = $CartLine/"IsVegetarian", "IsVegan" = $CartLine/"IsVegan", "ModsText" = $CartLine/"ModsText", "SortOrder" = $CartLine/"SortOrder",
+    "Orders"."OrderLine_CustomerOrder" = $Order) COMMIT;
+  @caption 'Pizza?'
+  IF $Product/"Kind" != "Catalog"."ProductKind"."PIZZA" THEN
+    RETURN;
+  END IF;
+  $Modifiers = CREATE LIST OF "Orders"."OrderLineModifier";
+  $Defaults = CALL MICROFLOW "Catalog"."GetDefaultOptions" (Product = $Product);
+  $Options = CALL MICROFLOW "Sales"."GetLineOptions" (Line = $CartLine);
+  LOOP $Option IN $Options BEGIN
+    $Price = CALL MICROFLOW "Sales"."GetOptionPrice" (Option = $Option, Product = $Product, SizeCode = $Size/"SizeCode");
+    $IsDefault = CONTAINS $Option IN $Defaults;
+    $Modifier = CREATE "Orders"."OrderLineModifier" (
+      "ModifierType" = if $Option/"OptionGroup" = "Catalog"."OptionGroup"."CRUST" then "Orders"."ModifierType"."CRUST" else if $Option/"OptionGroup" = "Catalog"."OptionGroup"."SAUCE" then "Orders"."ModifierType"."SAUCE" else if $Option/"OptionGroup" = "Catalog"."OptionGroup"."CHEESE" then "Orders"."ModifierType"."CHEESE" else "Orders"."ModifierType"."ADD",
+      "SortOrder" = if $Option/"OptionGroup" = "Catalog"."OptionGroup"."CRUST" then 1 else if $Option/"OptionGroup" = "Catalog"."OptionGroup"."SAUCE" then 2 else if $Option/"OptionGroup" = "Catalog"."OptionGroup"."CHEESE" then 3 else 10 + $Option/"SortOrder",
+      "ModifierKey" = $Option/"OptionKey", "Name" = $Option/"Name", "Price" = $Price, "IsDefault" = $IsDefault, "Orders"."OrderLineModifier_OrderLine" = $Line);
+    ADD $Modifier TO $Modifiers;
+  END LOOP;
+  RETRIEVE $Removed FROM $CartLine/"Sales"."CartLine_RemovedIngredient";
+  LOOP $Ingredient IN $Removed BEGIN
+    $Removal = CREATE "Orders"."OrderLineModifier" ("ModifierType" = "Orders"."ModifierType"."REMOVE", "SortOrder" = 1000 + $Ingredient/"SortOrder", "ModifierKey" = $Ingredient/"Code", "Name" = $Ingredient/"Name", "Orders"."OrderLineModifier_OrderLine" = $Line);
+    ADD $Removal TO $Modifiers;
+  END LOOP;
+  COMMIT $Modifiers;
+END;
+
+/** T-01: turns a cart into an order in PAYMENT_PENDING with its first payment attempt. The cart keeps its lines until the payment succeeds (BR-ORD-07). */
+CREATE OR MODIFY MICROFLOW "Orders"."CreateOrder" ($Cart: "Sales"."Cart", $Form: "Orders"."CheckoutForm", $Source: Enumeration("Orders"."OrderSource")) RETURNS "Orders"."CustomerOrder" AS $Order FOLDER 'Order'
+BEGIN
+  $Settings = CALL MICROFLOW "Store"."GetStoreSettings" ();
+  DECLARE $IsDelivery Boolean = $Cart/"OrderType" = "Sales"."OrderType"."DELIVERY";
+  DECLARE $IsGuest Boolean = $Source = "Orders"."OrderSource"."GUEST";
+  DECLARE $FormZip String = $Form/"Zip";
+  RETRIEVE $Zone FROM "Store"."DeliveryZone" WHERE ["Zip" = $FormZip] FIRST;
+  $OrderNumber = CALL JAVA ACTION "Orders"."NextOrderNumber" ();
+  $CommitHash = CALL JAVA ACTION "Store"."RandomHex" (Length = 7);
+  $TrackingToken = CALL JAVA ACTION "Store"."RandomHex" (Length = 32);
+  $Order = CREATE "Orders"."CustomerOrder" (
+    "OrderNumber" = $OrderNumber, "CommitHash" = $CommitHash, "TrackingToken" = $TrackingToken, "Source" = $Source, "OrderType" = $Cart/"OrderType",
+    "ContactName" = $Form/"ContactName", "ContactEmail" = $Form/"ContactEmail", "ContactPhone" = $Form/"ContactPhone",
+    "AddressLine1" = if $IsDelivery then $Form/"AddressLine1" else empty, "AddressLine2" = if $IsDelivery then $Form/"AddressLine2" else empty,
+    "City" = if $IsDelivery then $Form/"City" else empty, "State" = if $IsDelivery then $Form/"State" else empty, "Zip" = if $IsDelivery then $Form/"Zip" else empty,
+    "DeliveryNotes" = if $IsDelivery then $Form/"DeliveryNotes" else empty,
+    "DistanceMiles" = if $IsDelivery and $Zone != empty then $Zone/"DistanceMiles" else 0,
+    "CouponCode" = if $Cart/"CouponState" = "Sales"."CouponState"."APPLIED" then $Cart/"CouponCode" else empty,
+    "Subtotal" = $Cart/"Subtotal", "DiscountAmount" = $Cart/"DiscountAmount", "DeliveryFee" = $Cart/"DeliveryFee", "DeliveryFeeWaivedBy" = $Cart/"DeliveryFeeWaivedBy",
+    "TaxRatePercent" = $Settings/"TaxRatePercent", "TaxAmount" = $Cart/"TaxAmount", "TipOption" = if $IsDelivery then $Cart/"TipOption" else "Sales"."TipOption"."NONE",
+    "TipAmount" = $Cart/"TipAmount", "Total" = $Cart/"Total", "PlacedAt" = [%CurrentDateTime%],
+    "Orders"."CustomerOrder_Cart" = if $IsGuest then $Cart else empty);
+  IF $IsGuest and $currentUser != empty THEN
+    CHANGE $Order ("Orders"."CustomerOrder_Holder" += $currentUser);
+  END IF;
+  CALL MICROFLOW "Orders"."ApplyTransition" (Order = $Order, ToStatus = "Orders"."OrderStatus"."PAYMENT_PENDING", ActorType = if $IsGuest then "Orders"."ActorType"."GUEST" else "Orders"."ActorType"."SIMULATOR", ActorName = if $IsGuest then 'guest' else 'sim/traffic', Reason = empty);
+  RETRIEVE $CartLines FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart] SORT BY "SortOrder" ASC;
+  LOOP $CartLine IN $CartLines BEGIN
+    CALL MICROFLOW "Orders"."CopyLine" (Order = $Order, CartLine = $CartLine);
+  END LOOP;
+  $Attempt = CALL MICROFLOW "Orders"."StartPaymentAttempt" (Order = $Order, Method = $Form/"PaymentMethod", TestCard = $Form/"TestCard");
+  CALL MICROFLOW "Orders"."AddLog" (Order = $Order, Level = "Orders"."LogLevel"."INFO", Tag = 'INIT', Message = 'Order MX-' + toString($OrderNumber) + ' staged. Commit #' + $CommitHash + ' signed.', IsCustomerVisible = true);
+  CALL MICROFLOW "Orders"."AddLog" (Order = $Order, Level = "Orders"."LogLevel"."INFO", Tag = 'PAYMENT', Message = 'Handshake with payment gateway (simulated)…', IsCustomerVisible = true);
+  RETURN $Order;
+END;
+
+/** The place of a queued order: 1 + the queued orders before it (priority first, then oldest). */
+CREATE OR MODIFY MICROFLOW "Orders"."GetQueuePosition" ($Order: "Orders"."CustomerOrder") RETURNS Integer AS $Position FOLDER 'Order'
+BEGIN
+  RETRIEVE $Earlier FROM "Orders"."CustomerOrder" WHERE ["Status" = 'QUEUED' and "OrderNumber" != $Order/"OrderNumber" and "IsPriority" = $Order/"IsPriority" and "QueuedAt" < $Order/"QueuedAt"];
+  RETRIEVE $Priority FROM "Orders"."CustomerOrder" WHERE ["Status" = 'QUEUED' and "OrderNumber" != $Order/"OrderNumber" and "IsPriority" = true()];
+  $EarlierCount = COUNT $Earlier;
+  $PriorityCount = COUNT $Priority;
+  RETURN 1 + $EarlierCount + (if $Order/"IsPriority" then 0 else $PriorityCount);
+END;
+
+/** T-02: the payment succeeded; the order joins the kitchen queue and the guest's cart is emptied. */
+CREATE OR MODIFY MICROFLOW "Orders"."ConfirmPayment" ($Order: "Orders"."CustomerOrder", $Attempt: "Orders"."PaymentAttempt") FOLDER 'Payment'
+BEGIN
+  $Hex = CALL JAVA ACTION "Store"."RandomHex" (Length = 12);
+  DECLARE $TransactionId String = 'txn_sim_' + $Hex;
+  CHANGE $Attempt ("Status" = "Orders"."PaymentAttemptStatus"."SUCCEEDED", "TransactionId" = $TransactionId, "FinishedAt" = [%CurrentDateTime%]) COMMIT;
+  RETRIEVE $Cart FROM $Order/"Orders"."CustomerOrder_Cart";
+  CHANGE $Order ("PaymentStatus" = "Orders"."PaymentStatus"."PAID", "PaidAt" = [%CurrentDateTime%], "QueuedAt" = [%CurrentDateTime%], "Orders"."CustomerOrder_Cart" = empty);
+  CALL MICROFLOW "Orders"."ApplyTransition" (Order = $Order, ToStatus = "Orders"."OrderStatus"."QUEUED", ActorType = "Orders"."ActorType"."SIMULATOR", ActorName = 'sim/payment-gateway', Reason = empty);
+  IF $Cart != empty THEN
+    DELETE $Cart;
+  END IF;
+  $Position = CALL MICROFLOW "Orders"."GetQueuePosition" (Order = $Order);
+  CALL MICROFLOW "Orders"."AddLog" (Order = $Order, Level = "Orders"."LogLevel"."SUCCESS", Tag = 'PAYMENT', Message = 'Payment confirmed. TxID ' + $TransactionId, IsCustomerVisible = true);
+  CALL MICROFLOW "Orders"."AddLog" (Order = $Order, Level = "Orders"."LogLevel"."INFO", Tag = 'KITCHEN', Message = 'Order queued at position ' + toString($Position) + '.', IsCustomerVisible = true);
+END;
+
+/** Cancels an order with its reason. A paid order is refunded in full at once (BR-ORD-10). */
+CREATE OR MODIFY MICROFLOW "Orders"."CancelOrder" ($Order: "Orders"."CustomerOrder", $ActorType: Enumeration("Orders"."ActorType"), $ActorName: String, $Reason: String, $LogMessage: String) FOLDER 'Order'
+BEGIN
+  DECLARE $WasPaid Boolean = $Order/"PaymentStatus" = "Orders"."PaymentStatus"."PAID";
+  IF $WasPaid THEN
+    RETRIEVE $PaidAttempt FROM "Orders"."PaymentAttempt" WHERE ["Orders"."PaymentAttempt_CustomerOrder" = $Order and "Status" = 'SUCCEEDED'] FIRST;
+    $Hex = CALL JAVA ACTION "Store"."RandomHex" (Length = 12);
+    CHANGE $PaidAttempt ("Status" = "Orders"."PaymentAttemptStatus"."REFUNDED", "RefundedAt" = [%CurrentDateTime%], "RefundId" = 'rfd_sim_' + $Hex) COMMIT;
+  END IF;
+  CHANGE $Order ("CancelReason" = $Reason, "CancelledBy" = $ActorType, "CancelledAt" = [%CurrentDateTime%], "PaymentStatus" = if $WasPaid then "Orders"."PaymentStatus"."REFUNDED" else $Order/"PaymentStatus", "Orders"."CustomerOrder_Cart" = empty);
+  CALL MICROFLOW "Orders"."ApplyTransition" (Order = $Order, ToStatus = "Orders"."OrderStatus"."CANCELLED", ActorType = $ActorType, ActorName = $ActorName, Reason = $Reason);
+  CALL MICROFLOW "Orders"."AddLog" (Order = $Order, Level = "Orders"."LogLevel"."WARN", Tag = 'ROLLBACK', Message = $LogMessage, IsCustomerVisible = true);
+END;
+
+/** T-03 and T-04: the payment failed. The last allowed attempt rolls the order back. */
+CREATE OR MODIFY MICROFLOW "Orders"."RejectPayment" ($Order: "Orders"."CustomerOrder", $Attempt: "Orders"."PaymentAttempt", $FailureCode: Enumeration("Orders"."PaymentFailureCode")) FOLDER 'Payment'
+BEGIN
+  $Settings = CALL MICROFLOW "Store"."GetStoreSettings" ();
+  CHANGE $Attempt ("Status" = "Orders"."PaymentAttemptStatus"."FAILED", "FailureCode" = $FailureCode, "FinishedAt" = [%CurrentDateTime%]) COMMIT;
+  DECLARE $LogText String = 'ERROR 402: ' + getCaption($FailureCode) + '. Attempt ' + toString($Attempt/"AttemptNumber") + ' of ' + toString($Settings/"MaxPaymentAttempts") + '.';
+  CALL MICROFLOW "Orders"."AddLog" (Order = $Order, Level = "Orders"."LogLevel"."ERROR", Tag = 'PAYMENT', Message = $LogText, IsCustomerVisible = true);
+  @caption 'Attempts left?'
+  IF $Attempt/"AttemptNumber" < $Settings/"MaxPaymentAttempts" THEN
+    CALL MICROFLOW "Orders"."ApplyTransition" (Order = $Order, ToStatus = "Orders"."OrderStatus"."PAYMENT_FAILED", ActorType = "Orders"."ActorType"."SIMULATOR", ActorName = 'sim/payment-gateway', Reason = empty);
+  ELSE
+    CALL MICROFLOW "Orders"."CancelOrder" (Order = $Order, ActorType = "Orders"."ActorType"."SYSTEM", ActorName = 'sys/payment-attempts', Reason = 'Payment failed 3 times', LogMessage = 'Order rolled back: payment failed 3 times.');
+  END IF;
+END;
+
+/** T-05: pays again, possibly with another method. Returns false when the order does not wait for a new payment. */
+CREATE OR MODIFY MICROFLOW "Orders"."RetryPayment" ($Order: "Orders"."CustomerOrder", $Method: Enumeration("Sales"."PaymentMethod"), $TestCard: Enumeration("Sales"."TestCard"), $IsGuest: Boolean) RETURNS Boolean AS $IsStarted FOLDER 'Payment'
+BEGIN
+  IF $Order/"Status" != "Orders"."OrderStatus"."PAYMENT_FAILED" THEN
+    RETURN false;
+  END IF;
+  $Attempt = CALL MICROFLOW "Orders"."StartPaymentAttempt" (Order = $Order, Method = $Method, TestCard = $TestCard);
+  CALL MICROFLOW "Orders"."ApplyTransition" (Order = $Order, ToStatus = "Orders"."OrderStatus"."PAYMENT_PENDING", ActorType = if $IsGuest then "Orders"."ActorType"."GUEST" else "Orders"."ActorType"."SIMULATOR", ActorName = if $IsGuest then 'guest' else 'sim/payment-gateway', Reason = empty);
+  CALL MICROFLOW "Orders"."AddLog" (Order = $Order, Level = "Orders"."LogLevel"."INFO", Tag = 'PAYMENT', Message = 'Retrying payment (attempt ' + toString($Attempt/"AttemptNumber") + ' of 3)…', IsCustomerVisible = true);
+  RETURN true;
+END;
+
+/** Why a guest can no longer roll the order back (BR-ORD-08); empty when they can. */
+CREATE OR MODIFY MICROFLOW "Orders"."GetRollbackObjection" ($Status: Enumeration("Orders"."OrderStatus")) RETURNS String AS $Message FOLDER 'Order'
+BEGIN
+  CASE $Status
+    WHEN PAYMENT_FAILED, QUEUED THEN
+      RETURN '';
+    WHEN BAKING, QA_CHECK THEN
+      RETURN 'ROLLBACK REJECTED — your order is already in the oven.';
+    WHEN READY_FOR_DISPATCH, READY_FOR_PICKUP THEN
+      RETURN 'ROLLBACK REJECTED — your order is already packed.';
+    WHEN OUT_FOR_DELIVERY THEN
+      RETURN 'ROLLBACK REJECTED — your order is already on its way.';
+    WHEN PAYMENT_PENDING, DELIVERED, PICKED_UP, CANCELLED, (empty) THEN
+      RETURN 'ROLLBACK REJECTED — this order can no longer be rolled back.';
+  END CASE;
+END;
+
+/** T-06 and T-09: the guest cancels before payment or while the order is queued. Returns why not, or an empty text on success. */
+CREATE OR MODIFY MICROFLOW "Orders"."RollbackByGuest" ($Order: "Orders"."CustomerOrder") RETURNS String AS $Message FOLDER 'Order'
+BEGIN
+  $Objection = CALL MICROFLOW "Orders"."GetRollbackObjection" (Status = $Order/"Status");
+  IF $Objection != '' THEN
+    RETURN $Objection;
+  END IF;
+  IF $Order/"Status" = "Orders"."OrderStatus"."QUEUED" THEN
+    CALL MICROFLOW "Orders"."CancelOrder" (Order = $Order, ActorType = "Orders"."ActorType"."GUEST", ActorName = 'guest', Reason = 'Cancelled by customer', LogMessage = 'Order rolled back by customer. Refund issued.');
+  ELSE
+    CALL MICROFLOW "Orders"."CancelOrder" (Order = $Order, ActorType = "Orders"."ActorType"."GUEST", ActorName = 'guest', Reason = 'Cancelled by customer before payment', LogMessage = 'Order rolled back by customer before payment.');
+  END IF;
+  RETURN '';
+END;

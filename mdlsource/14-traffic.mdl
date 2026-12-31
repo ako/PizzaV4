@@ -1,0 +1,187 @@
+mdl 1;
+-- SIM-05: simulated customers place orders, so guests see a busy kitchen.
+
+/** One key out of a list of keys joined with |, all equally likely. */
+CREATE OR MODIFY MICROFLOW "Simulation"."PickUniform" ($Keys: String) RETURNS String AS $Key FOLDER 'Traffic'
+BEGIN
+  IF $Keys = empty or $Keys = '' THEN
+    RETURN empty;
+  END IF;
+  $Key = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = replaceAll($Keys, '\|', ':1,') + ':1', EligibleKeys = $Keys);
+  RETURN $Key;
+END;
+
+/** The available options of a group as codes joined with |, for one size. */
+CREATE OR MODIFY MICROFLOW "Simulation"."ListOptionCodes" ($Group: Enumeration("Catalog"."OptionGroup"), $SizeKey: String, $ExceptCodes: String) RETURNS String AS $Codes FOLDER 'Traffic'
+BEGIN
+  RETRIEVE $Options FROM "Catalog"."MenuOption" WHERE ["OptionGroup" = $Group and "IsAvailable" = true() and contains("AvailableSizes", $SizeKey)] SORT BY "SortOrder" ASC;
+  $Codes = REDUCE $Options FROM '' AS String USING $currentResult + (if contains($ExceptCodes, $currentObject/"Code") then '' else (if $currentResult = '' then '' else '|') + $currentObject/"Code");
+  RETURN $Codes;
+END;
+
+/** Changes the default pizza the way simulated customers do: size, crust, cheese, extras, a removal (SIM-05 4.2). */
+CREATE OR MODIFY MICROFLOW "Simulation"."VaryPizza" ($Line: "Sales"."CartLine", $Product: "Catalog"."Product") FOLDER 'Traffic'
+BEGIN
+  RETRIEVE $Sizes FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product];
+  $SizeKeys = REDUCE $Sizes FROM '' AS String USING $currentResult + (if $currentResult = '' then '' else '|') + getKey($currentObject/"SizeCode");
+  $SizeKey = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = 'SMALL:15,MEDIUM:50,LARGE:35', EligibleKeys = $SizeKeys);
+  $Size = FIND $Sizes WHERE getKey($currentObject/"SizeCode") = $SizeKey;
+  RETRIEVE $DefaultCrust FROM $Product/"Catalog"."Product_DefaultCrust";
+  RETRIEVE $DefaultCheese FROM $Product/"Catalog"."Product_DefaultCheese";
+  CHANGE $Line ("Sales"."CartLine_ProductSize" = $Size);
+  DECLARE $KeepCrust Boolean = not($Product/"CrustSelectable") or random() < 0.8;
+  IF not($KeepCrust) or not(contains($DefaultCrust/"AvailableSizes", $SizeKey)) THEN
+    $CrustCodes = CALL MICROFLOW "Simulation"."ListOptionCodes" (Group = "Catalog"."OptionGroup"."CRUST", SizeKey = $SizeKey, ExceptCodes = $DefaultCrust/"Code");
+    $CrustCode = CALL MICROFLOW "Simulation"."PickUniform" (Keys = $CrustCodes);
+    RETRIEVE $Crust FROM "Catalog"."MenuOption" WHERE ["Code" = $CrustCode] FIRST;
+    IF $Crust != empty THEN
+      CHANGE $Line ("Sales"."CartLine_Crust" = $Crust);
+    END IF;
+  END IF;
+  $CheeseCode = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = 'DEFAULT:92,CH-02:5,CH-03:3', EligibleKeys = 'DEFAULT|CH-02|CH-03');
+  IF $CheeseCode != 'DEFAULT' and $CheeseCode != $DefaultCheese/"Code" THEN
+    RETRIEVE $Cheese FROM "Catalog"."MenuOption" WHERE ["Code" = $CheeseCode and "IsAvailable" = true()] FIRST;
+    IF $Cheese != empty THEN
+      CHANGE $Line ("Sales"."CartLine_Cheese" = $Cheese);
+    END IF;
+  END IF;
+  $ExtraCount = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = '0:60,1:28,2:12', EligibleKeys = '0|1|2');
+  DECLARE $Remaining Integer = min(parseInteger($ExtraCount), $Product/"MaxExtras");
+  DECLARE $Taken String = '';
+  WHILE $Remaining > 0 BEGIN
+    $ExtraCodes = CALL MICROFLOW "Simulation"."ListOptionCodes" (Group = "Catalog"."OptionGroup"."EXTRA", SizeKey = $SizeKey, ExceptCodes = $Taken);
+    $ExtraCode = CALL MICROFLOW "Simulation"."PickUniform" (Keys = $ExtraCodes);
+    RETRIEVE $Extra FROM "Catalog"."MenuOption" WHERE ["Code" = $ExtraCode] FIRST;
+    IF $Extra != empty THEN
+      CHANGE $Line ("Sales"."CartLine_Extra" += $Extra);
+      SET $Taken = $Taken + '|' + $ExtraCode;
+    END IF;
+    SET $Remaining = $Remaining - 1;
+  END WHILE;
+  IF random() < 0.1 THEN
+    RETRIEVE $Removable FROM "Catalog"."Ingredient" WHERE ["IsInStock" = true() and "Catalog"."RecipeItem_Ingredient"/"Catalog"."RecipeItem"["IsRemovable" = true()]/"Catalog"."RecipeItem_Product" = $Product];
+    $IngredientCodes = REDUCE $Removable FROM '' AS String USING $currentResult + (if $currentResult = '' then '' else '|') + $currentObject/"Code";
+    $IngredientCode = CALL MICROFLOW "Simulation"."PickUniform" (Keys = $IngredientCodes);
+    $Ingredient = FIND $Removable WHERE $currentObject/"Code" = $IngredientCode;
+    IF $Ingredient != empty THEN
+      CHANGE $Line ("Sales"."CartLine_RemovedIngredient" += $Ingredient);
+    END IF;
+  END IF;
+END;
+
+/** Adds one randomly drawn product to a simulated cart. */
+CREATE OR MODIFY MICROFLOW "Simulation"."AddRandomItem" ($Cart: "Sales"."Cart", $Weights: String) FOLDER 'Traffic'
+BEGIN
+  RETRIEVE $Orderable FROM "Catalog"."Product" WHERE ["IsOrderable" = true()];
+  $Codes = REDUCE $Orderable FROM '' AS String USING $currentResult + (if $currentResult = '' then '' else '|') + $currentObject/"Code";
+  $Code = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = $Weights, EligibleKeys = $Codes);
+  $Product = FIND $Orderable WHERE $currentObject/"Code" = $Code;
+  IF $Product = empty THEN
+    RETURN;
+  END IF;
+  $Line = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product);
+  IF $Product/"Kind" = "Catalog"."ProductKind"."PIZZA" THEN
+    CALL MICROFLOW "Simulation"."VaryPizza" (Line = $Line, Product = $Product);
+  END IF;
+  $Result = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line);
+END;
+
+/** Fills a simulated cart with pizzas, sides, drinks and desserts (SIM-05 4.2 - 4.4). */
+CREATE OR MODIFY MICROFLOW "Simulation"."FillCart" ($Cart: "Sales"."Cart") FOLDER 'Traffic'
+BEGIN
+  DECLARE $PizzaWeights String = 'PZ-02:18,PZ-01:15,PZ-05:12,PZ-04:10,PZ-03:9,PZ-06:8,PZ-10:6,PZ-08:6,PZ-07:5,PZ-09:5,PZ-11:4,PZ-12:2';
+  $PizzaDraw = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = '1:45,2:35,3:15,4:5', EligibleKeys = '1|2|3|4');
+  $SideDraw = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = '0:50,1:35,2:15', EligibleKeys = '0|1|2');
+  $DessertDraw = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = '0:75,1:20,2:5', EligibleKeys = '0|1|2');
+  DECLARE $Pizzas Integer = parseInteger($PizzaDraw);
+  DECLARE $Sides Integer = parseInteger($SideDraw);
+  DECLARE $Desserts Integer = parseInteger($DessertDraw);
+  DECLARE $Drinks Integer = if random() < 0.3 then 0 else min($Pizzas + 1, 1 + floor(random() * ($Pizzas + 1)));
+  DECLARE $Total Integer = $Pizzas + $Sides + $Drinks + $Desserts;
+  DECLARE $Index Integer = 0;
+  WHILE $Index < $Total BEGIN
+    CALL MICROFLOW "Simulation"."AddRandomItem" (Cart = $Cart, Weights = if $Index < $Pizzas then $PizzaWeights else if $Index < $Pizzas + $Sides then 'SD-01:30,SD-03:25,SD-02:20,SD-04:15,SD-05:10' else if $Index < $Pizzas + $Sides + $Drinks then 'DR-01:30,DR-03:25,DR-02:15,DR-04:15,DR-05:15' else 'DS-01:1,DS-02:1,DS-03:1');
+    SET $Index = $Index + 1;
+  END WHILE;
+  $Settings = CALL MICROFLOW "Store"."GetStoreSettings" ();
+  DECLARE $TopUps Integer = 0;
+  WHILE $Cart/"OrderType" = "Sales"."OrderType"."DELIVERY" and $Cart/"Subtotal" < $Settings/"MinDeliverySubtotal" and $TopUps < 5 BEGIN
+    CALL MICROFLOW "Simulation"."AddRandomItem" (Cart = $Cart, Weights = $PizzaWeights);
+    SET $TopUps = $TopUps + 1;
+  END WHILE;
+END;
+
+/** Sometimes a simulated customer uses a coupon that applies (SIM-05 4.5). */
+CREATE OR MODIFY MICROFLOW "Simulation"."MaybeUseCoupon" ($Cart: "Sales"."Cart") FOLDER 'Traffic'
+BEGIN
+  $Draw = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = 'NONE:87,GITHUB_STUDENT:8,FREE_DISPATCH:5', EligibleKeys = 'NONE|GITHUB_STUDENT|FREE_DISPATCH');
+  @caption 'Use a coupon?'
+  IF $Draw = 'NONE' or ($Draw = 'FREE_DISPATCH' and ($Cart/"OrderType" = "Sales"."OrderType"."PICKUP" or $Cart/"DeliveryFee" = 0)) THEN
+    RETURN;
+  END IF;
+  $Result = CALL MICROFLOW "Sales"."ApplyCoupon" (Cart = $Cart, Code = $Draw);
+  IF not($Result/"IsSuccess") THEN
+    CHANGE $Cart ("Sales"."Cart_Coupon" = empty);
+    CALL MICROFLOW "Sales"."RecalculateCart" (Cart = $Cart);
+  END IF;
+END;
+
+/** Composes one simulated order and places it through the same path as a guest order. Returns the order, or empty when nothing could be ordered. */
+CREATE OR MODIFY MICROFLOW "Simulation"."ComposeOrder" () RETURNS "Orders"."CustomerOrder" AS $Order FOLDER 'Traffic'
+BEGIN
+  DECLARE $WantsDelivery Boolean = random() < 0.7;
+  RETRIEVE $Pool FROM "Simulation"."SimulatedCustomer" SORT BY "Code" ASC;
+  RETRIEVE $Zones FROM "Store"."DeliveryZone" WHERE ["IsActive" = true()];
+  $ZipCodes = REDUCE $Zones FROM '|' AS String USING $currentResult + $currentObject/"Zip" + '|';
+  $InZone = FILTER $Pool WHERE $currentObject/"InDeliveryZone" and contains($ZipCodes, '|' + $currentObject/"Zip" + '|');
+  $InZoneCount = COUNT $InZone;
+  DECLARE $IsDelivery Boolean = $WantsDelivery and $InZoneCount > 0;
+  $PoolCodes = REDUCE $Pool FROM '' AS String USING $currentResult + (if $currentResult = '' then '' else '|') + $currentObject/"Code";
+  $ZoneCodes = REDUCE $InZone FROM '' AS String USING $currentResult + (if $currentResult = '' then '' else '|') + $currentObject/"Code";
+  $PersonCode = CALL MICROFLOW "Simulation"."PickUniform" (Keys = if $IsDelivery then $ZoneCodes else $PoolCodes);
+  $Person = FIND $Pool WHERE $currentObject/"Code" = $PersonCode;
+  IF $Person = empty THEN
+    RETURN empty;
+  END IF;
+  $TipKey = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = 'NONE:10,TEN:25,FIFTEEN:45,TWENTY:20', EligibleKeys = 'NONE|TEN|FIFTEEN|TWENTY');
+  $PayKey = CALL JAVA ACTION "Simulation"."PickWeighted" (Weights = 'VISA:35,MASTERCARD:15,APPLE:30,GOOGLE:20', EligibleKeys = 'VISA|MASTERCARD|APPLE|GOOGLE');
+  $Cart = CREATE "Sales"."Cart" (
+    "OrderType" = if $IsDelivery then "Sales"."OrderType"."DELIVERY" else "Sales"."OrderType"."PICKUP",
+    "TipOption" = if not($IsDelivery) or $TipKey = 'NONE' then "Sales"."TipOption"."NONE" else if $TipKey = 'TEN' then "Sales"."TipOption"."TEN" else if $TipKey = 'FIFTEEN' then "Sales"."TipOption"."FIFTEEN" else "Sales"."TipOption"."TWENTY") COMMIT;
+  CALL MICROFLOW "Simulation"."FillCart" (Cart = $Cart);
+  IF $Cart/"ItemCount" = 0 or $Cart/"IsDrinksOnly" THEN
+    DELETE $Cart;
+    RETURN empty;
+  END IF;
+  CALL MICROFLOW "Simulation"."MaybeUseCoupon" (Cart = $Cart);
+  $Form = CREATE "Orders"."CheckoutForm" (
+    "ContactName" = $Person/"FirstName" + ' ' + $Person/"LastName", "ContactEmail" = $Person/"Email", "ContactPhone" = $Person/"Phone",
+    "AddressLine1" = $Person/"Line1", "AddressLine2" = $Person/"Line2", "City" = $Person/"City", "State" = $Person/"State", "Zip" = $Person/"Zip", "DeliveryNotes" = $Person/"DeliveryNotes",
+    "PaymentMethod" = if $PayKey = 'APPLE' then "Sales"."PaymentMethod"."APPLE_PAY" else if $PayKey = 'GOOGLE' then "Sales"."PaymentMethod"."GOOGLE_PAY" else "Sales"."PaymentMethod"."CARD",
+    "TestCard" = if $PayKey = 'MASTERCARD' then "Sales"."TestCard"."MASTERCARD_4444" else "Sales"."TestCard"."VISA_4242");
+  $Order = CALL MICROFLOW "Orders"."CreateOrder" (Cart = $Cart, Form = $Form, Source = "Orders"."OrderSource"."SIMULATOR");
+  DECLARE $ItemCount Integer = $Cart/"ItemCount";
+  DELETE $Cart;
+  LOG INFO NODE 'Simulation' 'SPAWN MX-{1} {2} {3} items={4}' WITH ({1} = toString($Order/"OrderNumber"), {2} = getKey($Order/"OrderType"), {3} = if $IsDelivery then $Order/"Zip" else 'COUNTER', {4} = toString($ItemCount));
+  CALL MICROFLOW "Simulation"."LogEvent" (EventType = "Simulation"."SimulationEventType"."ORDER_SPAWNED", Message = 'Spawned MX-' + toString($Order/"OrderNumber") + ' (' + getKey($Order/"OrderType") + ', ' + (if $IsDelivery then $Order/"Zip" + ', ' else '') + toString($ItemCount) + ' items)', Order = $Order);
+  RETURN $Order;
+END;
+
+/** Places a simulated order when it is time and fewer than the maximum are open. Returns false: at most one per tick (BR-SIM-28). */
+CREATE OR MODIFY MICROFLOW "Simulation"."SpawnOrder" () RETURNS Boolean AS $TryAgain FOLDER 'Traffic'
+BEGIN
+  $Settings = CALL MICROFLOW "Simulation"."GetSettings" ();
+  @caption 'Due?'
+  IF $Settings = empty or $Settings/"NextSpawnAt" = empty or $Settings/"NextSpawnAt" > [%CurrentDateTime%] THEN
+    RETURN false;
+  END IF;
+  RETRIEVE $Open FROM "Orders"."CustomerOrder" WHERE ["Source" = 'SIMULATOR' and "Status" != 'DELIVERED' and "Status" != 'PICKED_UP' and "Status" != 'CANCELLED'];
+  $OpenCount = COUNT $Open;
+  IF $OpenCount >= $Settings/"TrafficMaxActiveOrders" THEN
+    RETURN false;
+  END IF;
+  $Order = CALL MICROFLOW "Simulation"."ComposeOrder" ();
+  $Interval = CALL MICROFLOW "Simulation"."GetEffectiveSeconds" (BaseSeconds = $Settings/"TrafficIntervalSeconds" * (0.8 + 0.4 * random()), SpeedFactor = $Settings/"SpeedFactor");
+  CHANGE $Settings ("NextSpawnAt" = addSeconds([%CurrentDateTime%], $Interval)) COMMIT;
+  RETURN false;
+END;

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<widget id="gitpizza.widget.modaldialog.ModalDialog" pluginWidget="true" needsEntityContext="true" offlineCapable="true" supportedPlatform="Web"
+        xmlns="http://www.mendix.com/widget/1.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mendix.com/widget/1.0/ ../node_modules/mendix/custom_widget.xsd">
+    <name>Modal Dialog</name>
+    <description>Dialog, drawer or sheet with focus trap, Escape, scrim click and focus return.</description>
+    <icon/>
+    <properties>
+        <propertyGroup caption="General">
+            <property key="open" type="expression" defaultValue="true"><caption>Open</caption><description/><returnType type="Boolean"/></property>
+            <property key="tag" type="enumeration" defaultValue="div"><caption>Dialog element</caption><description/><enumerationValues>
+                <enumerationValue key="div">div</enumerationValue><enumerationValue key="aside">aside</enumerationValue><enumerationValue key="section">section</enumerationValue>
+            </enumerationValues></property>
+            <property key="overlayClass" type="string" defaultValue="overlay" required="false"><caption>Overlay class</caption><description>Class of the element around the dialog</description></property>
+            <property key="scrimClass" type="string" defaultValue="" required="false"><caption>Scrim class</caption><description>When set, a separate scrim element with this class is placed before the dialog instead of an overlay around it</description></property>
+            <property key="dialogClass" type="string" defaultValue="modal" required="false"><caption>Dialog class</caption><description/></property>
+            <property key="dialogId" type="string" defaultValue="" required="false"><caption>Dialog id</caption><description/></property>
+            <property key="label" type="textTemplate" required="false"><caption>Accessible label</caption><description/></property>
+            <property key="alert" type="boolean" defaultValue="false"><caption>Alert dialog</caption><description/></property>
+            <property key="initialFocus" type="string" defaultValue="" required="false"><caption>Initial focus selector</caption><description>CSS selector inside the dialog; empty focuses the first control</description></property>
+            <property key="content" type="widgets" required="false"><caption>Content</caption><description/></property>
+        </propertyGroup>
+        <propertyGroup caption="Events">
+            <property key="dismissable" type="expression" defaultValue="true"><caption>Can be dismissed</caption><description>Escape and a click on the scrim close the dialog</description><returnType type="Boolean"/></property>
+            <property key="onDismiss" type="action" required="false"><caption>On dismiss</caption><description/></property>
+        </propertyGroup>
+    </properties>
+</widget>

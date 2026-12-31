@@ -1,0 +1,7 @@
+mdl 1;
+-- Runtime settings: optimistic locking (a guest cancelling and the simulator never overwrite each other), store time zone.
+ALTER SETTINGS RUNTIME (
+  EnableDataStorageOptimisticLocking: true,
+  ScheduledEventTimeZoneCode: 'America/Los_Angeles',
+  DefaultTimeZoneCode: 'America/Los_Angeles'
+);

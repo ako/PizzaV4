@@ -1,0 +1,303 @@
+mdl 1;
+-- Cart rules: line prices, availability, totals and coupons (BR-PRICE-01..13).
+
+/** What happened to a request to change the cart; Message is shown as a toast. */
+CREATE OR MODIFY NON-PERSISTENT ENTITY "Sales"."CartResult" (
+  "IsSuccess": Boolean DEFAULT false,
+  "Message": String(200)
+);
+
+/** The options chosen on a cart line: crust, sauce, cheese and extras. */
+CREATE OR MODIFY MICROFLOW "Sales"."GetLineOptions" ($Line: "Sales"."CartLine") RETURNS List of "Catalog"."MenuOption" AS $Options FOLDER 'Cart line'
+BEGIN
+  RETRIEVE $Extras FROM $Line/"Sales"."CartLine_Extra";
+  $Options = SORT $Extras BY "SortOrder" ASC;
+  RETRIEVE $Crust FROM $Line/"Sales"."CartLine_Crust";
+  RETRIEVE $Sauce FROM $Line/"Sales"."CartLine_Sauce";
+  RETRIEVE $Cheese FROM $Line/"Sales"."CartLine_Cheese";
+  IF $Crust != empty THEN
+    ADD $Crust TO $Options;
+  END IF;
+  IF $Sauce != empty THEN
+    ADD $Sauce TO $Options;
+  END IF;
+  IF $Cheese != empty THEN
+    ADD $Cheese TO $Options;
+  END IF;
+  RETURN $Options;
+END;
+
+/** What one option adds to the price: nothing when it is the product's default, extras by size, others their surcharge (BR-PRICE-02, BR-PRICE-03). */
+CREATE OR MODIFY MICROFLOW "Sales"."GetOptionPrice" ($Option: "Catalog"."MenuOption", $Product: "Catalog"."Product", $SizeCode: Enumeration("Catalog"."SizeCode")) RETURNS Decimal AS $Price FOLDER 'Cart line'
+BEGIN
+  $Defaults = CALL MICROFLOW "Catalog"."GetDefaultOptions" (Product = $Product);
+  $IsDefault = CONTAINS $Option IN $Defaults;
+  IF $IsDefault THEN
+    RETURN 0;
+  END IF;
+  @caption 'Extra topping?'
+  IF $Option/"OptionGroup" = "Catalog"."OptionGroup"."EXTRA" THEN
+    RETURN if $SizeCode = "Catalog"."SizeCode"."SMALL" then $Option/"PriceSmall" else if $SizeCode = "Catalog"."SizeCode"."LARGE" then $Option/"PriceLarge" else $Option/"PriceMedium";
+  END IF;
+  RETURN $Option/"Surcharge";
+END;
+
+/** The options and removals of a line as text lines, for example "Large 14"", "Neapolitan Core", "+ Prosciutto". */
+CREATE OR MODIFY MICROFLOW "Sales"."DescribeLine" ($Line: "Sales"."CartLine", $Product: "Catalog"."Product", $Size: "Catalog"."ProductSize", $Options: List of "Catalog"."MenuOption", $Removed: List of "Catalog"."Ingredient") RETURNS String AS $Text FOLDER 'Cart line'
+BEGIN
+  IF $Product/"Kind" != "Catalog"."ProductKind"."PIZZA" THEN
+    RETURN $Size/"ServingDescription";
+  END IF;
+  $Defaults = CALL MICROFLOW "Catalog"."GetDefaultOptions" (Product = $Product);
+  $Crusts = FILTER $Options BY "OptionGroup" = "Catalog"."OptionGroup"."CRUST";
+  $CrustNames = REDUCE $Crusts FROM '' AS String USING $currentResult + '
+' + $currentObject/"Name";
+  $Changed = SUBTRACT $Defaults FROM $Options;
+  $Bases = FILTER $Changed WHERE $currentObject/"OptionGroup" = "Catalog"."OptionGroup"."SAUCE" or $currentObject/"OptionGroup" = "Catalog"."OptionGroup"."CHEESE";
+  $BasesSorted = SORT $Bases BY "Code" DESC;
+  $BaseNames = REDUCE $BasesSorted FROM '' AS String USING $currentResult + '
+' + $currentObject/"Name";
+  $Extras = FILTER $Options BY "OptionGroup" = "Catalog"."OptionGroup"."EXTRA";
+  $ExtraNames = REDUCE $Extras FROM '' AS String USING $currentResult + '
++ ' + $currentObject/"Name";
+  $RemovedSorted = SORT $Removed BY "SortOrder" ASC;
+  $RemovedNames = REDUCE $RemovedSorted FROM '' AS String USING $currentResult + '
+− ' + $currentObject/"Name";
+  RETURN getCaption($Size/"SizeCode") + $CrustNames + $BaseNames + $ExtraNames + $RemovedNames;
+END;
+
+/** The key that tells whether two lines hold the same item in the same configuration. */
+CREATE OR MODIFY MICROFLOW "Sales"."BuildConfigurationKey" ($Product: "Catalog"."Product", $Size: "Catalog"."ProductSize", $Options: List of "Catalog"."MenuOption", $Removed: List of "Catalog"."Ingredient") RETURNS String AS $Key FOLDER 'Cart line'
+BEGIN
+  $OptionsSorted = SORT $Options BY "Code" ASC;
+  $OptionCodes = REDUCE $OptionsSorted FROM '' AS String USING $currentResult + '+' + $currentObject/"Code";
+  $RemovedSorted = SORT $Removed BY "Code" ASC;
+  $RemovedCodes = REDUCE $RemovedSorted FROM '' AS String USING $currentResult + '-' + $currentObject/"Code";
+  RETURN $Product/"Code" + '|' + getKey($Size/"SizeCode") + '|' + $OptionCodes + '|' + $RemovedCodes;
+END;
+
+/** Fills everything that follows from the chosen configuration: price, allergens, diet, availability, texts. Does not commit. */
+CREATE OR MODIFY MICROFLOW "Sales"."EvaluateLine" ($Line: "Sales"."CartLine") FOLDER 'Cart line'
+BEGIN
+  RETRIEVE $Product FROM $Line/"Sales"."CartLine_Product";
+  RETRIEVE $Size FROM $Line/"Sales"."CartLine_ProductSize";
+  @caption 'Item still exists?'
+  IF $Product = empty or $Size = empty THEN
+    CHANGE $Line ("IsAvailable" = false, "UnavailableReason" = 'No longer on the menu.');
+    RETURN;
+  END IF;
+  $Options = CALL MICROFLOW "Sales"."GetLineOptions" (Line = $Line);
+  RETRIEVE $Removed FROM $Line/"Sales"."CartLine_RemovedIngredient";
+  DECLARE $UnitPrice Decimal = $Size/"Price";
+  LOOP $Option IN $Options BEGIN
+    $OptionPrice = CALL MICROFLOW "Sales"."GetOptionPrice" (Option = $Option, Product = $Product, SizeCode = $Size/"SizeCode");
+    SET $UnitPrice = $UnitPrice + $OptionPrice;
+  END LOOP;
+  $Ingredients = CALL MICROFLOW "Catalog"."GetConfigurationIngredients" (Product = $Product, Options = $Options, Removed = $Removed);
+  $Composition = CALL MICROFLOW "Catalog"."AssessIngredients" (Ingredients = $Ingredients);
+  $ModsText = CALL MICROFLOW "Sales"."DescribeLine" (Line = $Line, Product = $Product, Size = $Size, Options = $Options, Removed = $Removed);
+  $Key = CALL MICROFLOW "Sales"."BuildConfigurationKey" (Product = $Product, Size = $Size, Options = $Options, Removed = $Removed);
+  $MissingOption = FIND $Options BY "IsAvailable" = false;
+  DECLARE $IsPizza Boolean = $Product/"Kind" = "Catalog"."ProductKind"."PIZZA";
+  CHANGE $Line (
+    "UnitPrice" = $UnitPrice,
+    "LineTotal" = $UnitPrice * $Line/"Quantity",
+    "Allergens" = if $IsPizza then $Composition/"Allergens" else $Product/"Allergens",
+    "IsVegetarian" = if $IsPizza then $Composition/"IsVegetarian" else $Product/"IsVegetarian",
+    "IsVegan" = if $IsPizza then $Composition/"IsVegan" else $Product/"IsVegan",
+    "ModsText" = $ModsText,
+    "ConfigurationKey" = $Key,
+    "IsAvailable" = $Product/"IsOrderable" and $MissingOption = empty,
+    "UnavailableReason" = if not($Product/"IsOrderable") then $Product/"Name" + ' is sold out.' else if $MissingOption != empty then $MissingOption/"Name" + ' is unavailable today.' else ''
+  );
+END;
+
+/** Checks a coupon against an order type and subtotal (BR-PRICE-06). Returns the message why it gives no discount, or an empty text when it applies. */
+CREATE OR MODIFY MICROFLOW "Sales"."GetCouponObjection" ($Coupon: "Sales"."Coupon", $OrderType: Enumeration("Sales"."OrderType"), $Subtotal: Decimal) RETURNS String AS $Message FOLDER 'Coupon'
+BEGIN
+  @caption 'Delivery only?'
+  IF $Coupon/"DeliveryOnly" and $OrderType = "Sales"."OrderType"."PICKUP" THEN
+    RETURN $Coupon/"Code" + ' is valid for delivery orders only';
+  END IF;
+  IF $Subtotal < $Coupon/"MinSubtotal" THEN
+    $Missing = CALL MICROFLOW "Store"."FormatMoney" (Amount = $Coupon/"MinSubtotal" - $Subtotal);
+    RETURN 'Add ' + $Missing + ' more to use ' + $Coupon/"Code";
+  END IF;
+  RETURN '';
+END;
+
+/** The discount of an applied coupon (BR-PRICE-05). */
+CREATE OR MODIFY MICROFLOW "Sales"."CalculateDiscount" ($Coupon: "Sales"."Coupon", $Subtotal: Decimal) RETURNS Decimal AS $Discount FOLDER 'Coupon'
+BEGIN
+  DECLARE $Percentage Decimal = round($Subtotal * $Coupon/"Value" div 100, 2);
+  IF $Coupon/"DiscountType" = "Sales"."DiscountType"."PERCENT" THEN
+    RETURN if $Coupon/"MaxDiscount" > 0 then min($Percentage, $Coupon/"MaxDiscount") else $Percentage;
+  ELSIF $Coupon/"DiscountType" = "Sales"."DiscountType"."FIXED_AMOUNT" THEN
+    RETURN min($Coupon/"Value", $Subtotal);
+  END IF;
+  RETURN 0;
+END;
+
+/** The part of the subtotal a tip option adds (BR-PRICE-09). */
+CREATE OR MODIFY MICROFLOW "Sales"."CalculateTip" ($TipOption: Enumeration("Sales"."TipOption"), $TaxableAmount: Decimal) RETURNS Decimal AS $Tip FOLDER 'Cart'
+BEGIN
+  DECLARE $Percent Integer = if $TipOption = "Sales"."TipOption"."TEN" then 10 else if $TipOption = "Sales"."TipOption"."FIFTEEN" then 15 else if $TipOption = "Sales"."TipOption"."TWENTY" then 20 else 0;
+  RETURN round($TaxableAmount * $Percent div 100, 2);
+END;
+
+/** Recalculates all lines and totals of a cart (BR-PRICE-04..10) and commits them. */
+CREATE OR MODIFY MICROFLOW "Sales"."RecalculateCart" ($Cart: "Sales"."Cart") FOLDER 'Cart'
+BEGIN
+  RETRIEVE $Lines FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart];
+  LOOP $Line IN $Lines BEGIN
+    CALL MICROFLOW "Sales"."EvaluateLine" (Line = $Line);
+  END LOOP;
+  COMMIT $Lines;
+  $Settings = CALL MICROFLOW "Store"."GetStoreSettings" ();
+  RETRIEVE $NonDrink FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart and "Sales"."CartLine_Product"/"Catalog"."Product"/"Kind" != 'DRINK'] FIRST;
+  $LineCount = COUNT $Lines;
+  $ItemCount = SUM $Lines BY "Quantity";
+  $Subtotal = SUM $Lines BY "LineTotal";
+  $Unavailable = FIND $Lines BY "IsAvailable" = false;
+  RETRIEVE $Coupon FROM $Cart/"Sales"."Cart_Coupon";
+  DECLARE $CouponMessage String = '';
+  DECLARE $Discount Decimal = 0;
+  IF $Coupon != empty THEN
+    $Objection = CALL MICROFLOW "Sales"."GetCouponObjection" (Coupon = $Coupon, OrderType = $Cart/"OrderType", Subtotal = $Subtotal);
+    SET $CouponMessage = $Objection;
+    IF $Objection = '' THEN
+      $CouponDiscount = CALL MICROFLOW "Sales"."CalculateDiscount" (Coupon = $Coupon, Subtotal = $Subtotal);
+      SET $Discount = $CouponDiscount;
+    END IF;
+  END IF;
+  DECLARE $IsDelivery Boolean = $Cart/"OrderType" = "Sales"."OrderType"."DELIVERY";
+  DECLARE $IsFreeByAmount Boolean = $IsDelivery and $Subtotal >= $Settings/"FreeDeliveryThreshold";
+  DECLARE $IsFreeByCoupon Boolean = $IsDelivery and not($IsFreeByAmount) and $Coupon != empty and $CouponMessage = '' and $Coupon/"DiscountType" = "Sales"."DiscountType"."FREE_DELIVERY";
+  DECLARE $Fee Decimal = if $IsDelivery and not($IsFreeByAmount) and not($IsFreeByCoupon) then $Settings/"DeliveryFee" else 0;
+  DECLARE $Taxable Decimal = $Subtotal - $Discount;
+  DECLARE $Tax Decimal = round($Taxable * $Settings/"TaxRatePercent" div 100, 2);
+  $ChosenTip = CALL MICROFLOW "Sales"."CalculateTip" (TipOption = $Cart/"TipOption", TaxableAmount = $Taxable);
+  DECLARE $Tip Decimal = if $IsDelivery then $ChosenTip else 0;
+  CHANGE $Cart (
+    "ItemCount" = $ItemCount,
+    "Subtotal" = $Subtotal,
+    "CouponCode" = if $Coupon = empty then '' else $Coupon/"Code",
+    "CouponState" = if $Coupon = empty then "Sales"."CouponState"."NONE" else if $CouponMessage = '' then "Sales"."CouponState"."APPLIED" else "Sales"."CouponState"."NOT_APPLIED",
+    "CouponMessage" = $CouponMessage,
+    "DiscountAmount" = $Discount,
+    "DeliveryFee" = $Fee,
+    "DeliveryFeeWaivedBy" = if $IsFreeByAmount then "Sales"."FeeWaiver"."THRESHOLD" else if $IsFreeByCoupon then "Sales"."FeeWaiver"."COUPON" else empty,
+    "TaxAmount" = $Tax,
+    "TipAmount" = $Tip,
+    "Total" = $Taxable + $Fee + $Tax + $Tip,
+    "HasUnavailableLines" = $Unavailable != empty,
+    "IsDrinksOnly" = $LineCount > 0 and $NonDrink = empty,
+    "UpdatedAt" = [%CurrentDateTime%]
+  ) COMMIT;
+END;
+
+/** Finds a coupon by its exact code (any case) and attaches it. An unknown or expired code never replaces a valid one. */
+CREATE OR MODIFY MICROFLOW "Sales"."ApplyCoupon" ($Cart: "Sales"."Cart", $Code: String) RETURNS "Sales"."CartResult" AS $Result FOLDER 'Coupon'
+BEGIN
+  DECLARE $Entered String = toUpperCase(trim(if $Code = empty then '' else $Code));
+  IF $Entered = '' THEN
+    $Missing = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = 'Enter a coupon code');
+    RETURN $Missing;
+  END IF;
+  RETRIEVE $Coupon FROM "Sales"."Coupon" WHERE ["Code" = $Entered] FIRST;
+  IF $Coupon = empty THEN
+    $Unknown = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = 'Coupon not found: ' + substring($Entered, 0, min(length($Entered), 30)));
+    RETURN $Unknown;
+  END IF;
+  DECLARE $Now DateTime = [%CurrentDateTime%];
+  @caption 'Expired?'
+  IF not($Coupon/"IsActive") or ($Coupon/"ValidFrom" != empty and $Coupon/"ValidFrom" > $Now) or ($Coupon/"ValidUntil" != empty and $Coupon/"ValidUntil" < $Now) THEN
+    $Expired = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = 'Coupon ' + $Coupon/"Code" + ' has expired');
+    RETURN $Expired;
+  END IF;
+  CHANGE $Cart ("Sales"."Cart_Coupon" = $Coupon);
+  CALL MICROFLOW "Sales"."RecalculateCart" (Cart = $Cart);
+  $Applied = CREATE "Sales"."CartResult" ("IsSuccess" = $Cart/"CouponState" = "Sales"."CouponState"."APPLIED", "Message" = $Cart/"CouponMessage");
+  RETURN $Applied;
+END;
+
+/** Adds a finished line to the cart; an identical configuration raises the quantity of the existing line. */
+CREATE OR MODIFY MICROFLOW "Sales"."AddLineToCart" ($Cart: "Sales"."Cart", $Line: "Sales"."CartLine") RETURNS "Sales"."CartResult" AS $Result FOLDER 'Cart'
+BEGIN
+  CALL MICROFLOW "Sales"."EvaluateLine" (Line = $Line);
+  $Settings = CALL MICROFLOW "Store"."GetStoreSettings" ();
+  @caption 'Available?'
+  IF not($Line/"IsAvailable") THEN
+    $SoldOut = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = $Line/"UnavailableReason");
+    RETURN $SoldOut;
+  END IF;
+  @caption 'Room in the cart?'
+  IF $Cart/"ItemCount" + $Line/"Quantity" > $Settings/"MaxItemsPerOrder" THEN
+    $Full = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = 'Maximum ' + toString($Settings/"MaxItemsPerOrder") + ' items per order.');
+    RETURN $Full;
+  END IF;
+  RETRIEVE $Existing FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart and "ConfigurationKey" = $Line/"ConfigurationKey"] FIRST;
+  IF $Existing != empty THEN
+    IF $Existing/"Quantity" + $Line/"Quantity" > $Settings/"MaxQuantityPerLine" THEN
+      $TooMany = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = 'Maximum ' + toString($Settings/"MaxQuantityPerLine") + ' per item.');
+      RETURN $TooMany;
+    END IF;
+    CHANGE $Existing ("Quantity" = $Existing/"Quantity" + $Line/"Quantity") COMMIT;
+  ELSE
+    RETRIEVE $Last FROM "Sales"."CartLine" WHERE ["Sales"."CartLine_Cart" = $Cart] SORT BY "SortOrder" DESC FIRST;
+    CHANGE $Line ("Sales"."CartLine_Cart" = $Cart, "SortOrder" = if $Last = empty then 1 else $Last/"SortOrder" + 1) COMMIT;
+  END IF;
+  CALL MICROFLOW "Sales"."RecalculateCart" (Cart = $Cart);
+  $Added = CREATE "Sales"."CartResult" ("IsSuccess" = true, "Message" = '');
+  RETURN $Added;
+END;
+
+/** A new line with the default configuration of a product, not yet in any cart. Sold-out removable ingredients are left out. */
+CREATE OR MODIFY MICROFLOW "Sales"."CreateDefaultLine" ($Product: "Catalog"."Product") RETURNS "Sales"."CartLine" AS $Line FOLDER 'Cart line'
+BEGIN
+  RETRIEVE $Size FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product and "IsDefault" = true()] FIRST;
+  $Unavailable = CALL MICROFLOW "Catalog"."GetUnavailableRecipeIngredients" (Product = $Product);
+  $Line = CREATE "Sales"."CartLine" (
+    "Quantity" = 1,
+    "Sales"."CartLine_Product" = $Product,
+    "Sales"."CartLine_ProductSize" = $Size,
+    "Sales"."CartLine_Crust" = $Product/"Catalog"."Product_DefaultCrust",
+    "Sales"."CartLine_Sauce" = $Product/"Catalog"."Product_DefaultSauce",
+    "Sales"."CartLine_Cheese" = $Product/"Catalog"."Product_DefaultCheese",
+    "Sales"."CartLine_RemovedIngredient" = $Unavailable
+  );
+  CALL MICROFLOW "Sales"."EvaluateLine" (Line = $Line);
+  RETURN $Line;
+END;
+
+/** Changes the quantity of a cart line within the limits of the store. */
+CREATE OR MODIFY MICROFLOW "Sales"."ChangeQuantity" ($Line: "Sales"."CartLine", $Quantity: Integer) RETURNS "Sales"."CartResult" AS $Result FOLDER 'Cart line'
+BEGIN
+  $Settings = CALL MICROFLOW "Store"."GetStoreSettings" ();
+  RETRIEVE $Cart FROM $Line/"Sales"."CartLine_Cart";
+  @caption 'Within line limit?'
+  IF $Quantity < 1 or $Quantity > $Settings/"MaxQuantityPerLine" THEN
+    $OutOfRange = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = 'Maximum ' + toString($Settings/"MaxQuantityPerLine") + ' per item.');
+    RETURN $OutOfRange;
+  END IF;
+  @caption 'Room in the cart?'
+  IF $Cart/"ItemCount" - $Line/"Quantity" + $Quantity > $Settings/"MaxItemsPerOrder" THEN
+    $Full = CREATE "Sales"."CartResult" ("IsSuccess" = false, "Message" = 'Maximum ' + toString($Settings/"MaxItemsPerOrder") + ' items per order.');
+    RETURN $Full;
+  END IF;
+  CHANGE $Line ("Quantity" = $Quantity) COMMIT;
+  CALL MICROFLOW "Sales"."RecalculateCart" (Cart = $Cart);
+  $Changed = CREATE "Sales"."CartResult" ("IsSuccess" = true, "Message" = '');
+  RETURN $Changed;
+END;
+
+/** The cart of the visitor's session; created on first use. */
+CREATE OR MODIFY MICROFLOW "Sales"."GetSessionCart" () RETURNS "Sales"."Cart" AS $Cart FOLDER 'Cart'
+BEGIN
+  RETRIEVE $Cart FROM "Sales"."Cart" WHERE ["Sales"."Cart_Owner" = '[%CurrentUser%]'] FIRST;
+  IF $Cart != empty THEN
+    RETURN $Cart;
+  END IF;
+  $NewCart = CREATE "Sales"."Cart" ("Sales"."Cart_Owner" = $currentUser) COMMIT;
+  RETURN $NewCart;
+END;

@@ -1,0 +1,24 @@
+mdl 1;
+-- Production security: every visitor is the anonymous user role; nobody else signs in (LITE-SEC-01).
+CREATE MODULE ROLE IF NOT EXISTS "DemoData"."Operator" DESCRIPTION 'The technical administrator; has no screens';
+ALTER USER ROLE "Administrator" ADD MODULE ROLES ("DemoData"."Operator");
+CREATE USER ROLE "Anonymous" ( ModuleRoles: (System."User", "Store"."Guest", "Catalog"."Guest", "Sales"."Guest", "Orders"."Guest", "Web"."Guest"), Description: 'Every visitor. The app has no accounts.' );
+ALTER APP SECURITY ( SecurityLevel: PRODUCTION, EnableDemoUsers: FALSE, EnableGuestAccess: TRUE, GuestUserRole: "Anonymous", StrictMode: TRUE );
+DROP DEMO USER IF EXISTS 'demo_administrator';
+DROP DEMO USER IF EXISTS 'demo_user';
+DROP USER ROLE IF EXISTS "User";
+GRANT VIEW ON PAGE "Web"."Home" TO "Web"."Guest";
+
+-- The menu is public, but only published products and active options.
+GRANT READ * ON ENTITY "Catalog"."Category" TO "Catalog"."Guest";
+GRANT READ * ON ENTITY "Catalog"."Allergen" TO "Catalog"."Guest";
+GRANT READ * ON ENTITY "Catalog"."Product" TO "Catalog"."Guest" WHERE ["Status" = 'PUBLISHED'];
+GRANT READ * ON ENTITY "Catalog"."ProductSize" TO "Catalog"."Guest" WHERE ["Catalog"."ProductSize_Product"/"Catalog"."Product"/"Status" = 'PUBLISHED'];
+
+-- Store data that is printed on the site anyway.
+GRANT READ ("StoreName", "AddressLine", "Phone", "FreeDeliveryThreshold", "MinDeliverySubtotal", "MaxQuantityPerLine", "MaxItemsPerOrder") ON ENTITY "Store"."StoreSettings" TO "Store"."Guest";
+
+-- A visitor sees and changes only the cart of the own session; amounts are read-only.
+GRANT READ *, WRITE ("OrderType", "TipOption") ON ENTITY "Sales"."Cart" TO "Sales"."Guest" WHERE ["Sales"."Cart_Owner" = '[%CurrentUser%]'];
+GRANT READ * ON ENTITY "Sales"."CartLine" TO "Sales"."Guest" WHERE ["Sales"."CartLine_Cart"/"Sales"."Cart"/"Sales"."Cart_Owner" = '[%CurrentUser%]'];
+GRANT CREATE, READ *, WRITE * ON ENTITY "Orders"."CheckoutForm" TO "Orders"."Guest";
