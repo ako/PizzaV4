@@ -1,0 +1,120 @@
+mdl 1;
+/**
+ * @test US-069 example A: delivery is free from 40 dollars
+ * @expect $Cart/Subtotal = 55.5
+ * @expect $Cart/DiscountAmount = 0
+ * @expect $Cart/DeliveryFee = 0
+ * @expect $Cart/TaxAmount = 4.79
+ * @expect $Cart/TipAmount = 8.33
+ * @expect $Cart/Total = 68.62
+ * @expect $Cart/DeliveryFeeWaivedBy = Sales.FeeWaiver.THRESHOLD
+ * @expect $Cart/ItemCount = 4
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'inferno-payload');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+RETRIEVE $Size1 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product1 and "SizeCode" = 'LARGE'] FIRST;
+CHANGE $Line1 ("Quantity" = 1, "Sales"."CartLine_ProductSize" = $Size1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'binary-bbq');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+RETRIEVE $Size2 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product2 and "SizeCode" = 'LARGE'] FIRST;
+CHANGE $Line2 ("Quantity" = 1, "Sales"."CartLine_ProductSize" = $Size2);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Product3 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'mate-compiler-tonic');
+$Line3 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product3);
+CHANGE $Line3 ("Quantity" = 2);
+$Result3 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line3);
+/
+
+/**
+ * @test US-069 example B: student coupon, fee, tax and tip
+ * @expect $Cart/Subtotal = 21.49
+ * @expect $Cart/DiscountAmount = 3.22
+ * @expect $Cart/DeliveryFee = 3.99
+ * @expect $Cart/TaxAmount = 1.58
+ * @expect $Cart/TipAmount = 2.74
+ * @expect $Cart/Total = 26.58
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+RETRIEVE $Size1 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product1 and "SizeCode" = 'MEDIUM'] FIRST;
+CHANGE $Line1 ("Quantity" = 1, "Sales"."CartLine_ProductSize" = $Size1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Coupon = CALL MICROFLOW "Sales"."ApplyCoupon" (Cart = $Cart, Code = 'GITHUB_STUDENT');
+/
+
+/**
+ * @test US-069 example B for pickup: no fee and no tip
+ * @expect $Cart/DeliveryFee = 0
+ * @expect $Cart/TipAmount = 0
+ * @expect $Cart/Total = 19.85
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."PICKUP", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+RETRIEVE $Size1 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product1 and "SizeCode" = 'MEDIUM'] FIRST;
+CHANGE $Line1 ("Quantity" = 1, "Sales"."CartLine_ProductSize" = $Size1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Coupon = CALL MICROFLOW "Sales"."ApplyCoupon" (Cart = $Cart, Code = 'GITHUB_STUDENT');
+/
+
+/**
+ * @test US-069 example D: pickup
+ * @expect $Cart/Subtotal = 18.74
+ * @expect $Cart/DiscountAmount = 0
+ * @expect $Cart/DeliveryFee = 0
+ * @expect $Cart/TaxAmount = 1.62
+ * @expect $Cart/TipAmount = 0
+ * @expect $Cart/Total = 20.36
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."PICKUP", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'quad-core-formaggi');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+RETRIEVE $Size1 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product1 and "SizeCode" = 'SMALL'] FIRST;
+CHANGE $Line1 ("Quantity" = 1, "Sales"."CartLine_ProductSize" = $Size1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'cold-brew-commit');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+/
+
+/**
+ * @test US-087 the Root Pizza alone for pickup
+ * @expect $Cart/Total = 16.28
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."PICKUP", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+/
+
+/**
+ * @test US-070 what is missing for delivery and for free delivery
+ * @expect $Cart/MissingForDelivery = 0.01
+ * @expect $Cart/MissingForFreeDelivery = 25.01
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+/
+
+/**
+ * @test US-063 money is written with a thousands separator
+ * @expect $Text = '$1,024.00'
+ */
+$Text = CALL MICROFLOW "Store"."FormatMoney" (Amount = 1024);
+/

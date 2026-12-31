@@ -1,0 +1,84 @@
+mdl 1;
+/**
+ * @test US-066 the student discount is at most 10 dollars
+ * @expect $Cart/DiscountAmount = 10
+ * @expect $Cart/CouponState = Sales.CouponState.APPLIED
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'binary-bbq');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+RETRIEVE $Size1 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product1 and "SizeCode" = 'LARGE'] FIRST;
+CHANGE $Line1 ("Quantity" = 4, "Sales"."CartLine_ProductSize" = $Size1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Coupon = CALL MICROFLOW "Sales"."ApplyCoupon" (Cart = $Cart, Code = 'GITHUB_STUDENT');
+/
+
+/**
+ * @test US-066 a coupon code may be typed in lower case with spaces
+ * @expect $Cart/CouponCode = 'GITHUB_STUDENT'
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'binary-bbq');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+RETRIEVE $Size1 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product1 and "SizeCode" = 'LARGE'] FIRST;
+CHANGE $Line1 ("Quantity" = 4, "Sales"."CartLine_ProductSize" = $Size1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Coupon = CALL MICROFLOW "Sales"."ApplyCoupon" (Cart = $Cart, Code = ' github_student ');
+/
+
+/**
+ * @test US-066 free delivery by coupon
+ * @expect $Cart/DeliveryFee = 0
+ * @expect $Cart/DeliveryFeeWaivedBy = Sales.FeeWaiver.COUPON
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Product2 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'garlic-knot-loop');
+$Line2 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product2);
+CHANGE $Line2 ("Quantity" = 1);
+$Result2 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line2);
+$Coupon = CALL MICROFLOW "Sales"."ApplyCoupon" (Cart = $Cart, Code = 'FREE_DISPATCH');
+/
+
+/**
+ * @test US-067 an expired coupon is refused
+ * @expect $Coupon/Message = 'Coupon HOTFIX10 has expired'
+ * @expect $Cart/DiscountAmount = 0
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'binary-bbq');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+RETRIEVE $Size1 FROM "Catalog"."ProductSize" WHERE ["Catalog"."ProductSize_Product" = $Product1 and "SizeCode" = 'LARGE'] FIRST;
+CHANGE $Line1 ("Quantity" = 4, "Sales"."CartLine_ProductSize" = $Size1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Coupon = CALL MICROFLOW "Sales"."ApplyCoupon" (Cart = $Cart, Code = 'HOTFIX10');
+/
+
+/**
+ * @test US-067 an unknown coupon is refused
+ * @expect $Coupon/Message = 'Coupon not found: PIZZA50'
+ * @expect $Cart/CouponState != Sales.CouponState.APPLIED
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Coupon = CALL MICROFLOW "Sales"."ApplyCoupon" (Cart = $Cart, Code = 'PIZZA50');
+/
+
+/**
+ * @test US-067 the subtotal is too low for the coupon
+ * @expect contains($Cart/CouponMessage, 'Add $5.01 more to use GITHUB_STUDENT')
+ * @expect $Cart/DiscountAmount = 0
+ */
+$Cart = CREATE "Sales"."Cart" ("OrderType" = "Sales"."OrderType"."DELIVERY", "TipOption" = "Sales"."TipOption"."FIFTEEN") COMMIT;
+$Product1 = CALL MICROFLOW "Catalog"."FindProduct" (ModuleKey = 'root-pizza');
+$Line1 = CALL MICROFLOW "Sales"."CreateDefaultLine" (Product = $Product1);
+CHANGE $Line1 ("Quantity" = 1);
+$Result1 = CALL MICROFLOW "Sales"."AddLineToCart" (Cart = $Cart, Line = $Line1);
+$Coupon = CALL MICROFLOW "Sales"."ApplyCoupon" (Cart = $Cart, Code = 'GITHUB_STUDENT');
+/
